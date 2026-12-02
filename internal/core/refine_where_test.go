@@ -107,6 +107,11 @@ func TestResultsOfferTheDrivesAndFoldersTheyAreIn(t *testing.T) {
 	}
 	// Large to granular (the owner): where first, then what the results are
 	// (folders and documents here), then size; each group with its family.
+	// Date groups come and go with the calendar (the files' dates fall in one
+	// period or two depending on the day the test runs): left out here.
+	g4 = slices.DeleteFunc(g4, func(g RefineGroup) bool {
+		return slices.Contains([]string{"modified", "created", "opened", "added"}, g.ID)
+	})
 	var ids []string
 	for _, g := range g4 {
 		ids = append(ids, g.ID)
