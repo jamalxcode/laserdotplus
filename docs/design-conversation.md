@@ -409,3 +409,9 @@ The owner, on 0.1.31: "command click still does not work", then: "when i do a co
 selection then as soon as i move the cursor the selection goes, all under 1 second". The grid's background tap gesture
 (deselect on empty space) was removed — on the owner's macOS it fired for clicks on the tiles too. The self-test now
 sends the ⌘-click through the window's event queue and moves the pointer; Report a Problem traces shrinking selections.
+
+## 49. Refresh (0.1.33)
+
+The owner: "add a refresh button, when a few deletes are made, it is not being reflected". Deleted files could come
+back: the list's refresh asked the engine while it was still busy (indexing the 8 TB drive) and had not yet re-listed
+the folders. Files that left the list are kept out until the engine catches up; a Refresh button checks every row.

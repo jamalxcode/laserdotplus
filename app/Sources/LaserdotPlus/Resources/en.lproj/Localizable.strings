@@ -497,3 +497,6 @@
 "cleanup.move.progress" = "Moving to %@: %d of %d…";
 "cleanup.move.stopped" = "Stopped: %@ moved to %@; the rest stayed where they were.";
 "cleanup.move.unplugged" = "%@ was disconnected while moving. %@ had moved; the rest stayed where they were — nothing was lost.";
+
+"refresh" = "Refresh";
+"refresh.help" = "Check the files shown against the disk again: anything deleted or moved away leaves the list (⌥⌘R).";

@@ -74,6 +74,16 @@ struct MainToolbar: ToolbarContent {
 
     var body: some ToolbarContent {
         ToolbarItemGroup(placement: .primaryAction) {
+            // Check the files on disk again (deleted elsewhere, or the engine busy).
+            Button { model.refresh() } label: {
+                if model.refreshing {
+                    ProgressView().controlSize(.small)
+                } else {
+                    Label(L("refresh"), systemImage: "arrow.clockwise")
+                }
+            }
+            .help(L("refresh.help"))
+            .disabled(model.refreshing)
             Picker(L("menu.view"), selection: $model.viewMode) {
                 Label(L("view.list"), systemImage: "list.bullet").tag(ViewMode.list)
                 Label(L("view.grid"), systemImage: "square.grid.2x2").tag(ViewMode.grid)

@@ -174,10 +174,10 @@ final class LibraryModel: ObservableObject {
     /// EVO, can lose them): every few seconds the top of the list is checked
     /// off the main thread; what is gone is dropped at once, and the engine
     /// is asked to list those folders again.
-    func dropGone() {
-        guard !checkingGone, !results.isEmpty else { return }
+    func dropGone(all: Bool = false, done: (() -> Void)? = nil) {
+        guard !checkingGone, !results.isEmpty else { done?(); return }
         checkingGone = true
-        let paths = results.prefix(1500).map(\.path)
+        let paths = (all ? results.prefix(20_000) : results.prefix(1500)).map(\.path)
         let engine = self.engine
         DispatchQueue.global(qos: .utility).async { [weak self] in
             let gone = Set(paths.filter { !FileManager.default.fileExists(atPath: $0) })
@@ -187,13 +187,52 @@ final class LibraryModel: ObservableObject {
             DispatchQueue.main.async {
                 guard let self else { return }
                 self.checkingGone = false
+                defer { done?() }
                 guard !gone.isEmpty else { return }
                 let before = self.results.count
                 self.results.removeAll { gone.contains($0.path) }
                 self.total -= UInt64(min(Int(self.total), before - self.results.count))
                 self.selection.subtract(gone)
+                self.noteGone(gone)
                 self.schedule(now: true, keepSelection: true)
             }
+        }
+    }
+
+    /// Files that left the list (trashed, moved, found gone) — kept out of
+    /// new results until the engine has caught up (the owner: "when a few
+    /// deletes are made, it is not being reflected": a refresh while the engine
+    /// was busy indexing brought them back). One that is back on disk (undo)
+    /// shows again.
+    private var goneLately: [String: Date] = [:]
+
+    func noteGone(_ paths: Set<String>) {
+        let now = Date()
+        for p in paths { goneLately[p] = now }
+        // Forgotten after 15 minutes: the engine has long caught up by then.
+        goneLately = goneLately.filter { now.timeIntervalSince($0.value) < 900 }
+    }
+
+    /// The hits without files that went away (checked on disk only for
+    /// those, a handful).
+    private func withoutGone(_ hits: [Hit]) -> (hits: [Hit], dropped: Int) {
+        guard !goneLately.isEmpty else { return (hits, 0) }
+        let kept = hits.filter { h in goneLately[h.path] == nil || FileManager.default.fileExists(atPath: h.path) }
+        return (kept, hits.count - kept.count)
+    }
+
+    /// View ▸ Refresh (⌥⌘R): every loaded row is checked on disk, what is
+    /// gone leaves at once, the engine lists those folders again, and the
+    /// search runs again.
+    @Published private(set) var refreshing = false
+    func refresh() {
+        guard !refreshing else { return }
+        refreshing = true
+        dropGone(all: true) { [weak self] in
+            guard let self else { return }
+            self.refreshing = false
+            self.schedule(now: true, keepSelection: true)
+            self.loadGroups(self.effectiveQuery, gen: self.generation)
         }
     }
 
@@ -504,7 +543,10 @@ final class LibraryModel: ObservableObject {
                 }
                 self.searching = false
                 switch outcome {
-                case let .success(r):
+                case var .success(r):
+                    let (hits, dropped) = self.withoutGone(r.hits)
+                    r.hits = hits
+                    r.total -= UInt64(min(UInt64(dropped), r.total))
                     VideoFrames.noteDurations(r.hits)
                     self.results = r.hits
                     self.fillOpened(r.hits.map(\.path), gen: gen)
@@ -575,8 +617,9 @@ final class LibraryModel: ObservableObject {
             DispatchQueue.main.async {
                 self?.loadingMore = false
                 guard let self, let r, gen == self.generation else { return }
-                VideoFrames.noteDurations(r.hits)
-                self.results += r.hits
+                let hits = self.withoutGone(r.hits).hits
+                VideoFrames.noteDurations(hits)
+                self.results += hits
                 self.fillOpened(r.hits.map(\.path), gen: gen)
             }
         }
@@ -798,6 +841,7 @@ final class LibraryModel: ObservableObject {
         let gone = Set(moved.map(\.from.path))
         results.removeAll { gone.contains($0.path) }
         selection.subtract(gone)
+        noteGone(gone)
         total -= UInt64(min(UInt64(gone.count), total))
         if failed == 0 {
             notice = String(format: L("notice.trashed"), moved.count)
@@ -832,6 +876,7 @@ final class LibraryModel: ObservableObject {
                 let gone = Set(moved.map(\.from.path))
                 self.results.removeAll { gone.contains($0.path) }
                 self.selection.subtract(gone)
+                self.noteGone(gone)
                 self.total -= UInt64(min(UInt64(gone.count), self.total))
                 if !moved.isEmpty {
                     undo?.registerUndo(withTarget: self) { model in model.restore(moved, undo: undo) }
@@ -967,6 +1012,7 @@ final class LibraryModel: ObservableObject {
                 let gone = Set(moved.map(\.from.path))
                 self.results.removeAll { gone.contains($0.path) }
                 self.selection.subtract(gone)
+                self.noteGone(gone)
                 let movedText = countText(moved.count, "file")
                 if unplugged {
                     self.trouble = String(format: L("cleanup.move.unplugged"), dest, movedText)
@@ -1018,6 +1064,7 @@ final class LibraryModel: ObservableObject {
         let gone = Set(moved.map(\.from.path))
         results.removeAll { gone.contains($0.path) }
         selection.subtract(gone)
+        noteGone(gone)
         notice = String(format: L("notice.moved"), moved.count)
         if moved.count < paths.count {
             trouble = String(format: L("notice.movedSome"), moved.count, paths.count - moved.count)

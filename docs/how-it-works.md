@@ -97,6 +97,9 @@
   Trash call (`FileManager.trashItem`, off the main thread) — so they appear in the Finder's Trash, Put Back works and
   ⌘Z brings them back (0.1.17; before, the engine renamed them into the drive's `.Trashes` itself, which the Finder
   did not always show). Moved copies leave the panel. The self-test finds the fixtures' one picture at four sizes.
+- **0.1.33:** `LibraryModel.goneLately`: paths trashed, moved or found gone are filtered out of search and load-more
+  results for 15 minutes unless back on disk. `refresh()` (toolbar, ⌥⌘R) runs `dropGone(all:)` over every loaded row
+  (up to 20,000), then the search and the choices again.
 - **0.1.32:** The grid has no SwiftUI tap gesture (on macOS 27 it also fired for clicks the click view handled,
   emptying ⌘-click selections); the click view takes clicks below the tiles when there is no "Load more".
   `LibraryModel.selectionTrace`: when a multi-file selection shrinks, the counts and the app's calling symbols (no

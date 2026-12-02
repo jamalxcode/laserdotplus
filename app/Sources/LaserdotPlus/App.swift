@@ -38,6 +38,7 @@ struct LaserdotPlusApp: App {
                 Button(L("inspector.toggle")) { delegate.model.showInspector.toggle() }
                     .keyboardShortcut("i", modifiers: [.command, .option])
                 Button(L("filters.clear")) { delegate.model.clearFilters() }.keyboardShortcut(.delete, modifiers: [.command, .option])
+                Button(L("refresh")) { delegate.model.refresh() }.keyboardShortcut("r", modifiers: [.command, .option])
                 Divider()
             }
             CommandMenu(L("tools.title")) {

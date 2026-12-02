@@ -2,6 +2,14 @@
 
 What's new in each version, in plain words. A new `## x.y.z` section is released when CI passes on main.
 
+## 0.1.33
+
+- **Refresh button** in the toolbar (and View ▸ Refresh, ⌥⌘R): checks every file shown against the disk, takes away
+  what was deleted or moved, and searches again.
+- **Deleted files stay gone.** While the engine was busy (indexing a big drive), the list's own refresh could bring
+  back files you had just moved to the Trash. Files that left the list are now kept out until the engine has caught up;
+  one put back from the Trash (⌘Z) shows again.
+
 ## 0.1.32
 
 - **⌘-click in the grid keeps every file you pick.** On newer macOS, the grid's "click empty space to deselect" also
