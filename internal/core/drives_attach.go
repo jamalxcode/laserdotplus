@@ -271,7 +271,15 @@ func (ld *Laserdot) applyDrive(mount string, changes []Change, complete bool) (U
 	if d == nil {
 		return UpdateStats{}, errors.New("drive not attached")
 	}
-	d.wmu.Lock()
+	if !d.wmu.TryLock() {
+		if d.indexing.Load() && !complete {
+			// The first index is reading the drive: what is gone leaves at
+			// once; the change waits for the database (busywrite.go).
+			d.pending.add(changes)
+			return ld.hideGone(d, changes), nil
+		}
+		d.wmu.Lock()
+	}
 	defer d.wmu.Unlock()
 	if d.closed {
 		return UpdateStats{OfflineRoots: []string{}}, errors.New("drive not attached")

@@ -110,11 +110,10 @@ struct BrokenView: View {
                 } else if broken.items.isEmpty {
                     empty("checkmark.circle", L("broken.none"))
                 } else {
-                    List(Array(broken.items.prefix(shownRows)), id: \.path) { b in
-                        row(b.path, b.size, L("broken.why." + b.why), broken.chosen.contains(b.path)) {
-                            if broken.chosen.contains(b.path) { broken.chosen.remove(b.path) } else { broken.chosen.insert(b.path) }
-                        }
-                    }
+                    CleanupTable(model: model,
+                                 rows: broken.items.prefix(shownRows).map { CleanRow(path: $0.path, size: $0.size, note: L("broken.why." + $0.why), isDir: false) },
+                                 isChosen: { broken.chosen.contains($0) },
+                                 toggle: { p in if broken.chosen.contains(p) { broken.chosen.remove(p) } else { broken.chosen.insert(p) } })
                     moreRows(broken.items.count)
                     footer(broken.chosen.count, broken.chosenBytes) {
                         // Off the main thread: thousands of files must not freeze the window.
@@ -155,11 +154,10 @@ struct UnwantedView: View {
                 if unwanted.items.isEmpty {
                     empty("checkmark.circle", L("unwanted.none"))
                 } else {
-                    List(Array(unwanted.items.prefix(shownRows)), id: \.hit.path) { f in
-                        row(f.hit.path, f.hit.size, L("unwanted.why." + f.why), unwanted.chosen.contains(f.hit.path)) {
-                            if unwanted.chosen.contains(f.hit.path) { unwanted.chosen.remove(f.hit.path) } else { unwanted.chosen.insert(f.hit.path) }
-                        }
-                    }
+                    CleanupTable(model: model,
+                                 rows: unwanted.items.prefix(shownRows).map { CleanRow(path: $0.hit.path, size: $0.hit.size, note: L("unwanted.why." + $0.why), isDir: $0.hit.isDir) },
+                                 isChosen: { unwanted.chosen.contains($0) },
+                                 toggle: { p in if unwanted.chosen.contains(p) { unwanted.chosen.remove(p) } else { unwanted.chosen.insert(p) } })
                     moreRows(unwanted.items.count)
                     footer(unwanted.chosen.count, unwanted.chosenBytes) {
                         // Off the main thread: thousands of files must not freeze the window.

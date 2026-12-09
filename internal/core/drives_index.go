@@ -145,6 +145,8 @@ func (ld *Laserdot) CreateDriveIndex(mount string, opts DriveOptions) (IndexStat
 // within moments; unplugging stops it too. Either way what was saved stays,
 // and the next attach goes on from there.
 func (ld *Laserdot) streamDrive(d *drive, so index.StreamOptions) (IndexStats, error) {
+	// After letting go: the changes the user made meanwhile reach the database.
+	defer ld.applyPending(d)
 	d.wmu.Lock()
 	defer d.wmu.Unlock()
 	if d.closed {

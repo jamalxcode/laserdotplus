@@ -548,7 +548,14 @@ final class LibraryModel: ObservableObject {
                     r.hits = hits
                     r.total -= UInt64(min(UInt64(dropped), r.total))
                     VideoFrames.noteDurations(r.hits)
+                    // Reviewing: the file on screen stays on screen, wherever
+                    // the new list puts it.
+                    let shown = self.reviewIndex.flatMap { i in
+                        self.reviewItems.indices.contains(i) ? self.reviewItems[i].path : nil }
                     self.results = r.hits
+                    if self.sweep == nil, let shown, let at = r.hits.firstIndex(where: { $0.path == shown }) {
+                        self.reviewIndex = at
+                    }
                     self.fillOpened(r.hits.map(\.path), gen: gen)
                     self.total = r.total
                     self.problem = r.notes.first
@@ -1095,6 +1102,41 @@ final class LibraryModel: ObservableObject {
         let h = items[i]
         if let action { mark([h], action) } else { unmark([h.path]) }
         reviewStep(1)
+    }
+
+    /// T (or Delete) in review mode: the file goes to the Trash now (Edit ▸
+    /// Undo puts it back) and the next one shows at once; the Trash call runs
+    /// off the main thread, a drive may be slow.
+    func reviewTrash(undo: UndoManager?) {
+        let items = reviewItems
+        guard let i = reviewIndex, items.indices.contains(i) else { return }
+        let h = items[i]
+        unmark([h.path])
+        let next = items.indices.contains(i + 1) ? items[i + 1].path : (i > 0 ? items[i - 1].path : nil)
+        // Hidden at once; if the Trash refuses it, the next refresh finds it
+        // still there and it comes back.
+        noteGone([h.path])
+        if var s = sweep {
+            s.removeAll { $0.path == h.path }
+            sweep = s
+        } else {
+            results.removeAll { $0.path == h.path }
+        }
+        reviewShow(next)
+        trashInBackground([h.path], undo: undo) { [weak self] gone, _ in
+            if gone.isEmpty { self?.schedule(now: true, keepSelection: true) }
+        }
+    }
+
+    /// Review mode shows this file (or closes when there is none left).
+    func reviewShow(_ path: String?) {
+        let items = reviewItems
+        guard let path, let at = items.firstIndex(where: { $0.path == path }) else {
+            if items.isEmpty { reviewIndex = nil } else { reviewStep(0) }
+            return
+        }
+        reviewIndex = at
+        selectOne(path)
     }
 
     /// The folders changed: the engine lists them again at once.

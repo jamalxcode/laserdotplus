@@ -415,3 +415,11 @@ sends the ⌘-click through the window's event queue and moves the pointer; Repo
 The owner: "add a refresh button, when a few deletes are made, it is not being reflected". Deleted files could come
 back: the list's refresh asked the engine while it was still busy (indexing the 8 TB drive) and had not yet re-listed
 the folders. Files that left the list are kept out until the engine catches up; a Refresh button checks every row.
+
+## 50. Review, smooth lists, deletes during indexing (0.1.34)
+
+The owner asked for three points of a critique ("do 1 2 6"): the clean-up lists on the Mac's own table, so 100k rows
+stay smooth; changes the user makes (Trash, move, Refresh) never waiting behind a drive's indexing; and a fast review
+flow as the main way through a drive — one key to keep, one to trash, one to play, moving on by itself, a video
+playing in place. Trash in review is immediate (and undoable) rather than a mark in the tray: the tray stays for
+moving files to a folder (M).

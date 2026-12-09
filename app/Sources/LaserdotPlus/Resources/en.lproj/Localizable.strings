@@ -204,7 +204,10 @@
 "review.keep" = "Keep";
 "review.trash" = "Trash";
 "review.move" = "Move";
-"review.keys" = "← → move · Space plays · K keep · T trash · M move · R rename to the suggestion · Esc done — nothing moves until you apply the tray";
+"review.keys" = "K keep · T or Delete to the Trash (⌘Z undoes) · Space plays · M move later · R rename to the suggestion · ← → step · Esc done";
+"review.trash.help" = "Put this file in the Trash now and show the next one. Edit ▸ Undo brings it back.";
+"review.help" = "Go through these files one at a time: K keeps, T puts in the Trash, Space plays (⌘R)";
+"review.play.help" = "Play it here (Space)";
 "tray.summary" = "Clean-up tray: %@ · %@ (%d to the Trash, %d to move)";
 "tray.show" = "Show";
 "tray.clear" = "Clear";
@@ -500,3 +503,7 @@
 
 "refresh" = "Refresh";
 "refresh.help" = "Check the files shown against the disk again: anything deleted or moved away leaves the list (⌥⌘R).";
+"column.why" = "Why";
+"cleanup.tick" = "Tick";
+"cleanup.untick" = "Untick";
+"cleanup.tick.help" = "Ticked files go to the Trash together (Space ticks the chosen row).";

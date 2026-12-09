@@ -131,6 +131,11 @@ struct MainToolbar: ToolbarContent {
                 Label(L("tools.title"), systemImage: "wand.and.stars")
             }
             .help(L("tools.help"))
+            // The quick way through a drive: one file at a time, K keeps,
+            // T trashes, Space plays (⌘R).
+            Button { model.startReview() } label: { Label(L("review.start"), systemImage: "rectangle.stack.badge.play") }
+                .help(L("review.help"))
+                .disabled(model.results.isEmpty)
             Button { model.showInspector.toggle() } label: { Label(L("inspector.toggle"), systemImage: "sidebar.right") }
                 .help(L("inspector.toggle"))
         }

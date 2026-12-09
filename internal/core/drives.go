@@ -156,6 +156,9 @@ type drive struct {
 	stop atomic.Bool
 	// indexing: a first index (or its resumption) is running.
 	indexing atomic.Bool
+	// pending: changes made while the first index held wmu, applied when it
+	// lets go (busywrite.go).
+	pending pendingChanges
 	// paused: the user stopped the first index (Stop); the drive stays
 	// attached and searchable with what was read, until Continue.
 	paused atomic.Bool

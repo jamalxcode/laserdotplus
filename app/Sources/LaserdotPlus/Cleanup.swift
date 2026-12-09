@@ -10,7 +10,9 @@ import SwiftUI
 /// Rows drawn in a clean-up list (the owner's Junk on an 8 TB drive had tens of
 /// thousands; drawing them all froze the window). All are kept, ticked and
 /// trashed together; a line says how many more there are.
-let shownRows = 2000
+/// Rows a clean-up table holds (it draws only those on screen; the rest of
+/// the finds are counted, ticked and moved with them).
+let shownRows = 20_000
 
 /// "and 23,412 more — ticked with the rest" under a long list.
 func moreRows(_ total: Int) -> some View {
@@ -298,12 +300,10 @@ struct CleanupView: View {
                 if junk.items.isEmpty {
                     message("checkmark.circle", L("cleanup.junk.none"))
                 } else {
-                    List(Array(junk.items.prefix(shownRows)), id: \.path) { j in
-                        row(path: j.path, size: j.size, note: L("cleanup.why." + j.why),
-                            chosen: junk.chosen.contains(j.path), isDir: j.why == "empty_folder") {
-                            if junk.chosen.contains(j.path) { junk.chosen.remove(j.path) } else { junk.chosen.insert(j.path) }
-                        }
-                    }
+                    CleanupTable(model: model,
+                                 rows: junk.items.prefix(shownRows).map { CleanRow(path: $0.path, size: $0.size, note: L("cleanup.why." + $0.why), isDir: $0.why == "empty_folder") },
+                                 isChosen: { junk.chosen.contains($0) },
+                                 toggle: { p in if junk.chosen.contains(p) { junk.chosen.remove(p) } else { junk.chosen.insert(p) } })
                     moreRows(junk.items.count)
                     footer(count: junk.chosen.count, bytes: junk.chosenBytes, enabled: junk.phase == .done) {
                         // Off the main thread: thousands of files must not freeze the window.
@@ -349,14 +349,14 @@ struct CleanupView: View {
                 if big.items.isEmpty {
                     message("checkmark.circle", L("cleanup.big.none"))
                 } else {
-                    List(Array(big.items.prefix(shownRows)), id: \.path) { h in
-                        row(path: h.path, size: h.size, note: big.byOpened
-                            ? (big.opened[h.path].flatMap { $0 > 0 ? String(format: L("bar.opened"), dateText($0)) : nil } ?? L("cleanup.neverOpened"))
-                            : String(format: L("bar.modified"), dateText(h.modified)),
-                            chosen: big.chosen.contains(h.path), isDir: false) {
-                            if big.chosen.contains(h.path) { big.chosen.remove(h.path) } else { big.chosen.insert(h.path) }
-                        }
-                    }
+                    CleanupTable(model: model,
+                                 rows: big.items.prefix(shownRows).map { h in
+                                     CleanRow(path: h.path, size: h.size, note: big.byOpened
+                                         ? (big.opened[h.path].flatMap { $0 > 0 ? String(format: L("bar.opened"), dateText($0)) : nil } ?? L("cleanup.neverOpened"))
+                                         : String(format: L("bar.modified"), dateText(h.modified)), isDir: false)
+                                 },
+                                 isChosen: { big.chosen.contains($0) },
+                                 toggle: { p in if big.chosen.contains(p) { big.chosen.remove(p) } else { big.chosen.insert(p) } })
                     moreRows(big.items.count)
                     footer(count: big.chosen.count, bytes: big.chosenBytes) {
                         // Off the main thread: thousands of files must not freeze the window.

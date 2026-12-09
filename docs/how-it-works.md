@@ -97,6 +97,13 @@
   Trash call (`FileManager.trashItem`, off the main thread) — so they appear in the Finder's Trash, Put Back works and
   ⌘Z brings them back (0.1.17; before, the engine renamed them into the drive's `.Trashes` itself, which the Finder
   did not always show). Moved copies leave the panel. The self-test finds the fixtures' one picture at four sizes.
+- **0.1.34:** Review (toolbar, ⌘R) is a keep/trash/play flow: `reviewTrash` hides the file (`noteGone`), shows the
+  next and trashes it with `trashInBackground` (undoable); a refresh keeps the reviewed file on screen by path. Space
+  plays a video in place (`InlinePlayer`, AVPlayerView; formats AVFoundation can't play fall back to Quick Look).
+  The clean-up lists (Junk, Big & Old, Broken, Unwanted) are a native `Table` (`CleanupTable`, fixed row heights; the
+  SwiftUI List measured every row). Engine: while a drive's first index holds its write lock, `applyDrive` no longer
+  waits: removals are applied to the in-memory store at once (`hideGone`) and the changes queued (`pending`), applied
+  when `streamDrive` finishes.
 - **0.1.33:** `LibraryModel.goneLately`: paths trashed, moved or found gone are filtered out of search and load-more
   results for 15 minutes unless back on disk. `refresh()` (toolbar, ⌥⌘R) runs `dropGone(all:)` over every loaded row
   (up to 20,000), then the search and the choices again.

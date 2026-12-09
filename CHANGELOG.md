@@ -2,6 +2,18 @@
 
 What's new in each version, in plain words. A new `## x.y.z` section is released when CI passes on main.
 
+## 0.1.34
+
+- **Review is the quick way through a drive.** A Review button in the toolbar (⌘R) shows the files one at a time:
+  **K** keeps it and shows the next, **T** (or Delete) puts it in the Trash right away and shows the next (Edit ▸ Undo
+  brings it back), **Space** plays a video right there in the window (other files open in Quick Look), **M** marks it
+  to move later, ← → step back and forth.
+- **Long clean-up lists stay smooth.** Junk, Big & Old, Broken and Unwanted now use the Mac's own table, so tens of
+  thousands of finds scroll without freezing the window. Click a row to see it, Space ticks it, double-click opens it.
+- **Deletes show at once, even while a drive is still indexing.** Before, a file moved to the Trash waited behind the
+  drive's first index (which can take hours on a big drive). The engine now takes it out straight away and saves the
+  change once the index is done.
+
 ## 0.1.33
 
 - **Refresh button** in the toolbar (and View ▸ Refresh, ⌥⌘R): checks every file shown against the disk, takes away

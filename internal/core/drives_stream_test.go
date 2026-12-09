@@ -391,3 +391,62 @@ func TestDuplicatesLetGoOfADriveBeingEjected(t *testing.T) {
 		t.Errorf("read %d bytes on a drive being ejected", after.BytesRead)
 	}
 }
+
+// A file moved to the Trash while the drive is still being indexed leaves the
+// results at once — the change does not wait hours for the index to finish —
+// and its removal reaches the drive's index once indexing is done.
+func TestADeleteWhileTheDriveIndexesShowsAtOnce(t *testing.T) {
+	m := newMac(t)
+	drive := makeDrive(t, m.vols, "Big")
+	slowDrive(t, drive, 700*time.Millisecond)
+	done := make(chan error, 1)
+	go func() { _, err := m.ld.CreateDriveIndex(drive, DriveOptions{}); done <- err }()
+	waitFor(t, "the first results", func() bool { return len(dnames(t, m.ld, "invoice")) > 0 })
+	ld := m.ld
+	ld.mu.RLock()
+	indexing := len(ld.drives) > 0 && ld.drives[0].indexing.Load()
+	ld.mu.RUnlock()
+	if !indexing {
+		t.Skip("the drive was indexed before the test could delete during it")
+	}
+	r, _ := m.ld.Search("invoice", DefaultSearchOptions)
+	victim := r.Hits[0].Path
+	if err := os.Remove(victim); err != nil {
+		t.Fatal(err)
+	}
+	start := time.Now()
+	if _, err := m.ld.ApplyChanges([]Change{{Path: filepath.Dir(victim)}}); err != nil {
+		t.Fatal(err)
+	}
+	if d := time.Since(start); d > time.Second {
+		t.Errorf("the change waited %v for the index", d)
+	}
+	gone := func() bool {
+		r, _ := m.ld.Search("invoice", DefaultSearchOptions)
+		for _, h := range r.Hits {
+			if h.Path == victim {
+				return false
+			}
+		}
+		return true
+	}
+	if !gone() {
+		t.Fatal("still found after the change")
+	}
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+	if !gone() {
+		t.Fatal("back after indexing finished")
+	}
+	// The drive's own index has it gone too (read again from the drive).
+	scan.SlowFoldersForTests(nil)
+	m.ld.DetachDrive(drive)
+	if _, err := m.ld.AttachDrive(drive, ""); err != nil {
+		t.Fatal(err)
+	}
+	m.ld.streams.Wait()
+	if !gone() {
+		t.Fatal("back after reopening the drive's index")
+	}
+}

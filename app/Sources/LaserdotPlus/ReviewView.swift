@@ -1,14 +1,17 @@
 import LaserdotKit
 import SwiftUI
 
-/// Review mode: the results one at a time, full-window. ← → move, Space
-/// plays it in Quick Look, K keeps, T marks for the Trash, M marks to move
-/// (into the clean-up tray; nothing moves until the tray is applied), Esc
-/// closes.
+/// Review mode, the quick way through a drive: the results one at a time,
+/// full-window. K keeps and goes on, T (or Delete) puts it in the Trash now
+/// (Edit ▸ Undo brings it back) and goes on, Space plays a video right here
+/// (other files open in Quick Look), M marks it to move (into the clean-up
+/// tray), ← → step, Esc closes.
 struct ReviewView: View {
     @ObservedObject var model: LibraryModel
     @FocusState private var focused: Bool
     @Environment(\.undoManager) private var undo
+    /// The video playing in place, if any (stops when the file changes).
+    @State private var playing: String?
 
     var body: some View {
         VStack(spacing: 10) {
@@ -22,8 +25,22 @@ struct ReviewView: View {
                 GeometryReader { g in
                     let edge = max(120, min(g.size.width, g.size.height - (h.kind == "video" ? 90 : 0)))
                     VStack(spacing: 8) {
-                        if h.kind == "video" {
+                        if h.kind == "video", playing == h.path {
+                            InlinePlayer(path: h.path) {
+                                playing = nil
+                                model.quickLook()
+                            }
+                            .frame(width: edge, height: edge * 0.92 + 68)
+                        } else if h.kind == "video" {
                             ScrubThumb(path: h.path, size: edge)
+                                .overlay {
+                                    Button { playing = h.path } label: {
+                                        Image(systemName: "play.circle.fill").font(.system(size: 56))
+                                            .foregroundStyle(.white, .black.opacity(0.45))
+                                    }
+                                    .buttonStyle(.plain)
+                                    .help(L("review.play.help"))
+                                }
                             FrameStrip(path: h.path, count: 10, height: 60)
                         } else {
                             FileIcon(path: h.path, size: edge, thumbnail: true)
@@ -51,7 +68,12 @@ struct ReviewView: View {
                 HStack(spacing: 12) {
                     Button { model.reviewStep(-1) } label: { Label(L("review.previous"), systemImage: "chevron.left") }
                     decision(L("review.keep"), "K", nil, h)
-                    decision(L("review.trash"), "T", .trash, h)
+                    Button(role: .destructive) { model.reviewTrash(undo: undo) } label: {
+                        Text("\(L("review.trash"))  T").frame(minWidth: 90)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(.red)
+                    .help(L("review.trash.help"))
                     decision(L("review.move"), "M", .move, h)
                     Button { model.reviewStep(1) } label: { Label(L("review.next"), systemImage: "chevron.right") }
                 }
@@ -67,7 +89,10 @@ struct ReviewView: View {
         .onAppear { focused = true }
         .onKeyPress(.leftArrow) { model.reviewStep(-1); return .handled }
         .onKeyPress(.rightArrow) { model.reviewStep(1); return .handled }
-        .onKeyPress(.space) { model.quickLook(); return .handled }
+        .onKeyPress(.space) { playOrLook(); return .handled }
+        .onKeyPress(.delete) { model.reviewTrash(undo: undo); return .handled }
+        .onKeyPress(.deleteForward) { model.reviewTrash(undo: undo); return .handled }
+        .onChange(of: model.reviewIndex) { playing = nil }
         .onKeyPress(.escape) { model.reviewIndex = nil; return .handled }
         .onKeyPress(characters: CharacterSet(charactersIn: "ktmrKTMR")) { press in
             switch press.characters.lowercased() {
@@ -77,10 +102,22 @@ struct ReviewView: View {
                     if let s = model.suggestedName(h) { model.rename(h, to: s, undo: undo) }
                 }
             case "k": model.reviewDecide(nil)
-            case "t": model.reviewDecide(.trash)
+            case "t": model.reviewTrash(undo: undo)
             default: model.reviewDecide(.move)
             }
             return .handled
+        }
+    }
+
+    /// Space: a video plays here (Space again stops it); anything else opens
+    /// in Quick Look.
+    private func playOrLook() {
+        guard let i = model.reviewIndex, model.reviewItems.indices.contains(i) else { return }
+        let h = model.reviewItems[i]
+        if h.kind == "video" {
+            playing = playing == h.path ? nil : h.path
+        } else {
+            model.quickLook()
         }
     }
 
@@ -102,6 +139,8 @@ struct ReviewView: View {
 struct TrayBar: View {
     @ObservedObject var model: LibraryModel
     @Environment(\.undoManager) private var undo
+    /// The video playing in place, if any (stops when the file changes).
+    @State private var playing: String?
     @State private var showList = false
 
     var body: some View {
