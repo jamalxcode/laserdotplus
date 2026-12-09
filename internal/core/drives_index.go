@@ -16,36 +16,6 @@ import (
 	"github.com/jamalxcode/laserdotplus/internal/scan"
 )
 
-// PlanDrive estimates a drive's index without writing anything.
-func (ld *Laserdot) PlanDrive(mount string) (DrivePlan, error) {
-	mount, err := canonical(mount)
-	if err != nil {
-		return DrivePlan{}, err
-	}
-	v, err := scan.VolumeAt(mount)
-	if err != nil {
-		return DrivePlan{}, err
-	}
-	// A few seconds of counting at most: an 8 TB drive would otherwise keep
-	// the user waiting minutes for the question (indexing reads it anyway).
-	files, dirs, bytes, partial, err := scan.EstimateWithin(mount, driveScanOptions(v), PlanBudget)
-	if err != nil {
-		return DrivePlan{}, err
-	}
-	// Estimate counts the mount itself as a folder.
-	dirs = max(dirs, 1) - 1
-	p := DrivePlan{Name: v.Name, Mount: mount, Files: files, Folders: dirs, Bytes: bytes,
-		IndexEstimateBytes: (files + dirs) * indexBytesPerEntry, OnDrive: !v.ReadOnly, Partial: partial}
-	if p.OnDrive {
-		p.Location = filepath.Join(mount, ".laserdot")
-	} else {
-		ld.mu.RLock()
-		p.Location = ld.offDriveDir(v)
-		ld.mu.RUnlock()
-	}
-	return p, nil
-}
-
 // openDriveDB opens a drive's index (decrypting an encrypted one into a
 // working copy on this Mac).
 func (ld *Laserdot) openDriveDB(dir, mount, id, pass string, encrypted bool) (*index.Db, string, error) {

@@ -258,9 +258,6 @@ func TestTypeWordsParse(t *testing.T) {
 			t.Errorf("%s: got %s, want %s", in, got, want)
 		}
 	}
-	if h := Hint("beach jpg", 9, En); h != "jpg means ext:jpg,jpeg,jpe — put it in quotes to search names for the word" {
-		t.Errorf("hint: %q", h)
-	}
 }
 
 func TestPlainLanguageWords(t *testing.T) {
@@ -296,11 +293,5 @@ func TestPlainLanguageWords(t *testing.T) {
 		if strings.Join(got, " ") != strings.Join(want, " ") {
 			t.Errorf("%s: got %v, want %v", in, got, want)
 		}
-	}
-	if h := Hint("photos last week", 16, En); !strings.HasPrefix(h, "last week means since:7d") {
-		t.Errorf("hint: %q", h)
-	}
-	if h := Hint("big", 3, En); !strings.HasPrefix(h, "big means fsize:>100mb") {
-		t.Errorf("hint: %q", h)
 	}
 }

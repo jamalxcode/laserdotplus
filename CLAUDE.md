@@ -47,8 +47,8 @@ the reference: when changing the engine, read its docs (`docs/history/lessons-le
 
 ```
 internal/…        the engine (from laserdot-go): fold, query, scan, watch, media, index, core, sandbox, ipc, daemon
-cmd/laserdotd     the engine process; cmd/laserdot the CLI
-app/Sources/LaserdotKit   engine client (socket, protocol), registry, shared logic (no UI)
+cmd/laserdotd     the engine process (the app is its only client; there is no CLI)
+app/Sources/LaserdotKit   engine client (socket, protocol), shared logic (no UI)
 app/Sources/LaserdotPlus  the SwiftUI window app
 app/scripts/      build-go.sh, bundle.sh (→ app/build/Laserdot+.app), make-dmg.sh, build-ffmpeg.sh, check-selftest.py
 ```
@@ -57,7 +57,7 @@ app/scripts/      build-go.sh, bundle.sh (→ app/build/Laserdot+.app), make-dmg
 
 ```bash
 go build ./... && go vet ./... && gofmt -l . && go test ./...
-app/scripts/build-go.sh                      # laserdotd, CLI, Registry.generated.swift (macOS)
+app/scripts/build-go.sh                      # laserdotd (macOS; `universal` for arm64+amd64)
 (cd app && swift build && LASERDOTD=$PWD/build/go/laserdotd swift test)
 VERSION=0.1.0 app/scripts/bundle.sh          # → app/build/Laserdot+.app
 app/scripts/make-dmg.sh out/LaserdotPlus-0.1.0.dmg

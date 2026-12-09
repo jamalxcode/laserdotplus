@@ -65,11 +65,6 @@ type Hit struct {
 	Media *index.MediaSummary `json:"media"`
 	// Volume: the removable drive it is on (nil = this Mac's index).
 	Volume *string `json:"volume"`
-	// Content: matched by its contents, not its name (§2.4.2).
-	Content bool `json:"content"`
-	// Inside: a zip matched by the names of files inside it (those, up to
-	// a few, as paths inside the zip).
-	Inside []string `json:"inside,omitempty"`
 	// Opened: when it was last opened from Laserdot (Unix seconds; absent
 	// when never). The open history is this Mac's only.
 	Opened int64 `json:"opened,omitempty"`
@@ -138,10 +133,8 @@ type Laserdot struct {
 	// fixing: folders being listed again because a result there was gone.
 	fixing sync.Map
 	// probing: the background header pass is running.
-	probing    atomic.Bool
-	opens      openHistory
-	exclusions exclusionList
-	progress   atomic.Pointer[IndexProgress]
+	probing  atomic.Bool
+	progress atomic.Pointer[IndexProgress]
 	// details: the background header pass (probeLater), when running.
 	details atomic.Pointer[IndexProgress]
 	// dupes: the duplicate scan running now.
@@ -175,11 +168,6 @@ type Laserdot struct {
 	store      *index.Store
 	loadMS     uint64
 	report     OpenReport
-	// content: file contents (§2.4), in its own file next to the index.
-	content *index.ContentIndex
-	// archives: the names inside this Mac's zip files, in their own file.
-	archives        *index.ArchiveIndex
-	contentSettings ContentSettings
 	// Attached drive indexes (§9), their mount folder, and passphrases
 	// entered this session (by drive id). Guarded by mu.
 	drives  []*drive
@@ -242,16 +230,7 @@ func OpenAt(dbPath string, now time.Time) (*Laserdot, error) {
 	ld := &Laserdot{dbPath: dbPath, db: db, report: OpenReport{Reindexed: []string{}, Purged: []string{}},
 		volumes: DefaultVolumeConfig(), keys: map[string]string{}, creating: map[string]bool{}, attaching: map[string]bool{}, attachErr: map[string]string{}}
 	ld.startJunkNotes()
-	if ld.content, err = index.OpenContent(contentPath(dbPath)); err != nil {
-		db.Close()
-		return nil, err
-	}
-	if ld.archives, err = index.OpenArchives(archivesPath(dbPath)); err != nil {
-		ld.content.Close()
-		db.Close()
-		return nil, err
-	}
-	ld.loadContentSettings()
+	removeRetired(filepath.Dir(dbPath))
 	if rep.Quarantined != "" {
 		ld.report.Quarantined = &rep.Quarantined
 	}
@@ -312,8 +291,6 @@ func (ld *Laserdot) Close() error {
 	ld.stopJunkNotes()
 	ld.closeDrives()
 	ld.streams.Wait()
-	ld.content.Close()
-	ld.archives.Close()
 	return ld.db.Close()
 }
 
@@ -338,4 +315,15 @@ func (ld *Laserdot) load() error {
 		}
 	}
 	return ld.reload()
+}
+
+// removeRetired deletes what earlier versions kept beside this Mac's index
+// for features Laserdot+ no longer has: the words inside documents
+// (content.db) and the names inside zip files (archives.db).
+func removeRetired(dir string) {
+	for _, b := range []string{"content.db", "archives.db"} {
+		for _, suffix := range []string{"", "-wal", "-shm", "-journal"} {
+			_ = os.Remove(filepath.Join(dir, b+suffix))
+		}
+	}
 }

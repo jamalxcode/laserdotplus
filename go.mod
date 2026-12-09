@@ -7,7 +7,6 @@ require golang.org/x/text v0.44.0
 require (
 	github.com/RoaringBitmap/roaring/v2 v2.30.0
 	github.com/ebitengine/purego v0.11.3
-	github.com/ledongthuc/pdf v0.0.0-20261020125853-5e46805f718e
 	golang.org/x/crypto v0.58.0
 	golang.org/x/image v0.48.0
 	golang.org/x/sys v0.50.0

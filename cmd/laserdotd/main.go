@@ -188,7 +188,6 @@ func run() error {
 					u.Added+u.Removed+u.Modified+u.Renamed)
 			},
 			Applied: func(u core.UpdateStats) {
-				srv.MarkContentDirty()
 				fmt.Fprintf(os.Stderr, "laserdotd: +%d −%d ~%d renamed %d (%d ms)\n", u.Added, u.Removed, u.Modified, u.Renamed, u.MS)
 			},
 		})

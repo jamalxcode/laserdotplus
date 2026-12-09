@@ -5,6 +5,7 @@ package core
 // and rename tracking in G3.
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -14,6 +15,7 @@ import (
 	"time"
 
 	"github.com/jamalxcode/laserdotplus/internal/index"
+	"github.com/jamalxcode/laserdotplus/internal/query"
 )
 
 type fixture struct {
@@ -239,12 +241,12 @@ func TestIgnoreRulesAndOwnIndex(t *testing.T) {
 func TestPositionedErrors(t *testing.T) {
 	f := newFixture(t)
 	_, err := f.ld.Search("kind:video in:/nowhere/at/all", DefaultSearchOptions)
-	e, ok := IsQueryError(err)
+	e, ok := asQueryError(err)
 	if !ok || e.Span.Start != 11 || e.Span.End != 29 || !strings.Contains(e.Message, "not an indexed folder") {
 		t.Errorf("%v", err)
 	}
 	_, err = f.ld.Search("res:4l", DefaultSearchOptions)
-	if e, ok := IsQueryError(err); !ok || e.Suggestion != "res:4k" {
+	if e, ok := asQueryError(err); !ok || e.Suggestion != "res:4k" {
 		t.Errorf("%v", err)
 	}
 }
@@ -311,8 +313,10 @@ func TestForgetAndRefresh(t *testing.T) {
 		t.Fatalf("%+v %v", u, err)
 	}
 	eq(t, "later", f.names(t, "later"), "later.txt")
-	if ok, err := f.ld.Forget(f.root); !ok || err != nil {
-		t.Fatal(ok, err)
-	}
-	eq(t, "forgotten", f.names(t, "invoice"))
+}
+
+func asQueryError(err error) (*query.Error, bool) {
+	var e *query.Error
+	ok := errors.As(err, &e)
+	return e, ok
 }

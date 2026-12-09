@@ -36,12 +36,6 @@ func TestNothingAboutADriveIsWrittenToThisMac(t *testing.T) {
 	if err != nil || len(rep.Groups) == 0 {
 		t.Fatalf("%v %+v", err, rep)
 	}
-	if err := m.ld.RecordOpen(filepath.Join(drive, "Films/a.bin")); err != nil {
-		t.Fatal(err)
-	}
-	if err := m.ld.RecordOpen(filepath.Join(home, "c.bin")); err != nil {
-		t.Fatal(err)
-	}
 	dbPath := m.ld.DBPath()
 	conn, err := sql.Open("sqlite", dbPath)
 	if err != nil {
@@ -53,11 +47,6 @@ func TestNothingAboutADriveIsWrittenToThisMac(t *testing.T) {
 	conn.QueryRow("SELECT count(*) FROM fingerprints WHERE key NOT LIKE 'drive:%'").Scan(&macKeys)
 	if driveKeys != 0 || macKeys == 0 {
 		t.Errorf("fingerprints kept on this Mac: %d of the drive's, %d of its own", driveKeys, macKeys)
-	}
-	var opens string
-	conn.QueryRow("SELECT value FROM meta WHERE key = 'opens'").Scan(&opens)
-	if strings.Contains(opens, "plex media") || !strings.Contains(opens, "c.bin") {
-		t.Errorf("opens on this Mac: %s", opens)
 	}
 	// And no file of this Mac's index folder names the drive's files.
 	filepath.Walk(filepath.Dir(dbPath), func(p string, fi os.FileInfo, err error) error {

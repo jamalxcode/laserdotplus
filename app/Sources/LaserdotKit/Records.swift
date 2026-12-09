@@ -20,10 +20,6 @@ public struct Hit: Hashable, Sendable {
     public var typo: Bool
     /// The drive this result is on; `nil` for this Mac's index.
     public var volume: String?
-    /// Found by its contents, not its name (spec §2.4.2).
-    public var content: Bool
-    /// A zip found by the names of files inside it (paths inside the zip).
-    public var inside: [String] = []
     /// A video's or song's length from the index (ms), so a frame can be
     /// picked without asking the file first.
     public var durationMs: UInt64?
@@ -42,7 +38,6 @@ public struct Hit: Hashable, Sendable {
         badges = []
         typo = false
         volume = nil
-        content = false
     }
 
     init(_ h: Wire.Hit) {
@@ -70,8 +65,6 @@ public struct Hit: Hashable, Sendable {
         self.badges = badges
         typo = h.typo
         volume = h.volume
-        content = h.content
-        inside = h.inside
         durationMs = h.media?.durationMs
     }
 }
@@ -104,41 +97,6 @@ public struct DaemonStatus: Sendable {
 
     static let down = DaemonStatus(
         running: false, version: "", protocolVersion: 0, networkDenied: false, watcher: "", entries: 0, folders: [])
-}
-
-/// A zero-results suggestion (spec §8.3).
-public struct CoachingInfo: Hashable, Sendable {
-    /// `index_folder`, `fix_value`, `relax` or `show_syntax`.
-    public var kind: String
-    /// The query to run instead (fix_value, relax).
-    public var query: String?
-    /// What was removed (relax) or replaced (fix_value).
-    public var from: String?
-    /// The replacement value (fix_value).
-    public var to: String?
-    /// The folder to index (index_folder).
-    public var path: String?
-    /// Results the new query finds.
-    public var count: UInt64
-}
-
-/// A live count for the cheat sheet (spec §8.9.5).
-public struct ValueCountInfo: Hashable, Sendable {
-    public var key: String
-    public var value: String
-    public var count: UInt64
-}
-
-/// Content search state for the menu (spec §2.4).
-public struct ContentInfo: Sendable {
-    public var folders: [String]
-    public var documents: UInt64
-    public var skipped: UInt64
-    public var pending: UInt64
-    public var maxBytes: UInt64
-    public var skipCode: Bool = false
-    /// content.db's size on disk.
-    public var bytes: UInt64 = 0
 }
 
 /// One file in a duplicate group (spec §4).
@@ -206,15 +164,6 @@ public struct CleanupPreview: Sendable {
     public var paths: [String] = []
 }
 
-public struct CleanupOutcome: Sendable {
-    public var moved: Int
-    public var bytes: UInt64
-    public var skipped: [String]
-    public var failed: [String]
-    /// The files that were moved (the window drops them without a rescan).
-    public var movedPaths: [String] = []
-}
-
 /// A mounted drive for the Drives menu (spec §9.6).
 public struct Drive: Hashable, Sendable {
     /// The drive's identity (its index's volume id), once it has an index.
@@ -242,15 +191,3 @@ public struct Drive: Hashable, Sendable {
     public var lastScan: Int64? = nil
 }
 
-/// What indexing a drive will take, for the prompt (spec §9.3).
-public struct DrivePlan: Sendable {
-    public var name: String
-    public var files: UInt64
-    public var folders: UInt64
-    public var bytes: UInt64
-    public var indexEstimateBytes: UInt64
-    public var location: String
-    public var onDrive: Bool
-    /// Counted for a few seconds only (a huge drive): files are at least these.
-    public var partial: Bool = false
-}

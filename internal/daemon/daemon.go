@@ -12,7 +12,6 @@ import (
 	"os"
 	"path/filepath"
 	"runtime/debug"
-	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -20,7 +19,6 @@ import (
 	"github.com/jamalxcode/laserdotplus/internal/core"
 	"github.com/jamalxcode/laserdotplus/internal/index"
 	"github.com/jamalxcode/laserdotplus/internal/ipc"
-	"github.com/jamalxcode/laserdotplus/internal/query"
 	"github.com/jamalxcode/laserdotplus/internal/sandbox"
 )
 
@@ -38,12 +36,9 @@ const maxLine = 64 << 20
 // Server answers requests for one index.
 type Server struct {
 	ld *core.Laserdot
-	// contentDirty: files may have changed; the content index needs a look.
-	contentDirty atomic.Bool
-	// paused: background work (contents, Tier 2) waits — on battery, hot, or
-	// in Low Power Mode, as the app reports.
-	paused    atomic.Bool
-	contentMu sync.Mutex // one content update at a time
+	// paused: background work (Tier 2) waits — on battery, hot, or in Low
+	// Power Mode, as the app reports.
+	paused atomic.Bool
 	// watcher keeps the index current (nil when not watching).
 	watcher *core.Watcher
 	socket  string
@@ -83,58 +78,14 @@ func (s *Server) rootsChanged() {
 	if s.watcher != nil {
 		s.watcher.RootsChanged()
 	}
-	s.contentDirty.Store(true)
 }
 
-// MarkContentDirty asks the content loop to look for changed documents.
-func (s *Server) MarkContentDirty() { s.contentDirty.Store(true) }
-
-// UpdateContent brings the content index up to date (one at a time).
-func (s *Server) UpdateContent() (core.ContentStats, error) {
-	s.contentMu.Lock()
-	defer s.contentMu.Unlock()
-	return s.ld.UpdateContent()
-}
-
-// UpdateArchives brings the zip listings up to date (with the content
-// update: one at a time).
-func (s *Server) UpdateArchives() (core.ArchiveStats, error) {
-	s.contentMu.Lock()
-	defer s.contentMu.Unlock()
-	return s.ld.UpdateArchives()
-}
-
-// RunBackground starts the content and mount loops until Stop. log may be
+// RunBackground starts the Tier 2 and mount loops until Stop. log may be
 // nil.
 func (s *Server) RunBackground(volumeEvery time.Duration, log func(string)) {
 	if log == nil {
 		log = func(string) {}
 	}
-	s.contentDirty.Store(true)
-	go crash.Keep("content update", 5*time.Second, func() {
-		for {
-			select {
-			case <-s.done:
-				return
-			case <-time.After(2 * time.Second):
-			}
-			if s.paused.Load() || !s.contentDirty.Swap(false) {
-				continue
-			}
-			st, err := s.UpdateContent()
-			if err != nil {
-				log("content update failed: " + err.Error())
-			} else if st.Indexed+st.Skipped+st.Removed > 0 {
-				log(fmt.Sprintf("content: %d indexed, %d skipped, %d removed in %d ms", st.Indexed, st.Skipped, st.Removed, st.MS))
-			}
-			// The names inside zips change with the same file changes.
-			if as, err := s.UpdateArchives(); err != nil {
-				log("zip listing failed: " + err.Error())
-			} else if as.Listed+as.Unreadable+as.Removed > 0 {
-				log(fmt.Sprintf("zips: %d listed, %d unreadable, %d removed in %d ms", as.Listed, as.Unreadable, as.Removed, as.MS))
-			}
-		}
-	})
 	// Tier 2 at idle: a few files at a time, never on the indexing path.
 	go crash.Keep("deep probe", 5*time.Second, func() {
 		for {
@@ -363,41 +314,23 @@ func (s *Server) handle(req *ipc.Request) ipc.Response {
 			})
 		}()
 		return result(s.ld.Index(req.Path))
-	case ipc.OpForget:
-		defer s.rootsChanged()
-		return result(s.ld.Forget(req.Path))
 	case ipc.OpRefresh:
-		defer s.MarkContentDirty()
 		return result(s.ld.Refresh())
 	case ipc.OpRoots:
 		return result(s.ld.Roots())
-	case ipc.OpStats:
-		return ok(s.ld.Stats())
 	case ipc.OpShutdown:
 		return ok("bye")
 	case ipc.OpDrives:
 		return ok(s.ld.Drives())
-	case ipc.OpDrivePlan:
-		return result(s.ld.PlanDrive(req.Mount))
 	case ipc.OpDriveIndex:
 		defer s.rootsChanged()
 		return result(s.ld.CreateDriveIndex(req.Mount, core.DriveOptions{Passphrase: deref(req.Passphrase)}))
 	case ipc.OpDriveAttach:
 		defer s.rootsChanged()
 		return result(s.ld.AttachDrive(req.Mount, deref(req.Passphrase)))
-	case ipc.OpDriveDetach:
-		defer s.rootsChanged()
-		return ok(s.ld.DetachDrive(req.Mount))
-	case ipc.OpDriveRebuild:
-		defer s.rootsChanged()
-		return result(s.ld.RebuildDrive(req.Mount, core.DriveOptions{Passphrase: deref(req.Passphrase)}))
 	case ipc.OpDriveDelete:
 		defer s.rootsChanged()
 		return result(s.ld.DeleteDriveIndex(req.Mount))
-	case ipc.OpDriveStop:
-		return ok(s.ld.StopDriveIndex(req.Mount))
-	case ipc.OpDriveContinue:
-		return ok(s.ld.ContinueDriveIndex(req.Mount))
 	case ipc.OpDriveEject:
 		defer s.rootsChanged()
 		if err := s.ld.EjectDrive(req.Mount); err != nil {
@@ -416,34 +349,12 @@ func (s *Server) handle(req *ipc.Request) ipc.Response {
 			}
 		}
 		return result(s.ld.FindDuplicates(opts))
-	case ipc.OpCleanupPlan, ipc.OpCleanup:
+	case ipc.OpCleanupPlan:
 		var cr core.CleanupRequest
 		if err := json.Unmarshal(req.Request, &cr); err != nil {
 			return badRequest(err)
 		}
-		if req.Op == ipc.OpCleanupPlan {
-			return ok(s.ld.PlanCleanup(cr))
-		}
-		defer s.MarkContentDirty()
-		return result(s.ld.ApplyCleanup(cr))
-	case ipc.OpContentStatus:
-		return result(s.ld.ContentStatus())
-	case ipc.OpSetContentSettings:
-		var cs core.ContentSettings
-		if err := json.Unmarshal(req.Settings, &cs); err != nil {
-			return badRequest(err)
-		}
-		if err := s.ld.SetContentSettings(cs); err != nil {
-			return fail(ipc.ErrorOf(err))
-		}
-		s.MarkContentDirty()
-		return result(s.ld.ContentStatus())
-	case ipc.OpUpdateContent:
-		return result(s.UpdateContent())
-	case ipc.OpCoach:
-		return ok(s.ld.Coach(req.Query))
-	case ipc.OpUnreadable:
-		return result(s.ld.Unreadable())
+		return ok(s.ld.PlanCleanup(cr))
 	case ipc.OpDetails:
 		return result(s.ld.Details(req.Path))
 	case ipc.OpFileTimes:
@@ -474,8 +385,6 @@ func (s *Server) handle(req *ipc.Request) ipc.Response {
 		return ok(true)
 	case ipc.OpJunk:
 		return result(s.ld.Junk(req.Path))
-	case ipc.OpSnippet:
-		return ok(s.ld.Snippet(req.Path, strings.Fields(req.Query)))
 	case ipc.OpStorage:
 		limit := 50
 		if req.Limit != nil {
@@ -490,78 +399,16 @@ func (s *Server) handle(req *ipc.Request) ipc.Response {
 		if req.Paused != nil {
 			s.paused.Store(*req.Paused)
 			s.ld.SetBackgroundPaused(*req.Paused)
-			if !*req.Paused {
-				s.contentDirty.Store(true) // catch up what waited
-			}
 		}
 		return ok(map[string]bool{"paused": s.paused.Load()})
-	case ipc.OpClearOpens:
-		if err := s.ld.ClearOpens(); err != nil {
-			return fail(ipc.ErrorOf(err))
-		}
-		return ok("ok")
-	case ipc.OpExclusions:
-		return ok(s.ld.Exclusions())
-	case ipc.OpExclude, ipc.OpInclude:
-		f := s.ld.Exclude
-		if req.Op == ipc.OpInclude {
-			f = s.ld.Include
-		}
-		list, err := f(req.Path)
-		if err != nil {
-			return fail(ipc.ErrorOf(err))
-		}
-		s.rootsChanged()
-		s.MarkContentDirty()
-		return ok(list)
-	case ipc.OpRecentOpens:
-		limit := 10
-		if req.Limit != nil && *req.Limit > 0 {
-			limit = *req.Limit
-		}
-		return ok(s.ld.RecentOpens(limit))
-	case ipc.OpOpened:
-		if err := s.ld.RecordOpen(req.Path); err != nil {
-			return fail(ipc.ErrorOf(err))
-		}
-		return ok("ok")
-	case ipc.OpValueCounts:
-		return ok(s.ld.ValueCounts())
-	case ipc.OpHint:
-		if h := query.Hint(req.Query, req.Cursor, query.LangFromCode(req.Lang)); h != "" {
-			return ok(h)
-		}
-		return ok(nil)
-	case ipc.OpSectionAt:
-		if sec, found := query.SectionAt(req.Query, req.Cursor); found {
-			return ok(sec.Title())
-		}
-		return ok(nil)
-	case ipc.OpCompletions:
-		return ok(query.Completions(req.Query, req.Cursor, query.LangFromCode(req.Lang)))
 	case ipc.OpRefine:
 		return result(s.ld.Refinements(req.Query))
-	case ipc.OpTimeline:
-		return result(s.ld.Timeline(req.Query))
-	case ipc.OpMoreLike:
-		return result(s.ld.MoreLike(req.Path))
 	case ipc.OpTouched:
 		if req.Path == "" {
 			return fail(ipc.ErrorOf(fmt.Errorf("touched needs a folder")))
 		}
 		return result(s.ld.ApplyChanges([]core.Change{{Path: req.Path}}))
-	case ipc.OpFilters:
-		return ok(query.FilterList(query.LangFromCode(req.Lang)))
-	case ipc.OpDeepProbe:
-		limit := 0
-		if req.Limit != nil {
-			limit = *req.Limit
-		}
-		return result(s.ld.DeepProbe(limit))
-	case ipc.OpLoudness:
-		return result(s.ld.Loudness(req.Path))
-	case ipc.OpCheatSheet:
-		return ok(query.CheatSheetIn(query.LangFromCode(req.Lang)))
+
 	}
 	return fail(&ipc.RemoteError{
 		Message: fmt.Sprintf("`%s` is not supported by this laserdotd yet", req.Op),

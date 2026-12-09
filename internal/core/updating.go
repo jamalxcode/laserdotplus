@@ -236,22 +236,6 @@ func (ld *Laserdot) SetEventID(root string, id uint64) error {
 	return ld.db.SetEventID(root, id)
 }
 
-// Forget removes an indexed folder. False when it was not indexed.
-func (ld *Laserdot) Forget(root string) (bool, error) {
-	if c, err := canonical(root); err == nil {
-		root = c
-	} else {
-		root = filepath.Clean(root)
-	}
-	ld.wmu.Lock()
-	defer ld.wmu.Unlock()
-	ok, err := ld.db.RemoveRoot(root)
-	if err != nil {
-		return false, err
-	}
-	return ok, ld.reload()
-}
-
 // Roots are the indexed folders with their state.
 func (ld *Laserdot) Roots() ([]RootInfo, error) {
 	ld.wmu.Lock()

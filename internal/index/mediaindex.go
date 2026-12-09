@@ -334,28 +334,6 @@ type FacetValue struct {
 	Count uint64 `json:"count"`
 }
 
-// FacetValues are a facet's values, most common first (cheat-sheet live
-// counts and completions, §8.9.5).
-func (s *Store) FacetValues(id query.FilterID, scope query.Scope) []FacetValue {
-	var out []FacetValue
-	live := s.Live()
-	for k, bm := range s.media.facets[facetKey{id, scope}] {
-		if n := bm.AndCardinality(live); n > 0 {
-			out = append(out, FacetValue{k, n})
-		}
-	}
-	slices.SortFunc(out, func(a, b FacetValue) int {
-		if a.Count != b.Count {
-			if a.Count > b.Count {
-				return -1
-			}
-			return 1
-		}
-		return strings.Compare(a.Value, b.Value)
-	})
-	return out
-}
-
 // evalMedia evaluates a media filter over cand; ok is false when f is not
 // a media filter.
 func (s *Store) evalMedia(f *query.CFilter, cand *roaring.Bitmap) (*roaring.Bitmap, bool) {

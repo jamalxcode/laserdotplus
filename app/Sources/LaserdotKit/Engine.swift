@@ -68,8 +68,8 @@ public final class Engine: @unchecked Sendable {
     var unsupported = Set<String>()
     /// Set by `retire()`: no more requests, and no daemon is started again.
     var retired = false
-    /// Guidance runs on a connection of its own, so typing never waits for
-    /// an index or a scan on the shared one.
+    /// Quick answers (the choices) run on a connection of their own, so they
+    /// never wait for an index or a scan on the shared one.
     let guideLock = NSLock()
     var guideClient: DaemonClient?
     var guideUnsupported = Set<String>()
@@ -156,21 +156,6 @@ public final class Engine: @unchecked Sendable {
                        typoFallback: r.typoFallback, notes: r.warnings.map(\.message))
     }
 
-    /// Folders never indexed.
-    public func exclusions() -> [String] {
-        (try? call(.exclusions, as: [String].self)) ?? []
-    }
-
-    @discardableResult
-    public func exclude(path: String) throws -> [String] {
-        try call(.exclude(path: path), as: [String].self)
-    }
-
-    @discardableResult
-    public func include(path: String) throws -> [String] {
-        try call(.include(path: path), as: [String].self)
-    }
-
     /// Files in `folder` were renamed, moved, trashed or made by the app:
     /// the engine lists it again at once (also on a drive, which has no
     /// change events), so results never show what is gone.
@@ -193,59 +178,13 @@ public final class Engine: @unchecked Sendable {
             : "\(s.files) files, \(s.folders) folders"
     }
 
-    @discardableResult
-    public func forget(path: String) throws -> Bool {
-        try call(.forget(path: path), as: Bool.self)
-    }
-
-    // MARK: query guidance (spec §8.1, §8.2, §8.9)
-
-    // Cheap enough to call on every keystroke. Answered by the daemon; when
-    // it is not running (it is never started for these) or does not have
-    // the op, the bundled registry copy answers instead (Guidance.swift).
-
-    /// The hint line under the query box; `cursor` in Unicode scalars.
-    public func hint(query: String, cursor: Int, lang: String) -> String? {
-        if let answer = guide(.hint(query: query, cursor: cursor, lang: lang), as: String.self) { return answer }
-        return LaserdotKit.hint(query: query, cursor: cursor, lang: lang)
-    }
-
-    /// The cheat-sheet section id (`File`, `Video`, …) under the caret.
-    public func sectionAt(query: String, cursor: Int) -> String? {
-        if let answer = guide(.sectionAt(query: query, cursor: cursor), as: String.self) { return answer }
-        return LaserdotKit.sectionAt(query: query, cursor: cursor)
-    }
-
-    /// Autocomplete for the token under the caret.
-    public func completions(query: String, cursor: Int, lang: String) -> [Completion] {
-        if let answer = guide(.completions(query: query, cursor: cursor, lang: lang), as: [Completion].self) {
-            return answer ?? [] // null: nothing to complete
-        }
-        return LaserdotKit.completions(query: query, cursor: cursor, lang: lang)
-    }
-
-    /// Every filter, for the cheat sheet, in `lang`.
-    public func filters(lang: String) -> [FilterInfo] {
-        if let answer = guide(.filters(lang: lang), as: [FilterInfo].self), let list = answer { return list }
-        return LaserdotKit.filters(lang: lang)
-    }
-
-    /// The plain-text cheat sheet.
-    public func cheatSheet(lang: String) -> String {
-        if let answer = guide(.cheatSheet(lang: lang), as: String.self), let text = answer { return text }
-        return LaserdotKit.cheatSheet(lang: lang)
-    }
-
-    /// Whether the last guidance call was answered by the daemon (not the
-    /// bundled fallback).
-    public private(set) var guidanceFromDaemon = false
+    // MARK: quick answers on a connection of their own
 
     /// The daemon's answer, as `.some(value)` (the value may be null), or
-    /// nil to fall back to the bundled registry.
+    /// nil when it is not running or lacks the request.
     func guide<T: Decodable>(_ request: DaemonRequest, as type: T.Type) -> T?? {
         guideLock.lock()
         defer { guideLock.unlock() }
-        guidanceFromDaemon = false
         if guideUnsupported.contains(request.op) { return nil }
         if guideClient == nil {
             replaceStaleDaemon()
@@ -256,7 +195,6 @@ public final class Engine: @unchecked Sendable {
         }
         do {
             let value = try guideClient?.callNullable(request, as: T.self)
-            guidanceFromDaemon = true
             return .some(value)
         } catch DaemonClientError.remote(let e) {
             if e.code == "unsupported" { guideUnsupported.insert(request.op) }
@@ -385,12 +323,6 @@ public final class Engine: @unchecked Sendable {
     }
 
     // MARK: watchdog
-
-    /// The daemon this app started (the self-test kills it to check the
-    /// watchdog).
-    public var childPID: Int32? {
-        child.map(\.processIdentifier)
-    }
 
     /// Run one request on the shared connection: reconnect once if it broke,
     /// and start the bundled daemon if nothing answers.

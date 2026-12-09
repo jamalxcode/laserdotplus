@@ -42,7 +42,8 @@ func (ld *Laserdot) ScanOptions() scan.Options {
 	if c, err := canonical(dir); err == nil {
 		dir = c
 	}
-	for _, b := range []string{base, "content.db", "archives.db"} {
+	{
+		b := base
 		for _, suffix := range []string{"", "-wal", "-shm", "-journal", ".roots", ".snapshot", ".snapshot.tmp"} {
 			opts.ExcludedPaths = append(opts.ExcludedPaths, filepath.Join(dir, b+suffix))
 		}
@@ -57,7 +58,6 @@ func (ld *Laserdot) ScanOptions() scan.Options {
 		}
 		opts.OnlyChildren = map[string][]string{lib: {"Mobile Documents"}}
 	}
-	opts.ExcludedPaths = append(opts.ExcludedPaths, ld.loadExclusions()...)
 	return opts
 }
 
@@ -118,7 +118,6 @@ func (ld *Laserdot) index(root string) (IndexStats, error) {
 	defer ld.wmu.Unlock()
 	defer ld.progress.Store(nil)
 	var fresh []index.RawEntry
-	var unreadable []scan.Error
 	opts := ld.ScanOptions()
 	opts.DeferTags = true // read by readTagsLater, once the files are searchable
 	st, err := index.IndexRoot(ld.db, root, opts, index.BulkOptions{
@@ -126,10 +125,8 @@ func (ld *Laserdot) index(root string) (IndexStats, error) {
 		Progress: func(phase string, done, total uint64) {
 			ld.progress.Store(&IndexProgress{Root: root, Phase: phase, Done: done, Total: total})
 		},
-		Raw:    &fresh,
-		Errors: &unreadable,
+		Raw: &fresh,
 	})
-	ld.noteUnreadable(st.Root, unreadable)
 	if err != nil {
 		return st, err
 	}

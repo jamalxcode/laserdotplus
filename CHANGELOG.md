@@ -2,6 +2,14 @@
 
 What's new in each version, in plain words. A new `## x.y.z` section is released when CI passes on main.
 
+## 0.1.35
+
+- **A smaller, simpler app.** Code left over from Laserdot (the ⌥Space search tool) that Laserdot+ never used is gone:
+  reading the text inside documents and the names inside zip files in the background, typing hints and suggestions,
+  folder exclusions, "more like this", the timeline, batch rename, and the `laserdot` command-line tool. The engine no
+  longer spends time reading documents nobody searches, and the files it kept for that are deleted on first launch.
+  Nothing you see in the window changes.
+
 ## 0.1.34
 
 - **Review is the quick way through a drive.** A Review button in the toolbar (⌘R) shows the files one at a time:

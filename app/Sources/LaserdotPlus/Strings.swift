@@ -25,9 +25,6 @@ func L(_ key: String) -> String {
 
 private let englishResources: Bundle? = appResources.path(forResource: "en", ofType: "lproj").flatMap(Bundle.init(path:))
 
-/// The language the app's strings use ("en" or "ar").
-let appLang: String = appResources.preferredLocalizations.first ?? "en"
-
 /// "4.2 GB"
 func bytesText(_ n: UInt64) -> String {
     ByteCountFormatter.string(fromByteCount: Int64(clamping: n), countStyle: .file)

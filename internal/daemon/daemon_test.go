@@ -88,14 +88,6 @@ func TestProtocol(t *testing.T) {
 		t.Errorf("%v", err)
 	}
 	// The G4 ops, with the Rust wire shapes.
-	var coach []map[string]any
-	if err := c.Call(&ipc.Request{Op: ipc.OpCoach, Query: "invoice res:8k"}, &coach); err != nil || coach[0]["kind"] != "relax" || coach[0]["query"] != "invoice" {
-		t.Errorf("%v %v", coach, err)
-	}
-	var counts []map[string]any
-	if err := c.Call(&ipc.Request{Op: ipc.OpValueCounts}, &counts); err != nil || len(counts) < 50 {
-		t.Errorf("%d %v", len(counts), err)
-	}
 	var drives []map[string]any
 	if err := c.Call(&ipc.Request{Op: ipc.OpDrives}, &drives); err != nil {
 		t.Error(err)
@@ -104,29 +96,13 @@ func TestProtocol(t *testing.T) {
 	if err := c.Call(&ipc.Request{Op: ipc.OpDupes, Options: json.RawMessage(`{"images":false}`)}, &dupes); err != nil || dupes["files"] != 1.0 {
 		t.Errorf("%v %v", dupes, err)
 	}
-	var cst map[string]any
-	if err := c.Call(&ipc.Request{Op: ipc.OpSetContentSettings, Settings: json.RawMessage(`{"roots":["` + filepath.Join(dir, "files") + `"],"max_bytes":1000}`)}, &cst); err != nil || cst["settings"] == nil {
-		t.Errorf("%v %v", cst, err)
-	}
 	var plan map[string]any
 	if err := c.Call(&ipc.Request{Op: ipc.OpCleanupPlan, Request: json.RawMessage(`{"groups":[],"dest":{"to":"trash"}}`)}, &plan); err != nil || plan["bytes"] != 0.0 {
 		t.Errorf("%v %v", plan, err)
 	}
-	var hint string
-	if err := c.Call(&ipc.Request{Op: ipc.OpHint, Query: "res:", Cursor: 4, Lang: "ar"}, &hint); err != nil || !strings.Contains(hint, "الدقة") {
-		t.Errorf("%q %v", hint, err)
-	}
-	var comps []map[string]any
-	if err := c.Call(&ipc.Request{Op: ipc.OpCompletions, Query: "res:1", Cursor: 5}, &comps); err != nil || len(comps) != 2 {
-		t.Errorf("%v %v", comps, err)
-	}
 	var refine []map[string]any
 	if err := c.Call(&ipc.Request{Op: ipc.OpRefine, Query: ""}, &refine); err != nil || refine == nil || len(refine) != 0 {
 		t.Errorf("refine on an empty query: %v %v", refine, err)
-	}
-	var section *string
-	if err := c.Call(&ipc.Request{Op: ipc.OpSectionAt, Query: "chan", Cursor: 4}, &section); err != nil || section == nil || *section != "Audio" {
-		t.Errorf("%v %v", section, err)
 	}
 	err = c.Call(&ipc.Request{Op: ipc.OpDriveAttach, Mount: dir}, nil)
 	if _, ok := err.(*ipc.RemoteError); !ok {
@@ -265,10 +241,10 @@ func TestBigRequestsAreAnswered(t *testing.T) {
 // on answering.
 func TestABugInARequestDoesNotStopTheDaemon(t *testing.T) {
 	_, c, _ := start(t)
-	panicOnOp = ipc.OpStats
+	panicOnOp = ipc.OpRoots
 	defer func() { panicOnOp = "" }()
 	var v any
-	err := c.Call(&ipc.Request{Op: ipc.OpStats}, &v)
+	err := c.Call(&ipc.Request{Op: ipc.OpRoots}, &v)
 	if err == nil || !strings.Contains(err.Error(), "kept running") {
 		t.Fatalf("a bug was not answered as an error: %v", err)
 	}

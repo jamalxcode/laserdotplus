@@ -3,7 +3,6 @@ package core
 import (
 	"os"
 	"path/filepath"
-	"reflect"
 	"testing"
 	"time"
 )
@@ -85,77 +84,4 @@ func TestReindexReusesProbesAndDefersFresh(t *testing.T) {
 	expect(t, lnames(t, ld, "res:1080p"), "new.png")
 	// The 4K video was never re-read, and its facts survived.
 	expect(t, lnames(t, ld, "res:4k codec:h264"), "trip.mp4")
-}
-
-func guideLibrary(t *testing.T) (string, *Laserdot) {
-	base, _ := filepath.EvalSymlinks(t.TempDir())
-	lib := filepath.Join(base, "lib")
-	writeAged(t, filepath.Join(lib, "Movies/trip.mp4"), corpus(t, "h264_4k.mp4"))
-	writeAged(t, filepath.Join(lib, "Music/ya rayah.mp3"), corpus(t, "song.mp3"))
-	writeAged(t, filepath.Join(lib, "Docs/notes.txt"), []byte("hello"))
-	os.MkdirAll(filepath.Join(base, "Elsewhere"), 0o755)
-	ld, err := Open(filepath.Join(base, "data/index.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { ld.Close() })
-	ld.Index(lib)
-	return base, ld
-}
-
-func TestCoachingRelaxesTheFilterThatEmptiesTheResults(t *testing.T) {
-	_, ld := guideLibrary(t)
-	c := ld.Coach("trip res:8k")
-	if !reflect.DeepEqual(c[0], Coaching{Kind: CoachRelax, Removed: "res:8k", Query: "trip", Count: 1}) {
-		t.Errorf("%+v", c)
-	}
-	if len(c) > MaxCoaching || c[len(c)-1].Kind != CoachShowSyntax {
-		t.Errorf("%+v", c)
-	}
-}
-
-func TestCoachingCorrectsAMisspelledValue(t *testing.T) {
-	_, ld := guideLibrary(t)
-	c := ld.Coach("artist:fairuz")
-	if !reflect.DeepEqual(c[0], Coaching{Kind: CoachFixValue, From: "fairuz", To: "fairouz", Query: "artist:fairouz", Count: 1}) {
-		t.Errorf("%+v", c)
-	}
-	c = ld.Coach("ext:mpp4 trip")
-	if c[0].Kind != CoachFixValue || c[0].To != "mp4" || c[0].Query != "trip ext:mp4" {
-		t.Errorf("%+v", c)
-	}
-}
-
-func TestCoachingOffersToIndexAFolder(t *testing.T) {
-	base, ld := guideLibrary(t)
-	q := "trip in:" + filepath.Join(base, "Elsewhere")
-	if _, err := ld.Search(q, DefaultSearchOptions); err == nil {
-		t.Error("not an indexed folder")
-	}
-	if c := ld.Coach(q); c[0] != (Coaching{Kind: CoachIndexFolder, Path: filepath.Join(base, "Elsewhere")}) {
-		t.Errorf("%+v", c)
-	}
-	if c := ld.Coach("res:4l"); !reflect.DeepEqual(c, []Coaching{{Kind: CoachShowSyntax}}) {
-		t.Errorf("%+v", c)
-	}
-}
-
-func TestLiveCountsForEnumeratedValues(t *testing.T) {
-	_, ld := guideLibrary(t)
-	counts := ld.ValueCounts()
-	get := func(k, v string) uint64 {
-		for _, c := range counts {
-			if c.Key == k && c.Value == v {
-				return c.Count
-			}
-		}
-		t.Fatalf("no count for %s:%s", k, v)
-		return 0
-	}
-	if get("kind", "video") != 1 || get("kind", "audio") != 1 || get("res", "4k") != 1 || get("res", "8k") != 0 || get("hdr", "true") != 0 {
-		t.Error(counts)
-	}
-	if len(counts) <= 50 {
-		t.Error(len(counts))
-	}
 }

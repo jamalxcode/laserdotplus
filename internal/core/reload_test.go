@@ -74,48 +74,6 @@ func pageAll() index.Page {
 	return p
 }
 
-// A folder that cannot be read is listed, not silently missing.
-func TestUnreadableFoldersAreListed(t *testing.T) {
-	if os.Geteuid() == 0 {
-		t.Skip("root reads everything")
-	}
-	dir, _ := filepath.EvalSymlinks(t.TempDir())
-	root := filepath.Join(dir, "home")
-	write(t, root, "ok.txt", "x")
-	write(t, root, "secret/hidden.txt", "y")
-	locked := filepath.Join(root, "secret")
-	if err := os.Chmod(locked, 0); err != nil {
-		t.Fatal(err)
-	}
-	defer os.Chmod(locked, 0o755)
-	ld, err := Open(filepath.Join(dir, "index.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer ld.Close()
-	if _, err := ld.Index(root); err != nil {
-		t.Fatal(err)
-	}
-	r, err := ld.Unreadable()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if r.Total != 1 || len(r.Items) != 1 || r.Items[0].Path != locked || r.Items[0].Reason != "permission" {
-		t.Fatalf("unreadable: %+v", r)
-	}
-	// Readable again and indexed again: the list empties.
-	os.Chmod(locked, 0o755)
-	if _, err := ld.Forget(root); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := ld.Index(root); err != nil {
-		t.Fatal(err)
-	}
-	if r, _ := ld.Unreadable(); r.Total != 0 || len(r.Items) != 0 {
-		t.Fatalf("after fixing: %+v", r)
-	}
-}
-
 // Entries an older version indexed under ~/Library (caches, app data) are
 // taken out; iCloud Drive stays.
 func TestPruneLibraryRemovesCachesKeepsICloud(t *testing.T) {
@@ -290,47 +248,6 @@ func TestCatchUpFindsMissedChanges(t *testing.T) {
 	}
 	if r, _ := ld.search("lost", SearchOptions{Page: pageAll()}); len(r.Hits) != 0 {
 		t.Fatalf("still indexed: %+v", r.Hits)
-	}
-}
-
-// Results carry when they were last opened from Laserdot, and can be
-// ordered by it: the most recently opened first, never-opened ones after.
-func TestLastOpenedFieldAndOrder(t *testing.T) {
-	dir, _ := filepath.EvalSymlinks(t.TempDir())
-	root := filepath.Join(dir, "home")
-	for _, f := range []string{"a.txt", "b.txt", "c.txt"} {
-		write(t, root, f, "x")
-	}
-	ld, err := Open(filepath.Join(dir, "index.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer ld.Close()
-	if _, err := ld.Index(root); err != nil {
-		t.Fatal(err)
-	}
-	if err := ld.RecordOpen(filepath.Join(root, "b.txt")); err != nil {
-		t.Fatal(err)
-	}
-	time.Sleep(1100 * time.Millisecond) // seconds resolution
-	if err := ld.RecordOpen(filepath.Join(root, "c.txt")); err != nil {
-		t.Fatal(err)
-	}
-	page := pageAll()
-	page.Sort = index.ByOpened
-	r, err := ld.Search("txt", SearchOptions{Page: page})
-	if err != nil {
-		t.Fatal(err)
-	}
-	var got []string
-	for _, h := range r.Hits {
-		got = append(got, h.Name)
-	}
-	if strings.Join(got, ",") != "c.txt,b.txt,a.txt" {
-		t.Errorf("order: %v", got)
-	}
-	if r.Hits[0].Opened == 0 || r.Hits[2].Opened != 0 {
-		t.Errorf("opened: %+v", r.Hits)
 	}
 }
 

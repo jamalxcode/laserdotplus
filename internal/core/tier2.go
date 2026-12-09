@@ -164,8 +164,3 @@ func (ld *Laserdot) deepOne(j deepJob) (*media.Record, bool, error) {
 	}
 	return rec, changed, firstErr
 }
-
-// Loudness measures a file's EBU R128 loudness (on request only, §3.6).
-func (ld *Laserdot) Loudness(path string) (media.Loudness, error) {
-	return media.MeasureLoudness(path)
-}

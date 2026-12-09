@@ -198,9 +198,6 @@ func TestMediaFiltersAndGroups(t *testing.T) {
 		!reflect.DeepEqual(sum.Subtitles, []string{"ar (forced)"}) || !reflect.DeepEqual(sum.HDR, []string{"hdr10"}) {
 		t.Errorf("%+v", sum)
 	}
-	if fv := s.FacetValues(query.FLang, query.Audio); len(fv) != 4 || fv[0].Value != "ar" || fv[0].Count != 2 {
-		t.Errorf("%+v", fv)
-	}
 }
 
 // Appended entries take part in pre-sorted orders.

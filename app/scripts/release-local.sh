@@ -46,8 +46,6 @@ fi
 echo "== Build"
 app/scripts/build-ffmpeg.sh
 VERSION="$v" app/scripts/build-go.sh universal
-git diff --exit-code app/Sources/LaserdotKit/Registry.generated.swift \
-  || { echo "the registry changed: commit Registry.generated.swift" >&2; exit 1; }
 if ! $quick; then
   # XCTest comes only with the full Xcode app; with just the command-line
   # tools, build the app here and leave its Swift tests to CI.

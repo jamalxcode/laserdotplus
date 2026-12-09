@@ -189,15 +189,13 @@ func (ld *Laserdot) Refinements(q string) ([]RefineGroup, error) {
 	var sources []*source
 	var total uint64
 	stores := []*index.Store{ld.store}
-	contents := []*index.ContentIndex{ld.content}
 	names := []string{""}
 	for _, d := range ld.drives {
 		stores = append(stores, d.store)
-		contents = append(contents, nil)
 		names = append(names, d.name)
 	}
 	for i, s := range stores {
-		hits, err := queryHits(s, contents[i], base)
+		hits, err := queryHits(s, base)
 		if err != nil {
 			return nil, err
 		}
@@ -575,43 +573,20 @@ func splitTokens(q string) []string {
 }
 
 // queryHits: the entries of s matching q by name and filters (what a
-// search's results are, without typo fallback or content-only matches).
-func queryHits(s *index.Store, content *index.ContentIndex, q string) (*roaring.Bitmap, error) {
+// search's results are, without typo fallback).
+func queryHits(s *index.Store, q string) (*roaring.Bitmap, error) {
 	parsed, err := query.Parse(q)
 	if err != nil {
 		return nil, err
 	}
-	parts, err := splitContent(parsed)
-	if err != nil {
-		return nil, err
-	}
-	if parts.query.IsEmpty() && len(parts.filters) == 0 {
+	if parsed.IsEmpty() {
 		return roaring.New(), nil
 	}
-	c, err := query.Compile(parts.query, false)
+	c, err := query.Compile(parsed, false)
 	if err != nil {
 		return nil, err
 	}
-	hits, err := s.Execute(c)
-	if err != nil {
-		return nil, err
-	}
-	for _, f := range parts.filters {
-		set := roaring.New()
-		if content != nil {
-			paths, err := content.Matching(f.expr)
-			if err != nil {
-				return nil, err
-			}
-			set.AddMany(contentIDs(s, paths))
-		}
-		if f.negated {
-			hits.AndNot(set)
-		} else {
-			hits.And(set)
-		}
-	}
-	return hits, nil
+	return s.Execute(c)
 }
 
 // quoteValue quotes a value with spaces or punctuation for the query.

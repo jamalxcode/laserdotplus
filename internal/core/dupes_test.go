@@ -215,33 +215,22 @@ func TestSecondScanReadsNothingAndChangesAreNoticed(t *testing.T) {
 	}
 }
 
-func TestStory25DryRunThenMoveToAFolder(t *testing.T) {
+func TestStory25DryRunPlansAMoveToAFolder(t *testing.T) {
 	l := dupeLibrary(t)
 	report, _ := l.ld.FindDuplicates(exactOnly())
 	keep, cp := filepath.Join(l.root, "Photos/mandel.png"), filepath.Join(l.root, "Backup/mandel copy.png")
 	bin := filepath.Join(filepath.Dir(l.root), "removed")
 	os.MkdirAll(bin, 0o755)
-	req := report.Recommended(CleanupDest{To: "folder", Folder: bin})
+	req := recommended(report, CleanupDest{To: "folder", Folder: bin})
 	plan := l.ld.PlanCleanup(req)
 	if len(plan.Moves) != 1 || plan.Moves[0].From != cp || *plan.Moves[0].To != filepath.Join(bin, "mandel copy.png") ||
 		plan.Bytes != report.Reclaimable || len(plan.Skipped) != 0 {
 		t.Fatalf("%+v", plan)
 	}
-	done, err := l.ld.ApplyCleanup(req)
-	if err != nil || len(done.Moved) != 1 || len(done.Failed) != 0 {
-		t.Fatalf("%+v %v", done, err)
+	if _, err := os.Stat(cp); err != nil {
+		t.Error("the preview moved a file")
 	}
-	if _, err := os.Stat(cp); err == nil {
-		t.Error("copy still there")
-	}
-	if _, err := os.Stat(filepath.Join(bin, "mandel copy.png")); err != nil {
-		t.Error(err)
-	}
-	expect(t, lpaths(l.ld, "mandel ext:png"), keep)
-	again, _ := l.ld.ApplyCleanup(req)
-	if len(again.Moved) != 0 || len(again.Skipped) != 1 {
-		t.Errorf("%+v", again)
-	}
+	expect(t, lpaths(l.ld, "mandel ext:png"), cp, keep)
 }
 
 func TestStory25ChangedOrMissingFilesAreLeftAlone(t *testing.T) {
@@ -249,14 +238,11 @@ func TestStory25ChangedOrMissingFilesAreLeftAlone(t *testing.T) {
 	report, _ := l.ld.FindDuplicates(exactOnly())
 	bin := filepath.Join(filepath.Dir(l.root), "removed")
 	os.MkdirAll(bin, 0o755)
-	req := report.Recommended(CleanupDest{To: "folder", Folder: bin})
+	req := recommended(report, CleanupDest{To: "folder", Folder: bin})
 	put(t, filepath.Join(l.root, "Photos/mandel.png"), []byte("edited"), time.Minute)
 	plan := l.ld.PlanCleanup(req)
 	if len(plan.Moves) != 0 || !bytes.Contains([]byte(plan.Skipped[0]), []byte("changed since the scan")) {
 		t.Errorf("%+v", plan)
-	}
-	if d, _ := l.ld.ApplyCleanup(req); len(d.Moved) != 0 {
-		t.Error("moved")
 	}
 	none := CleanupRequest{Groups: []CleanupGroup{{Remove: req.Groups[0].Remove}}, Dest: req.Dest}
 	if len(l.ld.PlanCleanup(none).Moves) != 0 {
@@ -266,30 +252,6 @@ func TestStory25ChangedOrMissingFilesAreLeftAlone(t *testing.T) {
 	bad.Dest = CleanupDest{To: "folder", Folder: filepath.Join(l.root, "nope")}
 	if len(l.ld.PlanCleanup(bad).Moves) != 0 {
 		t.Error("bad dest")
-	}
-}
-
-func TestStory25Trash(t *testing.T) {
-	l := dupeLibrary(t)
-	trashHome := filepath.Join(filepath.Dir(l.root), "xdg")
-	t.Setenv("XDG_DATA_HOME", trashHome)
-	if os.Getenv("HOME") != "" && runtimeIsDarwin() {
-		t.Setenv("HOME", filepath.Dir(l.root)) // keep the test's Trash in its temp folder
-		os.MkdirAll(filepath.Join(filepath.Dir(l.root), ".Trash"), 0o700)
-	}
-	report, _ := l.ld.FindDuplicates(exactOnly())
-	done, err := l.ld.ApplyCleanup(report.Recommended(CleanupDest{To: "trash"}))
-	if err != nil || len(done.Moved) != 1 {
-		t.Fatalf("%+v %v", done, err)
-	}
-	if _, err := os.Stat(filepath.Join(l.root, "Backup/mandel copy.png")); err == nil {
-		t.Error("still there")
-	}
-	if done.Moved[0].To == nil {
-		t.Fatal("no destination")
-	}
-	if _, err := os.Stat(*done.Moved[0].To); err != nil {
-		t.Error(err)
 	}
 }
 
@@ -564,4 +526,23 @@ func TestEachMacKeepsItsOwnFingerprintFile(t *testing.T) {
 	if got := loadDriveFPs(dir, a); len(got.m) != 1 {
 		t.Error("this Mac lost its own file")
 	}
+}
+
+// recommended keeps each group's best copy and removes the rest (what the
+// app asks the preview for).
+func recommended(r *DupeReport, dest CleanupDest) CleanupRequest {
+	req := CleanupRequest{Dest: dest, Groups: []CleanupGroup{}}
+	for _, g := range r.Groups {
+		var cg CleanupGroup
+		for _, m := range g.Members {
+			it := CleanupItem{m.Path, m.Size, m.Modified}
+			if m.Keep {
+				cg.Keep = append(cg.Keep, it)
+			} else {
+				cg.Remove = append(cg.Remove, it)
+			}
+		}
+		req.Groups = append(req.Groups, cg)
+	}
+	return req
 }

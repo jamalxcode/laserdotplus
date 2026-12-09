@@ -28,23 +28,15 @@ public enum DaemonRequest: Encodable, Sendable {
     case checksumCheck(mount: String)
     case checksumProgress
     case checksumStop
-    case forget(path: String)
     case refresh
     case roots
-    case stats
     case shutdown
     /// Mounted drives and their index state (spec §9.6).
     case drives
-    /// Estimate a drive's index without writing (spec §9.3).
-    case drivePlan(mount: String)
     case driveIndex(mount: String, passphrase: String?)
     case driveAttach(mount: String, passphrase: String?)
-    case driveDetach(mount: String)
-    case driveRebuild(mount: String, passphrase: String?)
     case driveDelete(mount: String)
     case driveEject(mount: String)
-    case driveStop(mount: String)
-    case driveContinue(mount: String)
     /// Find duplicates (spec §4).
     case dupes(options: Wire.DupeOptions)
     /// Stop the running duplicate scan early; it answers with what it found.
@@ -53,51 +45,14 @@ public enum DaemonRequest: Encodable, Sendable {
     case dupesFound
     /// Dry run of a cleanup (spec §4.4).
     case cleanupPlan(request: Wire.CleanupRequest)
-    case cleanup(request: Wire.CleanupRequest)
-    /// Content search state (spec §2.4).
-    case contentStatus
-    case setContentSettings(settings: Wire.ContentSettings)
-    case updateContent
-    /// Suggestions for a query that found nothing (spec §8.3).
-    case coach(query: String)
-    /// Live counts for the cheat sheet (spec §8.9.5).
-    case valueCounts
-    /// The hint line for the caret at `cursor` (Unicode scalars) — string or null (spec §8.1).
-    case hint(query: String, cursor: Int, lang: String)
-    /// The cheat-sheet section id under the caret — string or null (spec §8.9.6).
-    case sectionAt(query: String, cursor: Int)
-    /// Autocomplete for the token under the caret (spec §8.2).
-    case completions(query: String, cursor: Int, lang: String)
     /// What a search's results have to choose from (resolutions, sound, type…).
     case refine(query: String)
-    /// A search's results counted by month (the timeline strip).
-    case timeline(query: String)
-    /// A query for files like the one at `path` (More Like This).
-    case moreLike(path: String)
     /// The app changed files in this folder: list it again now.
     case touched(path: String)
-    /// Every filter, for the cheat sheet (spec §8.9).
-    case filters(lang: String)
-    /// The plain-text cheat sheet.
-    case cheatSheet(lang: String)
-    /// The user opened a result: it ranks higher next time (spec §6.2).
-    case opened(path: String)
-    /// The results opened most recently, newest first.
-    case recentOpens(limit: Int)
-    /// Forget the open history.
-    case clearOpens
     /// A folder's entries by size ("" = the indexed folders).
     case storage(path: String, limit: Int)
     /// Pause or resume background work (battery, heat, Low Power Mode).
     case background(paused: Bool)
-    /// The passage of a document where the query's words were found.
-    case snippet(path: String, query: String)
-    /// What the last full index of each folder could not read.
-    case unreadable
-    /// Folders never indexed: list, add, remove.
-    case exclusions
-    case exclude(path: String)
-    case include(path: String)
 
     /// The `op` tag.
     public var op: String {
@@ -120,55 +75,27 @@ public enum DaemonRequest: Encodable, Sendable {
         case .checksumCheck: return "checksum_check"
         case .checksumProgress: return "checksum_progress"
         case .checksumStop: return "checksum_stop"
-        case .forget: return "forget"
-        case .opened: return "opened"
-        case .recentOpens: return "recent_opens"
-        case .clearOpens: return "clear_opens"
         case .storage: return "storage"
         case .background: return "background"
-        case .snippet: return "snippet"
-        case .unreadable: return "unreadable"
-        case .exclusions: return "exclusions"
-        case .exclude: return "exclude"
-        case .include: return "include"
         case .refresh: return "refresh"
         case .roots: return "roots"
-        case .stats: return "stats"
         case .shutdown: return "shutdown"
         case .drives: return "drives"
-        case .drivePlan: return "drive_plan"
         case .driveIndex: return "drive_index"
         case .driveAttach: return "drive_attach"
-        case .driveDetach: return "drive_detach"
-        case .driveRebuild: return "drive_rebuild"
         case .driveDelete: return "drive_delete"
         case .driveEject: return "drive_eject"
-        case .driveStop: return "drive_stop"
-        case .driveContinue: return "drive_continue"
         case .dupes: return "dupes"
         case .dupesStop: return "dupes_stop"
         case .dupesFound: return "dupes_found"
         case .cleanupPlan: return "cleanup_plan"
-        case .cleanup: return "cleanup"
-        case .contentStatus: return "content_status"
-        case .setContentSettings: return "set_content_settings"
-        case .updateContent: return "update_content"
-        case .coach: return "coach"
-        case .valueCounts: return "value_counts"
-        case .hint: return "hint"
-        case .sectionAt: return "section_at"
-        case .completions: return "completions"
         case .refine: return "refine"
-        case .timeline: return "timeline"
-        case .moreLike: return "more_like"
         case .touched: return "touched"
-        case .filters: return "filters"
-        case .cheatSheet: return "cheat_sheet"
         }
     }
 
     private enum Key: String, CodingKey {
-        case op, query, sort, reverse, offset, limit, typo, path, paths, mount, passphrase, options, request, settings, cursor, lang, paused
+        case op, query, sort, reverse, offset, limit, typo, path, paths, mount, passphrase, options, request, paused
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -182,38 +109,20 @@ public enum DaemonRequest: Encodable, Sendable {
             try c.encode(offset, forKey: .offset)
             try c.encode(limit, forKey: .limit)
             try c.encode(typo, forKey: .typo)
-        case let .index(path), let .details(path), let .junk(path), let .forget(path), let .opened(path), let .exclude(path), let .include(path),
-             let .moreLike(path), let .touched(path):
+        case let .index(path), let .details(path), let .junk(path), let .touched(path), let .junkIndexed(path):
             try c.encode(path, forKey: .path)
-        case let .drivePlan(mount), let .driveDetach(mount), let .driveDelete(mount), let .driveEject(mount),
-             let .driveStop(mount), let .driveContinue(mount):
+        case let .driveDelete(mount), let .driveEject(mount),
+             let .checksumStatus(mount), let .checksumSave(mount), let .checksumCheck(mount):
             try c.encode(mount, forKey: .mount)
-        case let .driveIndex(mount, passphrase), let .driveAttach(mount, passphrase), let .driveRebuild(mount, passphrase):
+        case let .driveIndex(mount, passphrase), let .driveAttach(mount, passphrase):
             try c.encode(mount, forKey: .mount)
             try c.encodeIfPresent(passphrase, forKey: .passphrase)
         case let .dupes(options):
             try c.encode(options, forKey: .options)
-        case let .cleanupPlan(request), let .cleanup(request):
+        case let .cleanupPlan(request):
             try c.encode(request, forKey: .request)
-        case let .setContentSettings(settings):
-            try c.encode(settings, forKey: .settings)
-        case let .coach(query), let .refine(query), let .timeline(query):
+        case let .refine(query), let .broken(query):
             try c.encode(query, forKey: .query)
-        case let .hint(query, cursor, lang), let .completions(query, cursor, lang):
-            try c.encode(query, forKey: .query)
-            try c.encode(cursor, forKey: .cursor)
-            try c.encode(lang, forKey: .lang)
-        case let .sectionAt(query, cursor):
-            try c.encode(query, forKey: .query)
-            try c.encode(cursor, forKey: .cursor)
-        case let .filters(lang), let .cheatSheet(lang):
-            try c.encode(lang, forKey: .lang)
-        case let .recentOpens(limit):
-            try c.encode(limit, forKey: .limit)
-        case let .broken(query):
-            try c.encode(query, forKey: .query)
-        case let .checksumStatus(mount), let .checksumSave(mount), let .checksumCheck(mount):
-            try c.encode(mount, forKey: .mount)
         case let .junkFound(from):
             try c.encode(from, forKey: .offset)
         case let .byOpened(query, offset, limit, reverse):
@@ -221,8 +130,6 @@ public enum DaemonRequest: Encodable, Sendable {
             try c.encode(offset, forKey: .offset)
             try c.encode(limit, forKey: .limit)
             try c.encode(reverse, forKey: .reverse)
-        case let .junkIndexed(path):
-            try c.encode(path, forKey: .path)
         case let .waitChange(since):
             try c.encode(Int(clamping: since), forKey: .offset)
         case let .fileTimes(paths):
@@ -232,11 +139,8 @@ public enum DaemonRequest: Encodable, Sendable {
             try c.encode(limit, forKey: .limit)
         case let .background(paused):
             try c.encode(paused, forKey: .paused)
-        case let .snippet(path, query):
-            try c.encode(path, forKey: .path)
-            try c.encode(query, forKey: .query)
-        case .ping, .status, .refresh, .roots, .stats, .shutdown, .drives, .contentStatus, .updateContent, .valueCounts,
-             .clearOpens, .exclusions, .unreadable, .dupesStop, .dupesFound, .junkStop, .checksumProgress, .checksumStop:
+        case .ping, .status, .refresh, .roots, .shutdown, .drives,
+             .dupesStop, .dupesFound, .junkStop, .checksumProgress, .checksumStop:
             break
         }
     }
@@ -386,16 +290,12 @@ public enum Wire {
         public var media: MediaSummary?
         /// The removable drive it is on (`nil` = this Mac's own index).
         public var volume: String?
-        /// Matched by its contents, not its name (spec §2.4.2).
-        public var content: Bool
         /// Last opened from Laserdot (Unix seconds; 0 never).
         public var opened: Int64
-        /// A zip found by the names of files inside it (those, paths inside).
-        public var inside: [String]
 
         enum CodingKeys: String, CodingKey {
-            case path, name, kind, isDir = "is_dir", size, modified, created, width, height, typo, media, volume, content
-            case opened, inside
+            case path, name, kind, isDir = "is_dir", size, modified, created, width, height, typo, media, volume
+            case opened
         }
 
         public init(from decoder: Decoder) throws {
@@ -412,9 +312,7 @@ public enum Wire {
             typo = try c.value(.typo, or: false)
             media = try c.decodeIfPresent(MediaSummary.self, forKey: .media)
             volume = try c.decodeIfPresent(String.self, forKey: .volume)
-            content = try c.value(.content, or: false)
             opened = try c.value(.opened, or: 0)
-            inside = try c.value(.inside, or: [])
         }
     }
 
@@ -517,25 +415,4 @@ public enum Wire {
         }
     }
 
-    /// `stats`.
-    public struct Stats: Decodable, Sendable {
-        public var entries: UInt64
-        public var roots: [String]
-        public var memoryBytes: UInt64
-        public var loadMs: UInt64
-        public var drives: [String]
-
-        enum CodingKeys: String, CodingKey {
-            case entries, roots, memoryBytes = "memory_bytes", loadMs = "load_ms", drives
-        }
-
-        public init(from decoder: Decoder) throws {
-            let c = try decoder.container(keyedBy: CodingKeys.self)
-            entries = try c.value(.entries, or: 0)
-            roots = try c.value(.roots, or: [])
-            memoryBytes = try c.value(.memoryBytes, or: 0)
-            loadMs = try c.value(.loadMs, or: 0)
-            drives = try c.value(.drives, or: [])
-        }
-    }
 }

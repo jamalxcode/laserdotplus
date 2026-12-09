@@ -217,9 +217,6 @@ func (d *Db) Close() error { return d.conn.Close() }
 // Path of the database file.
 func (d *Db) Path() string { return d.path }
 
-// IsDrive: this is a drive's index.
-func (d *Db) IsDrive() bool { return d.mount != "" }
-
 func (d *Db) check() error {
 	var res string
 	if err := d.conn.QueryRow("PRAGMA quick_check").Scan(&res); err != nil {

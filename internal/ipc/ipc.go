@@ -29,74 +29,29 @@ const (
 	OpStatus   = "status"
 	OpSearch   = "search"
 	OpIndex    = "index"
-	OpForget   = "forget"
 	OpRefresh  = "refresh"
 	OpRoots    = "roots"
-	OpStats    = "stats"
 	OpShutdown = "shutdown"
 	// Drives (§9.6).
-	OpDrives       = "drives"
-	OpDrivePlan    = "drive_plan"
-	OpDriveIndex   = "drive_index"
-	OpDriveAttach  = "drive_attach"
-	OpDriveDetach  = "drive_detach"
-	OpDriveRebuild = "drive_rebuild"
-	OpDriveDelete  = "drive_delete"
-	OpDriveEject   = "drive_eject"
-	// OpDriveStop / OpDriveContinue: stop a drive's first index (it stays
-	// attached and searchable) and go on with it later (Mount).
-	OpDriveStop     = "drive_stop"
-	OpDriveContinue = "drive_continue"
+	OpDrives      = "drives"
+	OpDriveIndex  = "drive_index"
+	OpDriveAttach = "drive_attach"
+	OpDriveDelete = "drive_delete"
+	OpDriveEject  = "drive_eject"
 	// Duplicates (§4).
 	OpDupes     = "dupes"
 	OpDupesStop = "dupes_stop"
 	// OpDupesFound (Laserdot+): the groups the running scan has found so far.
 	OpDupesFound  = "dupes_found"
 	OpCleanupPlan = "cleanup_plan"
-	OpCleanup     = "cleanup"
-	// Content search (§2.4).
-	OpContentStatus      = "content_status"
-	OpSetContentSettings = "set_content_settings"
-	OpUpdateContent      = "update_content"
-	// Guidance (§8.3, §8.9.5).
-	OpCoach = "coach"
-	// OpOpened records that the user opened a result (Path), for ranking.
-	OpOpened = "opened"
-	// OpRecentOpens lists the results opened most recently (Limit).
-	OpRecentOpens = "recent_opens"
-	// OpClearOpens forgets the open history.
-	OpClearOpens = "clear_opens"
-	// OpExclusions lists excluded folders; OpExclude / OpInclude (Path) change them.
-	OpExclusions  = "exclusions"
-	OpExclude     = "exclude"
-	OpInclude     = "include"
-	OpValueCounts = "value_counts"
-	// Typing assistance, served by the daemon because the app has no
-	// in-process core (Go port; the Rust app called these through FFI).
-	OpHint        = "hint"
-	OpSectionAt   = "section_at"
-	OpCompletions = "completions"
 	// OpRefine: the attributes a search's results have to choose from
 	// (resolutions, sound, shape, camera, type…), with counts (Query).
 	OpRefine = "refine"
-	// OpTimeline: a search's results counted by month (Query), for the
-	// timeline strip.
-	OpTimeline = "timeline"
-	// OpMoreLike: a query for files like the one at Path (same type,
-	// similar size, near date), for the search field.
-	OpMoreLike = "more_like"
 	// OpTouched: the app changed files in the folder at Path (rename,
 	// move, trash, compress): it is listed again now, a drive's too.
-	OpTouched    = "touched"
-	OpFilters    = "filters"
-	OpCheatSheet = "cheat_sheet"
-	// Tier 2 (§3.1.1): deep probing now; loudness of one file (§3.6).
-	OpDeepProbe = "deep_probe"
-	OpLoudness  = "loudness"
+	OpTouched = "touched"
 	// OpStorage lists a folder's entries by size (Path; "" = indexed folders).
 	OpStorage = "storage"
-	// OpSnippet: the passage of Path where the words of Query were found.
-	OpSnippet = "snippet"
 	// OpDetails (Laserdot+): everything known about one file (path).
 	OpDetails = "details"
 	// OpJunk (Laserdot+): system files, unfinished downloads, empty files and
@@ -125,8 +80,6 @@ const (
 	// OpFileTimes (Laserdot+): the dates of each of Paths (created, modified,
 	// last opened, added), read from the files for the rows on screen.
 	OpFileTimes = "file_times"
-	// OpUnreadable: what the last full index of each folder could not read.
-	OpUnreadable = "unreadable"
 	// OpBackground pauses or resumes background work (Paused): the app pauses
 	// it on battery, when the Mac is hot, or in Low Power Mode.
 	OpBackground = "background"
@@ -143,23 +96,18 @@ type Request struct {
 	Offset  int    `json:"offset,omitempty"`
 	Limit   *int   `json:"limit,omitempty"`
 	Typo    *bool  `json:"typo,omitempty"`
-	// index, forget
+	// index, details, junk, touched
 	Path string `json:"path,omitempty"`
 	// file_times
 	Paths []string `json:"paths,omitempty"`
 	// background
 	Paused *bool `json:"paused,omitempty"`
-	// hint, section_at, completions: caret position (runes); lang: en/ar.
-	Cursor int    `json:"cursor,omitempty"`
-	Lang   string `json:"lang,omitempty"`
 	// drive ops
 	Mount      string  `json:"mount,omitempty"`
 	Passphrase *string `json:"passphrase,omitempty"`
-	// dupes: DupeOptions; cleanup_plan, cleanup: CleanupRequest;
-	// set_content_settings: ContentSettings (decoded by the daemon).
-	Options  json.RawMessage `json:"options,omitempty"`
-	Request  json.RawMessage `json:"request,omitempty"`
-	Settings json.RawMessage `json:"settings,omitempty"`
+	// dupes: DupeOptions; cleanup_plan: CleanupRequest.
+	Options json.RawMessage `json:"options,omitempty"`
+	Request json.RawMessage `json:"request,omitempty"`
 }
 
 // LimitOr is the limit, or 100.

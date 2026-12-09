@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Tier 2 corpus (spec §3.1.1): containers the Tier 1 parsers do not read,
-# a variable-frame-rate Matroska file (Tier 1 detects VFR in MP4 only) and
-# tones for loudness. Outputs are committed. Requires ffmpeg with libx264.
+# and a variable-frame-rate Matroska file (Tier 1 detects VFR in MP4 only).
+# Outputs are committed. Requires ffmpeg with libx264.
 # (An HDR10+ sample needs x265 built with HDR10+ support; most distribution
 # builds are not, so none is generated here.)
 set -euo pipefail
@@ -29,6 +29,3 @@ $F -f lavfi -i "$COL=720x576:r=25:d=1" -f lavfi -i "$TONE:d=1" -c:v mpeg2video -
    -c:a mp2 -b:a 64k dvd.mpg
 # Variable frame rate in Matroska (remux of ../vfr.mp4)
 $F -i ../vfr.mp4 -c copy vfr.mkv
-# Loudness: a 1 kHz tone, and the same 6 dB quieter
-$F -f lavfi -i "sine=frequency=1000:sample_rate=16000:d=3" -af "volume=0.1" -ac 2 -c:a flac tone.flac
-$F -f lavfi -i "sine=frequency=1000:sample_rate=16000:d=3" -af "volume=0.05" -ac 2 -c:a flac tone_quiet.flac

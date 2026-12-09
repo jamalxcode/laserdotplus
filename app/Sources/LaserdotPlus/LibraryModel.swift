@@ -1053,37 +1053,6 @@ final class LibraryModel: ObservableObject {
         return (path as NSString).lastPathComponent
     }
 
-    /// Move files into a folder (a new name when one is taken), undoable.
-    func movePaths(_ paths: [String], to folder: URL, undo: UndoManager?) {
-        var moved: [(from: URL, to: URL)] = []
-        for path in paths {
-            let from = URL(fileURLWithPath: path)
-            var to = folder.appendingPathComponent(from.lastPathComponent)
-            var n = 2
-            while FileManager.default.fileExists(atPath: to.path) {
-                let base = from.deletingPathExtension().lastPathComponent
-                let ext = from.pathExtension
-                to = folder.appendingPathComponent(ext.isEmpty ? "\(base) \(n)" : "\(base) \(n).\(ext)")
-                n += 1
-            }
-            if (try? FileManager.default.moveItem(at: from, to: to)) != nil { moved.append((from, to)) }
-        }
-        let gone = Set(moved.map(\.from.path))
-        results.removeAll { gone.contains($0.path) }
-        selection.subtract(gone)
-        noteGone(gone)
-        notice = String(format: L("notice.moved"), moved.count)
-        if moved.count < paths.count {
-            trouble = String(format: L("notice.movedSome"), moved.count, paths.count - moved.count)
-        }
-        undo?.registerUndo(withTarget: self) { model in
-            for m in moved { try? FileManager.default.moveItem(at: m.to, to: m.from) }
-            model.tellEngine(moved.map(\.from) + moved.map(\.to))
-            model.schedule(now: true, keepSelection: true)
-        }
-        tellEngine(moved.map(\.from) + moved.map(\.to))
-    }
-
     // MARK: review mode
 
     func startReview() {

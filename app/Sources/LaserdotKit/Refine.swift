@@ -67,12 +67,6 @@ extension Engine {
         return answer ?? []
     }
 
-    /// A search for files like the one at `path` (same type, similar size,
-    /// near date); nil when the daemon cannot say.
-    public func moreLike(path: String) -> String? {
-        guard let answer = guide(.moreLike(path: path), as: String.self) else { return nil }
-        return answer
-    }
 }
 
 /// The choice row's rules, as plain functions (unit-tested in
@@ -100,16 +94,6 @@ public enum RefineLogic {
         return q.isEmpty ? token : token + " " + q
     }
 
-    /// The query after leaving `o` out (⌥-click, or Leave Out): the choice
-    /// itself goes if it was chosen, and "-token" is added. Clicking the
-    /// left-out chip (it is selected) takes the "-token" out again.
-    public static func excluding(_ o: RefineOption, to query: String) -> String {
-        if o.isExcluded { return removing(o.token, from: query) }
-        var q = query
-        if o.isSelected { q = removing(o.token, from: q) }
-        return prepending("-" + o.token, to: q)
-    }
-
     /// The query without one token (as written in it), spaces tidied.
     public static func removing(_ token: String, from q: String) -> String {
         var words = q.components(separatedBy: " ")
@@ -119,23 +103,6 @@ public enum RefineLogic {
             words = q.replacingCharacters(in: r, with: "").components(separatedBy: " ")
         }
         return words.filter { !$0.isEmpty }.joined(separator: " ")
-    }
-
-    /// The groups as shown in the choice row. What is chosen shows as a pill
-    /// in the search field, so a group with a choice leaves the row (remove
-    /// the pill and it comes back, to choose again); a value left out leaves
-    /// its group (its pill says "not …") while the other values stay. Tokens
-    /// in `hiding` (the default search place, shown by the place menu) are
-    /// dropped without closing their group.
-    public static func visible(_ groups: [RefineGroup], hiding: Set<String> = []) -> [RefineGroup] {
-        var out: [RefineGroup] = []
-        for g in groups {
-            let options = g.options.filter { !hiding.contains($0.token) }
-            if options.contains(where: { $0.isSelected && !$0.isExcluded }) { continue }
-            let open = options.filter { !$0.isSelected }
-            if !open.isEmpty { out.append(RefineGroup(id: g.id, family: g.family, options: open)) }
-        }
-        return out
     }
 
     /// The calm view of the choices (the owner: "less cluttered … hide
@@ -223,11 +190,4 @@ public enum RefineLogic {
         return out
     }
 
-    /// The last word of a query when it is a plain word (not a filter, not
-    /// followed by a space): the one whose meaning the hint explains.
-    public static func plainWord(_ q: String) -> String? {
-        guard !q.hasSuffix(" "), let last = q.split(separator: " ").last.map(String.init)?.lowercased(),
-              !last.isEmpty, !last.contains(":") else { return nil }
-        return last
-    }
 }

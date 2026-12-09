@@ -1,12 +1,11 @@
 package media
 
 // Tier 2 (spec §3.1.1) on its corpus (testdata/tier2): containers Tier 1
-// does not read, VFR in Matroska, loudness. Tests that run ffprobe/ffmpeg
+// does not read, VFR in Matroska. Tests that run ffprobe/ffmpeg
 // skip where they are not installed; the parsing of their output is also
 // tested on canned outputs (testdata/tier2/canned.sh), which always runs.
 
 import (
-	"math"
 	"os"
 	"path/filepath"
 	"strings"
@@ -273,63 +272,6 @@ func TestHDR10PlusProbe(t *testing.T) {
 	}
 }
 
-func checkLoudness(t *testing.T, loud, quiet Loudness) {
-	// Half the amplitude is 6 dB quieter.
-	if math.Abs(loud.Integrated-quiet.Integrated-6) >= 0.5 {
-		t.Errorf("%+v vs %+v", loud, quiet)
-	}
-	// A steady sine has (almost) no loudness range, and its true peak sits
-	// within a few dB of its integrated loudness.
-	if loud.Range >= 1 || math.Abs(loud.TruePeak-loud.Integrated) >= 4 {
-		t.Errorf("%+v", loud)
-	}
-}
-
-func TestLoudnessOnDemand(t *testing.T) {
-	needFFmpeg(t)
-	loud, err := MeasureLoudness(fx2("tier2/tone.flac"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	quiet, err := MeasureLoudness(fx2("tier2/tone_quiet.flac"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	checkLoudness(t, loud, quiet)
-	if _, err := MeasureLoudness(fx2("tier2/nope.flac")); err == nil {
-		t.Error("missing file measured")
-	}
-}
-
-func TestLoudnessCanned(t *testing.T) {
-	read := func(n string) Loudness {
-		b, err := os.ReadFile(filepath.Join("testdata/tier2/loudnorm", n+".txt"))
-		if err != nil {
-			t.Fatal(err)
-		}
-		l, ok := ParseLoudnorm(string(b))
-		if !ok {
-			t.Fatalf("%s: no loudness", n)
-		}
-		return l
-	}
-	checkLoudness(t, read("tone"), read("tone_quiet"))
-}
-
-func TestLoudnormOutput(t *testing.T) {
-	stderr := "[Parsed_loudnorm_0 @ 0x1]\n{\n\t\"input_i\" : \"-23.04\",\n\t\"input_tp\" : \"-20.00\",\n\t\"input_lra\" : \"0.00\",\n\t\"input_thresh\" : \"-33.04\"\n}\n"
-	l, ok := ParseLoudnorm(stderr)
-	if !ok || l != (Loudness{Integrated: -23.04, TruePeak: -20, Range: 0}) {
-		t.Fatalf("%+v %v", l, ok)
-	}
-	if math.Abs(l.GainTo(-14)-9.04) >= 1e-9 {
-		t.Error(l.GainTo(-14))
-	}
-	if _, ok := ParseLoudnorm(`{"input_i": "-inf"}`); ok {
-		t.Error("-inf accepted")
-	}
-}
-
 func TestPixelDepths(t *testing.T) {
 	eq(t, "10", depthOf("yuv420p10le"), 10)
 	eq(t, "8", depthOf("yuv420p"), 8)
@@ -395,7 +337,6 @@ func FuzzFromFFprobe(f *testing.F) {
 			}
 		}
 		_ = HasHDR10Plus(j)
-		_, _ = ParseLoudnorm(string(j))
 		_, _ = IsVFR(ParsePTS(j))
 	})
 }

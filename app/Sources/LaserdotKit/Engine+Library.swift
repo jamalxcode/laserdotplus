@@ -1,7 +1,7 @@
 import Foundation
 
-/// Drives, index guidance, content search and duplicates (the engine's
-/// calls beyond searching).
+/// Drives, the indexed folders and duplicates (the engine's calls beyond
+/// searching).
 extension Engine {
     // MARK: drives (spec §9)
 
@@ -13,14 +13,6 @@ extension Engine {
                 totalBytes: d.totalBytes, freeBytes: d.freeBytes, indexBytes: d.indexBytes, indexing: d.indexing,
                 fsType: d.fsType, lastScan: d.lastScan)
         }
-    }
-
-    public func drivePlan(mount: String) throws -> DrivePlan {
-        // A connection of its own: counting a big drive must not hold searches up.
-        let p = try longCall(longJobConnection(), .drivePlan(mount: mount), as: Wire.DrivePlan.self)
-        return DrivePlan(
-            name: p.name, files: p.files, folders: p.folders, bytes: p.bytes,
-            indexEstimateBytes: p.indexEstimateBytes, location: p.location, onDrive: p.onDrive, partial: p.partial)
     }
 
     /// Index a drive; a passphrase encrypts the index. Returns a summary.
@@ -45,68 +37,16 @@ extension Engine {
     }
 
     @discardableResult
-    public func driveDetach(mount: String) throws -> Bool {
-        try call(.driveDetach(mount: mount), as: Bool.self)
-    }
-
-    @discardableResult
-    public func driveRebuild(mount: String, passphrase: String?) throws -> String {
-        let s = try longCall(longJobConnection(), .driveRebuild(mount: mount, passphrase: passphrase), as: Wire.IndexStats.self)
-        return "\(s.files) files, \(s.folders) folders"
-    }
-
-    @discardableResult
     public func driveDelete(mount: String) throws -> Bool {
         try call(.driveDelete(mount: mount), as: Bool.self)
-    }
-
-    /// Stop a drive's first index (it stays attached and searchable with
-    /// what was read). False: none was running.
-    public func driveStop(mount: String) throws -> Bool {
-        try call(.driveStop(mount: mount), as: Bool.self)
-    }
-
-    /// Go on with a drive's first index that was stopped or cut short.
-    public func driveContinue(mount: String) throws -> Bool {
-        try call(.driveContinue(mount: mount), as: Bool.self)
     }
 
     public func driveEject(mount: String) throws {
         _ = try call(.driveEject(mount: mount), as: String.self)
     }
 
-    // MARK: guidance from the index (spec §8.3, §8.9.5)
+    // MARK: the indexed folders
 
-    /// Suggestions for a query that found nothing.
-    public func coach(query: String) throws -> [CoachingInfo] {
-        try call(.coach(query: query), as: [Wire.Coaching].self).map { c in
-            switch c.kind {
-            case "relax":
-                return CoachingInfo(kind: c.kind, query: c.query, from: c.removed, to: nil, path: nil, count: c.count)
-            case "fix_value":
-                return CoachingInfo(kind: c.kind, query: c.query, from: c.from, to: c.to, path: nil, count: c.count)
-            case "index_folder":
-                return CoachingInfo(kind: c.kind, query: nil, from: nil, to: nil, path: c.path, count: 0)
-            default:
-                return CoachingInfo(kind: c.kind, query: nil, from: nil, to: nil, path: nil, count: 0)
-            }
-        }
-    }
-
-    /// Live counts for every enumerated filter value.
-    public func valueCounts() throws -> [ValueCountInfo] {
-        try call(.valueCounts, as: [Wire.ValueCount].self).map {
-            ValueCountInfo(key: $0.key, value: $0.value, count: $0.count)
-        }
-    }
-
-    // MARK: content search (spec §2.4)
-
-    public func contentInfo() throws -> ContentInfo {
-        info(try call(.contentStatus, as: Wire.ContentStatus.self))
-    }
-
-    /// What fills a folder ("" = the indexed folders), largest first.
     /// Look at every indexed folder again: deleted files leave the index,
     /// new and changed ones come in. Returns (added, removed).
     @discardableResult
@@ -115,44 +55,9 @@ extension Engine {
         return (u.added, u.removed)
     }
 
-    /// What the indexed folders' last full index could not read.
-    public func unreadable() throws -> Wire.Unreadable {
-        try call(.unreadable, as: Wire.Unreadable.self)
-    }
-
-    /// Words from inside a document around the query's words ("" when none).
-    public func snippet(path: String, query: String) throws -> String {
-        try call(.snippet(path: path, query: query), as: String.self)
-    }
-
+    /// What fills a folder ("" = the indexed folders), largest first.
     public func storage(path: String, limit: Int = 60) throws -> Wire.StorageReport {
         try call(.storage(path: path, limit: limit), as: Wire.StorageReport.self)
-    }
-
-    /// Read the text of new and changed documents now (it also happens in
-    /// the background on its own).
-    public func updateContent() throws {
-        _ = try longCall(longJobConnection(), .updateContent, as: Discard.self)
-    }
-
-    private struct Discard: Decodable {
-        init(from decoder: Decoder) throws {}
-    }
-
-    /// Index the text of files in `folder` too (or stop, with `add` false).
-    public func setContentFolder(folder: String, add: Bool) throws -> ContentInfo {
-        var settings = try call(.contentStatus, as: Wire.ContentStatus.self).settings ?? .defaultForHome
-        settings.roots.removeAll { $0 == folder }
-        if add { settings.roots.append(folder) }
-        _ = try call(.setContentSettings(settings: settings), as: Wire.ContentStatus.self)
-        return try contentInfo()
-    }
-
-    private func info(_ st: Wire.ContentStatus) -> ContentInfo {
-        let settings = st.settings ?? .defaultForHome
-        return ContentInfo(
-            folders: settings.roots, documents: st.documents, skipped: st.skipped, pending: st.pending,
-            maxBytes: settings.maxBytes, skipCode: settings.skipCode, bytes: st.bytes)
     }
 
     // MARK: duplicates (spec §4)
@@ -236,28 +141,6 @@ extension Engine {
             out.bytes += p.bytes
             out.skipped += p.skipped
             out.paths += p.moves.map(\.from)
-            done += batch.reduce(0) { $0 + $1.remove.count }
-            progress?(done, total)
-        }
-        return out
-    }
-
-    /// Move the files to the Trash (or `folder`), after the user confirmed.
-    /// `progress` gets files handled so far and in all.
-    public func cleanup(sets: [CleanupSet], folder: String?,
-                        progress: ((Int, Int) -> Void)? = nil) throws -> CleanupOutcome {
-        var out = CleanupOutcome(moved: 0, bytes: 0, skipped: [], failed: [])
-        let total = sets.reduce(0) { $0 + $1.remove.count }
-        var done = 0
-        let line = longJobConnection()
-        for start in stride(from: 0, to: sets.count, by: Self.cleanupBatch) {
-            let batch = Array(sets[start..<min(sets.count, start + Self.cleanupBatch)])
-            let r = try longCall(line, .cleanup(request: cleanupRequest(batch, folder)), as: Wire.CleanupResult.self)
-            out.moved += r.moved.count
-            out.bytes += r.bytes
-            out.skipped += r.skipped
-            out.failed += r.failed
-            out.movedPaths += r.moved.map(\.from)
             done += batch.reduce(0) { $0 + $1.remove.count }
             progress?(done, total)
         }

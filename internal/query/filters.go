@@ -24,8 +24,6 @@ var Filters = []FilterDef{
 		Description: "inside this folder", Example: "in:~/Movies"},
 	{ID: FVolume, Key: "volume", Section: SectionFile, Value: ValueType{Kind: VText, Exact: false}, Scopes: nil,
 		Description: "on this drive (`local` = this Mac)", Example: "volume:archive"},
-	{ID: FContent, Key: "content", Section: SectionFile, Value: ValueType{Kind: VText, Exact: false}, Scopes: nil,
-		Description: "these words inside the file (text, code, PDF; word match, not regex)", Example: "content:\"quarterly report\""},
 	{ID: FLocal, Key: "local", Section: SectionFile, Value: ValueType{Kind: VBool}, Scopes: nil,
 		Description: "physically on disk (not an iCloud placeholder)", Example: "local:true"},
 	{ID: FHidden, Key: "hidden", Section: SectionFile, Value: ValueType{Kind: VBool}, Scopes: nil,
@@ -154,7 +152,7 @@ const (
 	FBefore
 	FIn
 	FVolume
-	FContent
+	FContent // retired (content search is gone); kept so the ids after it stay the same
 	FLocal
 	FHidden
 	FTag

@@ -15,7 +15,6 @@ import (
 
 	"github.com/jamalxcode/laserdotplus/internal/fold"
 	"github.com/jamalxcode/laserdotplus/internal/media"
-	"github.com/jamalxcode/laserdotplus/internal/query"
 )
 
 // None marks "no entry" (no parent).
@@ -790,7 +789,6 @@ func (s *Store) FoldedName(id uint32) string { return s.folded.get(id) }
 func (s *Store) IsDir(id uint32) bool        { return s.flags[id]&FlagDir != 0 }
 func (s *Store) IsSymlink(id uint32) bool    { return s.flags[id]&FlagSymlink != 0 }
 func (s *Store) IsDataless(id uint32) bool   { return s.flags[id]&FlagDataless != 0 }
-func (s *Store) IsHidden(id uint32) bool     { return s.flags[id]&FlagHidden != 0 }
 func (s *Store) IsRoot(id uint32) bool       { return s.parent[id] == None }
 func (s *Store) Parent(id uint32) uint32     { return s.parent[id] }
 func (s *Store) Size(id uint32) uint64       { return s.size[id] }
@@ -802,15 +800,6 @@ func (s *Store) DBID(id uint32) int64        { return s.dbID[id] }
 func (s *Store) Inode(id uint32) uint64      { return s.inode[id] }
 func (s *Store) IsPending(id uint32) bool    { return s.pending.Contains(id) }
 func (s *Store) HasMedia(id uint32) bool     { return s.media.has(id) }
-
-// SetPending marks or clears a file still being written.
-func (s *Store) SetPending(id uint32, p bool) {
-	if p {
-		s.pending.Add(id)
-	} else {
-		s.pending.Remove(id)
-	}
-}
 
 // Pending are the live entries waiting for a stable probe.
 func (s *Store) Pending() *roaring.Bitmap { return roaring.AndNot(s.pending, s.dead) }
@@ -851,32 +840,6 @@ func (s *Store) Roots() []string {
 		out = append(out, s.names.get(r))
 	}
 	return out
-}
-
-// TextValues are every indexed value of a text filter (for "did you mean"
-// coaching, §8.3): extensions, tags, or a media facet in any scope.
-func (s *Store) TextValues(id query.FilterID) []string {
-	var v []string
-	switch id {
-	case query.FExt:
-		for k := range s.extBM {
-			v = append(v, k)
-		}
-	case query.FTag:
-		for k := range s.tagBM {
-			v = append(v, k)
-		}
-	default:
-		for fk, m := range s.media.facets {
-			if fk.id == id {
-				for val := range m {
-					v = append(v, val)
-				}
-			}
-		}
-	}
-	slices.Sort(v)
-	return slices.Compact(v)
 }
 
 // MemoryBytes estimates the heap held by the store.

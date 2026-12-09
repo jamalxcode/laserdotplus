@@ -423,3 +423,12 @@ stay smooth; changes the user makes (Trash, move, Refresh) never waiting behind 
 flow as the main way through a drive — one key to keep, one to trash, one to play, moving on by itself, a video
 playing in place. Trash in review is immediate (and undoable) rather than a mark in the tray: the tray stays for
 moving files to a folder (M).
+
+## 51. Less code (0.1.35)
+
+The owner asked "review the app, any extra code not needed ?". The review found three groups: Swift code nothing
+called (guidance, registry copy, pills, path text, timeline, batch rename, navigation helpers), engine features the
+window has no way to reach (content search and zip names, hints and completions, coaching, exclusions, more like
+this, recent opens, the unreadable-folders list, drive plan/stop/continue/rebuild), and the command-line tool. The
+owner: "do 1 2 and remove the cli too". All three went; the daemon answers `unsupported` for the retired ops, and
+the old content and zip-name databases are deleted when the engine starts.

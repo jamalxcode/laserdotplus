@@ -128,44 +128,6 @@ func (ld *Laserdot) AttachDrive(mount, pass string) (info DriveInfo, err error) 
 	return ld.driveInfo(v), nil
 }
 
-// StopDriveIndex stops a drive's first index (keeping what it read, the
-// drive staying attached and searchable). False: none was running.
-func (ld *Laserdot) StopDriveIndex(mount string) bool {
-	if c, err := canonical(mount); err == nil {
-		mount = c
-	}
-	ld.mu.RLock()
-	d := ld.driveAt(mount)
-	ld.mu.RUnlock()
-	if d == nil || !d.indexing.Load() {
-		return false
-	}
-	d.paused.Store(true)
-	return true
-}
-
-// ContinueDriveIndex goes on with a drive's first index that was stopped
-// (or cut short), in the background. False: nothing to continue.
-func (ld *Laserdot) ContinueDriveIndex(mount string) bool {
-	if c, err := canonical(mount); err == nil {
-		mount = c
-	}
-	ld.mu.RLock()
-	d := ld.driveAt(mount)
-	ld.mu.RUnlock()
-	if d == nil || d.indexing.Load() || d.complete() {
-		return false
-	}
-	d.paused.Store(false)
-	ld.streams.Add(1)
-	go func() {
-		defer ld.streams.Done()
-		defer crash.Guard("indexing a drive")
-		ld.streamDrive(d, index.StreamOptions{})
-	}()
-	return true
-}
-
 // release marks a drive as being let go (detached or ejected): long jobs
 // (duplicate scans) stop reading files on it. Attaching it again clears it.
 func (ld *Laserdot) release(mount string) { ld.releasedMounts.Store(mount, true) }
@@ -374,14 +336,6 @@ func (ld *Laserdot) DeleteDriveIndex(mount string) (bool, error) {
 		return false, nil
 	}
 	return true, os.RemoveAll(dir)
-}
-
-// RebuildDrive deletes and recreates a drive's index.
-func (ld *Laserdot) RebuildDrive(mount string, opts DriveOptions) (IndexStats, error) {
-	if _, err := ld.DeleteDriveIndex(mount); err != nil {
-		return IndexStats{}, err
-	}
-	return ld.CreateDriveIndex(mount, opts)
 }
 
 // EjectDrive detaches the drive and ejects it (macOS).

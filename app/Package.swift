@@ -2,7 +2,7 @@
 // Laserdot+: a window app for reviewing a large collection of files. It talks
 // to the Go engine (laserdotd) over its Unix socket; nothing from the engine
 // is linked. app/scripts/build-go.sh builds laserdotd (bundled beside the
-// app) and regenerates Sources/LaserdotKit/Registry.generated.swift.
+// app).
 import PackageDescription
 
 let package = Package(
@@ -15,7 +15,7 @@ let package = Package(
         .library(name: "LaserdotKit", targets: ["LaserdotKit"]),
     ],
     targets: [
-        // The engine client and the registry-driven guidance — no UI.
+        // The engine client and shared logic — no UI.
         .target(name: "LaserdotKit", path: "Sources/LaserdotKit"),
         // The SwiftUI window app.
         .executableTarget(

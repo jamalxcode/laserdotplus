@@ -38,53 +38,7 @@ final class EngineTests: XCTestCase {
         return String(decoding: try e.encode(request), as: UTF8.self)
     }
 
-    func testGuidanceComesFromTheRegistry() {
-        let f = filters(lang: "en")
-        XCTAssertTrue(f.contains { $0.key == "res" && $0.values.contains("4k") })
-        XCTAssertTrue(f.contains { $0.key == "s.forced" })
-        XCTAssertTrue(hint(query: "res:", cursor: 4, lang: "en")?.contains("4k") ?? false)
-        XCTAssertTrue(hint(query: "", cursor: 0, lang: "en")?.contains("res:4k") ?? false)
-        XCTAssertTrue(hint(query: "invoice", cursor: 7, lang: "en")?.contains("add filters") ?? false)
-        XCTAssertTrue(hint(query: "chan", cursor: 4, lang: "en")?.contains("channels:") ?? false)
-        XCTAssertTrue(hint(query: "report*", cursor: 7, lang: "en")?.contains("whole name") ?? false)
-        XCTAssertTrue(hint(query: "beach jpg", cursor: 9, lang: "en")?.contains("ext:jpg,jpeg") ?? false)
-        XCTAssertTrue(hint(query: "videos", cursor: 6, lang: "en")?.contains("kind:video") ?? false)
-        XCTAssertEqual(completions(query: "res:4", cursor: 5, lang: "en").first?.insert, "res:4k")
-        XCTAssertEqual(completions(query: "res:1", cursor: 5, lang: "en").map(\.insert), ["res:1080p", "res:1440p"])
-        XCTAssertEqual(completions(query: "kind:video,au", cursor: 13, lang: "en").first?.insert, "kind:video,audio")
-        XCTAssertEqual(completions(query: "-a.lan", cursor: 6, lang: "en").first?.insert, "-a.lang:")
-        let re = completions(query: "kind:video re", cursor: 13, lang: "en")
-        XCTAssertTrue(re.contains { $0.insert == "res:" && $0.replaceStart == 11 && $0.replaceEnd == 13 })
-        XCTAssertTrue(completions(query: "hello world", cursor: 3, lang: "en").isEmpty)
-        XCTAssertTrue(cheatSheet(lang: "en").contains("TRACK GROUPS"))
-        // Arabic guidance (spec §8.9.8, §14.4); keys stay ASCII.
-        XCTAssertTrue(hint(query: "res:", cursor: 4, lang: "ar")?.contains("الدقة") ?? false)
-        XCTAssertTrue(hint(query: "chan", cursor: 4, lang: "ar")?.hasPrefix("فلاتر: channels:") ?? false)
-        XCTAssertTrue(completions(query: "lossl", cursor: 5, lang: "ar").first?.detail.contains("بلا فقد") ?? false)
-        XCTAssertTrue(filters(lang: "ar").contains { $0.key == "res" && $0.section == "الفيديو" && $0.sectionId == "Video" })
-        XCTAssertEqual(sectionAt(query: "chan", cursor: 4), "Audio")
-        XCTAssertEqual(sectionAt(query: "kind:video chan", cursor: 15), "Audio")
-        XCTAssertEqual(sectionAt(query: "res:4k", cursor: 2), "Video")
-        XCTAssertEqual(sectionAt(query: "s.", cursor: 2), "Subtitles")
-        XCTAssertNil(sectionAt(query: "invoice", cursor: 3))
-        XCTAssertNil(sectionAt(query: "x", cursor: 1))
-    }
-
-    /// The translations cannot fall behind the registry (§8.8).
-    func testEveryFilterHasAnArabicDescription() {
-        let keys = Set(Registry.shared.filters.map(\.key))
-        for k in keys {
-            XCTAssertNotNil(arabicDescriptions[k], "filter `\(k)` has no Arabic description in Guidance.swift")
-        }
-        for k in arabicDescriptions.keys {
-            XCTAssertTrue(keys.contains(k), "Guidance.swift has `\(k)`, which is not a filter")
-        }
-        for s in Registry.shared.sections {
-            XCTAssertNotNil(arabicSections[s], "section `\(s)` has no Arabic title")
-        }
-    }
-
-    /// The same socket as Go `ipc.SocketFor`, so the app, the CLI and the
+    /// The same socket as Go `ipc.SocketFor`, so the app and the
     /// daemon meet.
     func testSocketPathMatchesTheGoDaemon() throws {
         XCTAssertEqual(
@@ -112,30 +66,14 @@ final class EngineTests: XCTestCase {
         XCTAssertEqual(
             try wire(.driveAttach(mount: "/Volumes/A", passphrase: "pw")),
             #"{"mount":"/Volumes/A","op":"drive_attach","passphrase":"pw"}"#)
-        XCTAssertEqual(try wire(.valueCounts), #"{"op":"value_counts"}"#)
-        XCTAssertEqual(try wire(.coach(query: "q")), #"{"op":"coach","query":"q"}"#)
         let item = Wire.CleanupItem(path: "/a", size: 3, modified: 9)
         let plan = Wire.CleanupRequest(groups: [Wire.CleanupGroup(keep: [item], remove: [])], dest: .folder("/f"))
         XCTAssertEqual(
             try wire(.cleanupPlan(request: plan)),
             #"{"op":"cleanup_plan","request":{"dest":{"folder":"/f","to":"folder"},"groups":[{"keep":[{"modified":9,"path":"/a","size":3}],"remove":[]}]}}"#)
         XCTAssertEqual(
-            try wire(.cleanup(request: Wire.CleanupRequest(groups: [], dest: .trash))),
-            #"{"op":"cleanup","request":{"dest":{"to":"trash"},"groups":[]}}"#)
-        XCTAssertEqual(
             try wire(.dupes(options: Wire.DupeOptions(scope: "kind:video", images: false, videos: false))),
             #"{"op":"dupes","options":{"duration_tolerance_ms":2000,"exact":true,"image_distance":7,"images":false,"min_size":1,"scope":"kind:video","video_distance":12,"videos":false}}"#)
-        XCTAssertEqual(
-            try wire(.setContentSettings(settings: Wire.ContentSettings(roots: ["/d"], maxBytes: 5))),
-            #"{"op":"set_content_settings","settings":{"max_bytes":5,"roots":["/d"]}}"#)
-        XCTAssertEqual(
-            try wire(.hint(query: "res:", cursor: 4, lang: "ar")), #"{"cursor":4,"lang":"ar","op":"hint","query":"res:"}"#)
-        XCTAssertEqual(try wire(.sectionAt(query: "chan", cursor: 4)), #"{"cursor":4,"op":"section_at","query":"chan"}"#)
-        XCTAssertEqual(
-            try wire(.completions(query: "res:4", cursor: 5, lang: "en")),
-            #"{"cursor":5,"lang":"en","op":"completions","query":"res:4"}"#)
-        XCTAssertEqual(try wire(.filters(lang: "en")), #"{"lang":"en","op":"filters"}"#)
-        XCTAssertEqual(try wire(.cheatSheet(lang: "en")), #"{"lang":"en","op":"cheat_sheet"}"#)
     }
 
     /// Results in the Rust shapes decode (serde's tagged enums included).
@@ -148,12 +86,6 @@ final class EngineTests: XCTestCase {
             """.utf8))
         XCTAssertEqual(drive.state.state, "unreadable")
         XCTAssertEqual(drive.state.detail, "damaged")
-        let coaching = try d.decode([Wire.Coaching].self, from: Data("""
-            [{"kind":"relax","removed":"ext:docx","query":"invoice","count":2},{"kind":"show_syntax"},
-             {"kind":"index_folder","path":"/x"}]
-            """.utf8))
-        XCTAssertEqual(coaching.map(\.kind), ["relax", "show_syntax", "index_folder"])
-        XCTAssertEqual(coaching[0].removed, "ext:docx")
         let plan = try d.decode(Wire.CleanupPlan.self, from: Data("""
             {"moves":[{"from":"/a","to":null,"size":3}],"bytes":3,"skipped":[]}
             """.utf8))
@@ -163,14 +95,6 @@ final class EngineTests: XCTestCase {
             {"total":0,"hits":null,"typo_fallback":false,"warnings":null,"elapsed_us":12}
             """.utf8))
         XCTAssertTrue(results.hits.isEmpty)
-        let completion = try d.decode([Completion].self, from: Data("""
-            [{"label":"4k","detail":"resolution class by long edge","insert":"res:4k","replace_start":0,"replace_end":5}]
-            """.utf8))
-        XCTAssertEqual(completion.first?.replaceEnd, 5)
-        let filter = try d.decode([FilterInfo].self, from: Data("""
-            [{"key":"res","section":"الفيديو","section_id":"Video","description":"d","example":"res:4k","values":["4k"]}]
-            """.utf8))
-        XCTAssertEqual(filter.first?.sectionId, "Video")
     }
 
     func testWithoutADaemonTheEngineReportsUnavailable() throws {
@@ -235,17 +159,6 @@ final class EngineTests: XCTestCase {
         let reversed = try engine.search(query: "kind:document", limit: 10, sort: .name, reverse: true)
         XCTAssertEqual(reversed.hits.map(\.name), ["فاتورة ٢٠٢٤.txt", "invoice-march.pdf"])
 
-        // Query guidance (spec §8.1, §8.2, §8.9) from the daemon, or the
-        // bundled registry when it does not have those ops yet.
-        XCTAssertTrue(engine.hint(query: "res:", cursor: 4, lang: "ar")?.contains("الدقة") ?? false)
-        print("guidance answered by \(engine.guidanceFromDaemon ? "laserdotd" : "the bundled registry")")
-        XCTAssertNil(engine.sectionAt(query: "invoice", cursor: 3))
-        XCTAssertEqual(engine.sectionAt(query: "chan", cursor: 4), "Audio")
-        XCTAssertEqual(engine.completions(query: "res:4", cursor: 5, lang: "en").first?.insert, "res:4k")
-        XCTAssertTrue(engine.completions(query: "hello world", cursor: 3, lang: "en").isEmpty)
-        XCTAssertTrue(engine.filters(lang: "ar").contains { $0.key == "res" && $0.section == "الفيديو" && $0.sectionId == "Video" })
-        XCTAssertTrue(engine.cheatSheet(lang: "en").contains("TRACK GROUPS"))
-
         // A bad query comes back positioned, with a fix (spec §8.1).
         XCTAssertThrowsError(try engine.search(query: "res:4l", limit: 10)) { error in
             guard case let .query(_, start, end, suggestion)? = error as? LaserdotError else {
@@ -256,14 +169,12 @@ final class EngineTests: XCTestCase {
             XCTAssertEqual(suggestion, "res:4k")
         }
 
-        // Drives (spec §9): the list comes back, states are known, and a
-        // folder that is not a mounted drive cannot be planned.
+        // Drives (spec §9): the list comes back and its states are known.
         if let drives = try ifSupported("drives", { try engine.drives() }) {
             let known: Set<String> = ["unindexed", "attached", "detached", "opening", "locked", "unreadable"]
             for d in drives {
                 XCTAssertTrue(known.contains(d.state), "unknown drive state \(d.state)")
             }
-            XCTAssertThrowsError(try engine.drivePlan(mount: tmp.appendingPathComponent("nope").path))
         }
 
         // Duplicates (spec §4): an identical copy is found and recommended
@@ -278,29 +189,6 @@ final class EngineTests: XCTestCase {
                 XCTAssertEqual(preview.files, 1)
             }
             XCTAssertTrue(FileManager.default.fileExists(atPath: lib.appendingPathComponent("invoice-march copy.pdf").path))
-        }
-
-        // Content search (spec §2.4): the folder's text becomes searchable.
-        try Data("the zanzibar proposal".utf8).write(to: lib.appendingPathComponent("notes.txt"))
-        try engine.index(path: lib.path)
-        if let info = try ifSupported("content", { try engine.setContentFolder(folder: lib.path, add: true) }) {
-            XCTAssertTrue(info.folders.contains { $0.hasSuffix("/lib") })
-            var found: [Hit] = []
-            for _ in 0..<50 where found.isEmpty {
-                found = try engine.search(query: "zanzibar", limit: 10).hits
-                if found.isEmpty { Thread.sleep(forTimeInterval: 0.2) }
-            }
-            XCTAssertEqual(found.map(\.name), ["notes.txt"])
-            XCTAssertEqual(found.first?.content, true)
-        }
-
-        // Zero-results coaching and live counts (spec §8.3, §8.9.5).
-        if let coaching = try ifSupported("coach", { try engine.coach(query: "invoice ext:docx") }) {
-            XCTAssertEqual(coaching.first?.kind, "relax")
-            XCTAssertEqual(coaching.first?.query, "invoice")
-        }
-        if let counts = try ifSupported("value_counts", { try engine.valueCounts() }) {
-            XCTAssertTrue(counts.contains { $0.key == "kind" && $0.value == "document" && $0.count >= 1 })
         }
 
         // An unsupported op is remembered; the connection keeps working.

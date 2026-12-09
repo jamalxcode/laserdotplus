@@ -78,7 +78,7 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
-      - name: Build laserdotd, the CLI and the app's registry
+      - name: Build laserdotd
         # Universal (Apple silicon + Intel), with the CHANGELOG's version: the
         # disk image this job tests is the one release.yml publishes (no
         # second build on another Mac).
@@ -86,8 +86,6 @@ jobs:
           v=$(awk '/^## [0-9]+\.[0-9]+\.[0-9]+/ {print $2; exit}' CHANGELOG.md)
           echo "VERSION=$v" >> "$GITHUB_ENV"
           VERSION="$v" app/scripts/build-go.sh universal
-      - name: The committed registry is current
-        run: git diff --exit-code app/Sources/LaserdotKit/Registry.generated.swift
       - name: No network code in the app or its client (only the updater may speak to GitHub)
         run: |
           if grep -rnE 'URLSession|NWConnection|CFNetwork|CFSocket|import Network|WKWebView' app/Sources --include='*.swift' | grep -v '^app/Sources/UpdateCheck/'; then

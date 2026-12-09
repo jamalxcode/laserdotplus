@@ -1,16 +1,11 @@
 package core
 
 import (
-	"errors"
 	"fmt"
-	"io"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
-	"syscall"
-
-	"github.com/jamalxcode/laserdotplus/internal/scan"
 )
 
 // Duplicate cleanup (spec §4.4) never deletes: chosen copies move to the
@@ -55,32 +50,6 @@ type CleanupPlan struct {
 	Moves   []PlannedMove `json:"moves"`
 	Bytes   uint64        `json:"bytes"`
 	Skipped []string      `json:"skipped"`
-}
-
-// CleanupResult reports an applied cleanup.
-type CleanupResult struct {
-	Moved   []PlannedMove `json:"moved"`
-	Bytes   uint64        `json:"bytes"`
-	Skipped []string      `json:"skipped"`
-	Failed  []string      `json:"failed"`
-}
-
-// Recommended keeps each group's best copy and moves the rest.
-func (r *DupeReport) Recommended(dest CleanupDest) CleanupRequest {
-	req := CleanupRequest{Dest: dest, Groups: []CleanupGroup{}}
-	for _, g := range r.Groups {
-		var cg CleanupGroup
-		for _, m := range g.Members {
-			it := CleanupItem{m.Path, m.Size, m.Modified}
-			if m.Keep {
-				cg.Keep = append(cg.Keep, it)
-			} else {
-				cg.Remove = append(cg.Remove, it)
-			}
-		}
-		req.Groups = append(req.Groups, cg)
-	}
-	return req
 }
 
 func unchanged(i CleanupItem) (os.FileInfo, error) {
@@ -175,80 +144,4 @@ func (ld *Laserdot) PlanCleanup(req CleanupRequest) CleanupPlan {
 		}
 	}
 	return plan
-}
-
-// ApplyCleanup moves the chosen copies (re-checking everything first) and
-// updates the index.
-func (ld *Laserdot) ApplyCleanup(req CleanupRequest) (CleanupResult, error) {
-	plan := ld.PlanCleanup(req)
-	res := CleanupResult{Moved: []PlannedMove{}, Skipped: plan.Skipped, Failed: []string{}}
-	var touched []string
-	for _, mv := range plan.Moves {
-		var to string
-		var err error
-		if mv.To == nil {
-			to, err = scan.Trash(mv.From)
-		} else {
-			to, err = *mv.To, moveFile(mv.From, *mv.To)
-		}
-		if err != nil {
-			res.Failed = append(res.Failed, fmt.Sprintf("%s: %v", mv.From, err))
-			continue
-		}
-		touched = append(touched, filepath.Dir(mv.From))
-		if to != "" {
-			touched = append(touched, filepath.Dir(to))
-			mv.To = &to
-		}
-		res.Bytes += mv.Size
-		res.Moved = append(res.Moved, mv)
-	}
-	slices.Sort(touched)
-	touched = slices.Compact(touched)
-	var changes []Change
-	for _, p := range touched {
-		changes = append(changes, Change{Path: p})
-	}
-	if len(changes) > 0 {
-		if _, err := ld.ApplyChanges(changes); err != nil {
-			return res, err
-		}
-	}
-	return res, nil
-}
-
-// moveFile renames, or copies then removes across volumes. It never
-// overwrites.
-func moveFile(from, to string) error {
-	if _, err := os.Lstat(to); err == nil {
-		return fmt.Errorf("%s exists", to)
-	}
-	err := os.Rename(from, to)
-	var le *os.LinkError
-	if err == nil || !errors.As(err, &le) || !errors.Is(le.Err, syscall.EXDEV) {
-		return err
-	}
-	in, err := os.Open(from)
-	if err != nil {
-		return err
-	}
-	defer in.Close()
-	out, err := os.OpenFile(to, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o644)
-	if err != nil {
-		return err
-	}
-	n, err := io.Copy(out, in)
-	if err == nil {
-		err = out.Sync()
-	}
-	out.Close()
-	fi, serr := os.Stat(from)
-	if err != nil || serr != nil || n != fi.Size() {
-		os.Remove(to)
-		if err == nil {
-			err = errors.New("copy was incomplete")
-		}
-		return err
-	}
-	return os.Remove(from)
 }

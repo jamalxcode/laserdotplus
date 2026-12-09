@@ -96,35 +96,6 @@ func (p *parser) typeFilter(word string, span Span) (*Filter, bool) {
 	return nil, false
 }
 
-// TypeWordMeaning is what a type word stands for ("ext:jpg,jpeg"), for the
-// hint line; "" when word is not one.
-func TypeWordMeaning(word string) string {
-	w := fold.Fold(word)
-	if exts, ok := extWords[w]; ok {
-		return "ext:" + strings.Join(exts, ",")
-	}
-	if k, ok := kindWords[w]; ok {
-		return "kind:" + k
-	}
-	return ""
-}
-
-// TypeWords maps every type word (folded) to what it stands for, for the
-// app's offline guidance (app/scripts/registry).
-func TypeWords() map[string]string {
-	out := map[string]string{}
-	for w, exts := range extWords {
-		out[w] = "ext:" + strings.Join(exts, ",")
-	}
-	for w, k := range kindWords {
-		out[w] = "kind:" + k
-	}
-	for w, f := range filterWords {
-		out[w] = f
-	}
-	return out
-}
-
 // Plain-language words (spec §2.7 "type word", v1.21): dates, sizes,
 // resolutions and screenshots, written as people say them. Each stands for
 // a filter, shown on the hint line; quotes search names for the word.
@@ -145,16 +116,6 @@ func init() {
 		folded[fold.Fold(w)] = f
 	}
 	filterWords = folded
-}
-
-// phraseFilter: two words that name a period ("last week", "this month",
-// "الاسبوع الماضي", "march 2024", "last summer") as a filter, relative to
-// now; "" when they do not.
-func phraseFilter(first, second string, now int64) string {
-	if f, n := datePhrase([]string{first, second}, now); n == 2 {
-		return f
-	}
-	return periodPhrase(first, second, now)
 }
 
 // PhraseAt: the longest date phrase starting at words[0] (up to 5 words:
@@ -387,19 +348,4 @@ func (p *parser) wordFilter(text string, span Span) (*Filter, bool) {
 	}
 	f.Span = span
 	return f, true
-}
-
-// WordMeaning: what a plain-language word, or the phrase ending in it
-// (prev + word), stands for — for the hint line; "" when nothing.
-func WordMeaning(prev, word string) string {
-	if m := TypeWordMeaning(word); m != "" {
-		return m
-	}
-	if f, ok := filterWords[fold.Fold(word)]; ok {
-		return f
-	}
-	if prev != "" {
-		return phraseFilter(prev, word, time.Now().Unix())
-	}
-	return ""
 }

@@ -15,16 +15,14 @@ import (
 	"github.com/RoaringBitmap/roaring/v2"
 
 	"github.com/jamalxcode/laserdotplus/internal/index"
-	"github.com/jamalxcode/laserdotplus/internal/media"
 	"github.com/jamalxcode/laserdotplus/internal/query"
 )
 
-// Search runs query against the index (names, then contents).
+// Search runs query against the indexes (this Mac's and the drives').
 func (ld *Laserdot) Search(q string, opts SearchOptions) (*SearchResults, error) {
 	r, err := ld.search(q, opts)
 	if err == nil && r != nil {
 		ld.dropMissing(r)
-		ld.addOpened(r)
 		ld.noteDemand(q, r)
 	}
 	return r, err
@@ -106,14 +104,8 @@ func (ld *Laserdot) dropMissing(r *SearchResults) {
 func (ld *Laserdot) search(q string, opts SearchOptions) (*SearchResults, error) {
 	ld.mu.RLock()
 	defer ld.mu.RUnlock()
-	if opts.Page.Sort == index.Relevance {
-		opts.Page.Boost = ld.openBoosts(ld.store)
-	}
-	if opts.Page.Sort == index.ByOpened {
-		opts.Page.Opened = ld.openTimes(ld.store)
-	}
 	if len(ld.drives) == 0 {
-		r, _, err := searchStoreKeyed(ld.store, ld.content, ld.archives, q, opts)
+		r, _, err := searchStoreKeyed(ld.store, q, opts)
 		return r, err
 	}
 	// This Mac's index and every attached drive's, merged into one ranking.
@@ -131,17 +123,13 @@ func (ld *Laserdot) search(q string, opts SearchOptions) (*SearchResults, error)
 	var firstErr error
 	ok := false
 	for n := 0; n <= len(ld.drives); n++ {
-		s, content, archives := ld.store, ld.content, ld.archives
+		s := ld.store
 		var volume *string
 		if n > 0 {
 			d := ld.drives[n-1]
-			s, content, archives, volume = d.store, nil, nil, &d.name // content and zip search cover this Mac only
+			s, volume = d.store, &d.name
 		}
-		sub.Page.Boost, sub.Page.Opened = nil, nil // the open history is this Mac's (ids of its store)
-		if n == 0 {
-			sub.Page.Boost, sub.Page.Opened = opts.Page.Boost, opts.Page.Opened
-		}
-		r, keys, err := searchStoreKeyed(s, content, archives, q, sub)
+		r, keys, err := searchStoreKeyed(s, q, sub)
 		if err != nil {
 			// e.g. an in: folder only one index has
 			if firstErr == nil {
@@ -179,71 +167,21 @@ func (ld *Laserdot) search(q string, opts SearchOptions) (*SearchResults, error)
 	return out, nil
 }
 
-// contentClass orders content matches: documents, then other files, then
-// code, then anything hidden.
-func contentClass(s *index.Store, id uint32) int {
-	switch {
-	case s.IsHidden(id):
-		return 3
-	case s.Kind(id) == media.Document:
-		return 0
-	case s.Kind(id) == media.Code:
-		return 2
-	}
-	return 1
-}
-
-// contentRankBase: content hits rank after every name hit (§2.4.2), in
-// BM25 order.
-const contentRankBase = 1 << 60 // above every exact name key (< 2^56), below typo keys (≥ 2^62)
-
 // searchStoreKeyed is a search plus each hit's sort key, for merging
-// across indexes. content may be nil (a drive's index has none).
-func searchStoreKeyed(s *index.Store, content *index.ContentIndex, archives *index.ArchiveIndex, q string, opts SearchOptions) (*SearchResults, []index.RankKey, error) {
+// across indexes.
+func searchStoreKeyed(s *index.Store, q string, opts SearchOptions) (*SearchResults, []index.RankKey, error) {
 	t := time.Now()
-	parsed, err := query.Parse(q)
+	pq, err := query.Parse(q)
 	if err != nil {
 		return nil, nil, err
 	}
-	parts, err := splitContent(parsed)
-	if err != nil {
-		return nil, nil, err
-	}
-	pq := parts.query
 	res := &SearchResults{Hits: []Hit{}, Warnings: pq.Warnings}
 	if res.Warnings == nil {
 		res.Warnings = []query.Warning{}
 	}
-	if pq.IsEmpty() && len(parts.filters) == 0 {
+	if pq.IsEmpty() {
 		res.ElapsedUS = uint64(time.Since(t).Microseconds())
 		return res, nil, nil
-	}
-	// content: terms: a set every result must (or must not) be in.
-	var must *roaring.Bitmap
-	mustNot := roaring.New()
-	for _, f := range parts.filters {
-		set := roaring.New()
-		if content != nil {
-			paths, err := content.Matching(f.expr)
-			if err != nil {
-				return nil, nil, err
-			}
-			set.AddMany(contentIDs(s, paths))
-		}
-		if f.negated {
-			mustNot.Or(set)
-		} else if must == nil {
-			must = set
-		} else {
-			must.And(set)
-		}
-	}
-	restrict := func(b *roaring.Bitmap) *roaring.Bitmap {
-		if must != nil {
-			b.And(must)
-		}
-		b.AndNot(mustNot)
-		return b
 	}
 	exact, err := query.Compile(pq, false)
 	if err != nil {
@@ -253,11 +191,9 @@ func searchStoreKeyed(s *index.Store, content *index.ContentIndex, archives *ind
 	if err != nil {
 		return nil, nil, err
 	}
-	exactHits = restrict(exactHits)
 	ranked := s.Rank(exactHits, exact, opts.Page, 0)
 	res.Total = exactHits.GetCardinality()
-	typoIDs, contentHit := roaring.New(), roaring.New()
-	nameHits := exactHits.Clone()
+	typoIDs := roaring.New()
 	p := opts.Page
 	if opts.TypoFallback && res.Total < TypoFallbackBelow && query.HasTypoCandidates(pq) {
 		typo, err := query.Compile(pq, true)
@@ -268,11 +204,10 @@ func searchStoreKeyed(s *index.Store, content *index.ContentIndex, archives *ind
 		if err != nil {
 			return nil, nil, err
 		}
-		extra := roaring.AndNot(restrict(hits), exactHits)
+		extra := roaring.AndNot(hits, exactHits)
 		if !extra.IsEmpty() {
 			res.TypoFallback = true
 			res.Total += extra.GetCardinality()
-			nameHits.Or(extra)
 			// Exact matches fill the page first; typo matches follow.
 			shown := int(exactHits.GetCardinality())
 			remaining := max(p.Offset+p.Limit-shown, 0)
@@ -286,75 +221,9 @@ func searchStoreKeyed(s *index.Store, content *index.ContentIndex, archives *ind
 			}
 		}
 	}
-	// Plain words also match contents (§2.4.2): entries that satisfy the
-	// rest of the query, ranked after every name match.
-	if expr, ok := index.FTSQuery(parts.words, true); content != nil && ok {
-		rest, err := query.Compile(parts.withoutWords, false)
-		if err != nil {
-			return nil, nil, err
-		}
-		allowed, err := s.Execute(rest)
-		if err != nil {
-			return nil, nil, err
-		}
-		allowed = roaring.AndNot(restrict(allowed), nameHits)
-		paths, err := content.Search(expr, ContentResults)
-		if err != nil {
-			return nil, nil, err
-		}
-		var cids []uint32
-		for _, id := range contentIDs(s, paths) {
-			if allowed.Contains(id) {
-				cids = append(cids, id)
-			}
-		}
-		// Documents before other files, code last (each in word-match
-		// order): what people search contents for is their writing.
-		slices.SortStableFunc(cids, func(a, b uint32) int { return contentClass(s, a) - contentClass(s, b) })
-		if len(cids) > 0 {
-			shown := int(nameHits.GetCardinality())
-			offset := max(p.Offset-shown, 0)
-			room := min(max(p.Offset+p.Limit-shown, 0), p.Limit)
-			res.Total += uint64(len(cids))
-			var add []index.Ranked
-			if p.Sort == index.Relevance {
-				for i := offset; i < min(len(cids), offset+room); i++ {
-					add = append(add, index.Ranked{ID: cids[i], Key: index.RankKey{Num: contentRankBase + uint64(i)}})
-				}
-			} else {
-				set := roaring.New()
-				set.AddMany(cids)
-				add = s.Rank(set, rest, index.Page{Sort: p.Sort, Reverse: p.Reverse, Offset: offset, Limit: room}, 0)
-			}
-			for _, r := range add {
-				contentHit.Add(r.ID)
-			}
-			ranked = append(ranked, add...)
-			if len(ranked) > p.Limit {
-				ranked = ranked[:p.Limit]
-			}
-		}
-	}
-	// Plain words also match the names inside zip files: the zip is a
-	// result, after the name and content matches, with what it contains.
-	inside := map[uint32][]string{}
-	if archives != nil && len(parts.words) > 0 && wordsLongEnough(parts.words, ArchiveMinWord) {
-		add, total, err := archiveMatches(s, archives, parts, restrict, nameHits, contentHit, p, int(res.Total), inside)
-		if err != nil {
-			return nil, nil, err
-		}
-		res.Total += total
-		ranked = append(ranked, add...)
-		if len(ranked) > p.Limit {
-			ranked = ranked[:p.Limit]
-		}
-	}
 	keys := make([]index.RankKey, 0, len(ranked))
 	for _, r := range ranked {
-		h := hitOf(s, r.ID, typoIDs.Contains(r.ID))
-		h.Content = contentHit.Contains(r.ID)
-		h.Inside = inside[r.ID]
-		res.Hits = append(res.Hits, h)
+		res.Hits = append(res.Hits, hitOf(s, r.ID, typoIDs.Contains(r.ID)))
 		keys = append(keys, r.Key)
 	}
 	res.ElapsedUS = uint64(time.Since(t).Microseconds())
@@ -371,12 +240,4 @@ func hitOf(s *index.Store, id uint32, typo bool) Hit {
 		h.Width, h.Height = &w, &ht
 	}
 	return h
-}
-
-// IsQueryError reports whether err is a positioned query error (for the
-// hint line), returning it.
-func IsQueryError(err error) (*query.Error, bool) {
-	var e *query.Error
-	ok := errors.As(err, &e)
-	return e, ok
 }

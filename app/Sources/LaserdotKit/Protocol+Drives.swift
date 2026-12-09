@@ -56,38 +56,6 @@ extension Wire {
         }
     }
 
-    /// `drive_plan`: what indexing a drive would do.
-    public struct DrivePlan: Decodable, Sendable {
-        public var name: String
-        public var mount: String
-        public var files: UInt64
-        public var folders: UInt64
-        public var bytes: UInt64
-        public var indexEstimateBytes: UInt64
-        public var location: String
-        public var onDrive: Bool
-        /// The count stopped after a few seconds: files are at least these.
-        public var partial: Bool
-
-        enum CodingKeys: String, CodingKey {
-            case name, mount, files, folders, bytes, indexEstimateBytes = "index_estimate_bytes", location,
-                 onDrive = "on_drive", partial
-        }
-
-        public init(from decoder: Decoder) throws {
-            let c = try decoder.container(keyedBy: CodingKeys.self)
-            name = try c.value(.name, or: "")
-            mount = try c.value(.mount, or: "")
-            files = try c.value(.files, or: 0)
-            folders = try c.value(.folders, or: 0)
-            bytes = try c.value(.bytes, or: 0)
-            partial = try c.value(.partial, or: false)
-            indexEstimateBytes = try c.value(.indexEstimateBytes, or: 0)
-            location = try c.value(.location, or: "")
-            onDrive = try c.value(.onDrive, or: false)
-        }
-    }
-
     /// `dupes` options; defaults as in laserdot-core.
     public struct DupeOptions: Codable, Sendable {
         /// Only files matching this query (empty: every indexed file).
@@ -289,21 +257,4 @@ extension Wire {
         }
     }
 
-    /// `cleanup`.
-    public struct CleanupResult: Decodable, Sendable {
-        public var moved: [PlannedMove]
-        public var bytes: UInt64
-        public var skipped: [String]
-        public var failed: [String]
-
-        enum CodingKeys: String, CodingKey { case moved, bytes, skipped, failed }
-
-        public init(from decoder: Decoder) throws {
-            let c = try decoder.container(keyedBy: CodingKeys.self)
-            moved = try c.value(.moved, or: [])
-            bytes = try c.value(.bytes, or: 0)
-            skipped = try c.value(.skipped, or: [])
-            failed = try c.value(.failed, or: [])
-        }
-    }
 }

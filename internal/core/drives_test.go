@@ -74,13 +74,6 @@ func TestStory44IndexLivesOnTheDriveAndIsSearchable(t *testing.T) {
 	writeAged(t, filepath.Join(m.base, "home/invoice-april.pdf"), []byte("pdf"))
 	m.ld.Index(filepath.Join(m.base, "home"))
 
-	plan, err := m.ld.PlanDrive(drive)
-	if err != nil || plan.Files != 24 || !plan.OnDrive || plan.IndexEstimateBytes == 0 {
-		t.Fatalf("%+v %v", plan, err)
-	}
-	if _, err := os.Stat(filepath.Join(drive, ".laserdot")); err == nil {
-		t.Error("planning writes nothing")
-	}
 	if m.ld.Drives()[0].State.State != DriveUnindexed {
 		t.Error("state")
 	}
@@ -378,7 +371,6 @@ func TestADriveBeingReadDoesNotFreezeSearching(t *testing.T) {
 		}
 	}
 	quick("searching", func() error { _, err := m.ld.Search("invoice", SearchOptions{}); return err })
-	quick("recording an open", func() error { return m.ld.RecordOpen(filepath.Join(home, "local.txt")) })
 	quick("this Mac's own changes", func() error {
 		write(t, home, "new.txt", "y")
 		_, err := m.ld.ApplyChanges([]Change{{Path: home}})
@@ -388,31 +380,5 @@ func TestADriveBeingReadDoesNotFreezeSearching(t *testing.T) {
 	case <-done: // a refresh that ended early is fine too
 	case <-time.After(30 * time.Second):
 		t.Fatal("the drive refresh never finished")
-	}
-}
-
-// The question "index this drive?" comes after a few seconds at most, even
-// for a huge, slow drive: the count stops and says "at least".
-func TestTheDrivePromptDoesNotWaitForAHugeDrive(t *testing.T) {
-	m := newMac(t)
-	drive := makeDrive(t, m.vols, "Huge")
-	old := PlanBudget
-	PlanBudget = 200 * time.Millisecond
-	scan.SlowFoldersForTests(func(dir string) {
-		if strings.HasPrefix(dir, drive) {
-			time.Sleep(150 * time.Millisecond)
-		}
-	})
-	defer func() { PlanBudget = old; scan.SlowFoldersForTests(nil) }()
-	start := time.Now()
-	p, err := m.ld.PlanDrive(drive)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if d := time.Since(start); d > 2*time.Second {
-		t.Fatalf("the plan took %v", d)
-	}
-	if !p.Partial || p.Bytes == 0 {
-		t.Fatalf("a cut-short count should say so and still give a size: %+v", p)
 	}
 }

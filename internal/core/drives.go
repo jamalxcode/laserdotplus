@@ -76,24 +76,6 @@ type DriveInfo struct {
 	LastScan *int64 `json:"last_scan"`
 }
 
-// DrivePlan estimates a drive's index before writing anything (§9.3).
-type DrivePlan struct {
-	Name               string `json:"name"`
-	Mount              string `json:"mount"`
-	Files              uint64 `json:"files"`
-	Folders            uint64 `json:"folders"`
-	Bytes              uint64 `json:"bytes"`
-	IndexEstimateBytes uint64 `json:"index_estimate_bytes"`
-	Location           string `json:"location"`
-	OnDrive            bool   `json:"on_drive"`
-	// Partial: counting stopped after PlanBudget; Files and Folders are at
-	// least these, Bytes is the space used on the drive.
-	Partial bool `json:"partial,omitempty"`
-}
-
-// PlanBudget: how long the drive prompt's count may take.
-var PlanBudget = 5 * time.Second
-
 // DriveOptions for creating a drive index.
 type DriveOptions struct {
 	// Passphrase encrypts the index (§9.8); "" = not encrypted.
@@ -247,9 +229,6 @@ func (d *drive) close() {
 		}
 	}
 }
-
-// indexBytesPerEntry estimates the index size per entry.
-const indexBytesPerEntry = 220
 
 func randomID() string {
 	b := make([]byte, 16)
