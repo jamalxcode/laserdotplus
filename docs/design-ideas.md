@@ -20,19 +20,26 @@ The ideas offered while designing Laserdot+, the owner's answers, and where each
 7. **A duplicates workspace with side-by-side compare** [not chosen yet; see 17].
 8. **Organize by rules** (move/rename by details) [not chosen yet; see 15].
 9. **Compare two folders or drives** [not chosen yet].
-10. **A full details panel and saved views** [yes]: details panel — *done 0.1.0*; saved views and tabs — *next*.
+10. **A full details panel and saved views** [yes]: details panel — *done 0.1.0*; saved views — *done 0.1.20*; tabs — not yet.
 
 ## Second ten (built on the owner's goals: tell what a file is when the name doesn't say; clear junk; remove duplicates)
 
-11. **Review mode** (← → with keep/trash/move keys) [yes]. *Done 0.1.0.*
+11. **Review mode** (← → with keep/trash/move keys) [yes]. *Done 0.1.0*; in 0.1.34 the main way through a drive (K
+    keep, T trash at once with Undo, Space plays in place, M move later).
 12. **See inside a video without opening it** — a 12-frame storyboard, snippets on a key [yes]. *Storyboard done
     0.1.0*; three-second snippets with sound — later.
-13. **Folders that show what's inside** — a cover of four thumbnails, what it holds, its dates [yes]. *Next.*
-14. **Find names that say nothing** (`IMG_1234`, `VID_…`, `Untitled`, `download (3)`) [yes]. *Phase 3.*
-15. **New names from what's inside the file** (date taken + camera; title + year + resolution) [yes]. *Phase 3.*
+13. **Folders that show what's inside** — a cover of four thumbnails, what it holds, its dates [yes]. *Done 0.1.10*
+    (four of its pictures).
+14. **Find names that say nothing** (`IMG_1234`, `VID_…`, `Untitled`, `download (3)`) [yes]. *Done 0.1.11*
+    (Tools ▸ What Is This?).
+15. **New names from what's inside the file** (date taken + camera; title + year + resolution) [yes]. *Done
+    0.1.11* (R renames, Undo renames back).
 16. **Junk finder by category** (empty files, unfinished downloads, lock files, used installers, broken media,
-    torrent leftovers, old screenshots) [yes]. *Phase 3.*
-17. **Smarter duplicates** (whole folders, the same film in several qualities, photo bursts, songs) [yes]. *Phase 3.*
+    torrent leftovers, old screenshots) [yes]. *Done 0.1.13* (Clean Up ▸ Junk: system files, unfinished downloads,
+    empty files and folders); broken and probably-unwanted files 0.1.25.
+17. **Smarter duplicates** (whole folders, the same film in several qualities, photo bursts, songs) [yes]. *Partly*: exact
+    copies, similar pictures and re-encoded videos (0.1.9), results as they are found (0.1.15), Quick / Thorough /
+    Everything (0.1.31); whole folders, bursts and songs not yet.
 18. **Space map of each drive** [no need]. *Not doing.*
 19. **Clean-up tray** [yes]. *Done 0.1.0* (review mode feeds it).
 20. **Drives in the sidebar** with progress, space, Eject and settings [yes]. *Done 0.1.0*; in 0.1.2 they moved to the
@@ -48,6 +55,28 @@ The ideas offered while designing Laserdot+, the owner's answers, and where each
 26. **The list follows changes made in Finder** [asked for]. *Done 0.1.3.*
 27. **The files at the centre: search on top, a slim right pane, a bottom bar about the selected file, resizable
     panes** [asked for]. *Done 0.1.3.*
+28. **The chosen drive as a pill in the search box** [asked for]. *Done 0.1.4.*
+29. **Drag to select in the grid, contact sheet and timeline** [asked for]. *Done 0.1.4*; Finder's click rules 0.1.18.
+30. **Updates install themselves** (Install and Relaunch) [asked for]. *Done 0.1.5*; daily check while open 0.1.7;
+    how often is a setting 0.1.28.
+31. **A drive still opening shows with an hourglass** [asked for]. *Done 0.1.5.*
+32. **Unavailable choices shrink, a clearer order** [asked for]. *Done 0.1.6*; folded into "+N" 0.1.7.
+33. **Files deleted in Finder leave the list** [asked for]. *Done 0.1.8*; a Refresh button 0.1.33.
+34. **Find Duplicates in the app** [asked for]. *Done 0.1.9*; only big files (Larger than) 0.1.12.
+35. **English first** [asked for]. *Done 0.1.11* (Arabic strings kept for later).
+36. **One Clean Up screen** (Duplicates, Junk, Big & old) [from the critique]. *Done 0.1.13.*
+37. **Progress with time left, and a health line per drive** [from the critique]. *Done 0.1.14.*
+38. **Results as soon as they are found** (duplicates, junk), with Stop [asked for]. *Done 0.1.15 and 0.1.22.*
+39. **Colour-blind-friendly places and kinds; a bolder search box** [asked for]. *Done 0.1.17.*
+40. **⌘-click and drag-select to pick files, then trash them** [asked for]. *Done 0.1.18*; a Move N to Trash button
+    0.1.28; ⌘-click kept through refreshes 0.1.31; in the grid 0.1.32.
+41. **No Recent Items records** [asked for]. *Done 0.1.19.*
+42. **Every date the file carries** (last opened, created, added…) [asked for]. *Done 0.1.20*, at the top 0.1.21.
+43. **A Mac window** (toolbar, sidebar, inspector, Settings, Finder's right-click) [chosen from a review]. *Done 0.1.23.*
+44. **Broken files, probably-unwanted files, bit-rot checks, a drive's history** [chosen: "do 3 4 6 8"]. *Done 0.1.25.*
+45. **Smooth lists at 100k rows; deletes never wait behind indexing** [chosen from a critique]. *Done 0.1.34.*
+46. **Less code: unused app code, engine features the window can't reach, the CLI** [asked for]. *Done 0.1.35*; the
+    last small bits are under To do later.
 
 ## To do later
 

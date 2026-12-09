@@ -6,16 +6,23 @@ plugged in. See what a file is when its name doesn't say, clear out junk, and re
 **[⬇ Download Laserdot+ (latest version)](https://github.com/jamalxcode/laserdotplus/releases/latest/download/LaserdotPlus.dmg)**
 — macOS 14 or later · [what's new and all versions](https://github.com/jamalxcode/laserdotplus/releases)
 
-- **One window, centred on the files:** a few lines at the top to search (places and choice bands with counts, as in
-  Laserdot), a slim right pane with the preview, a bottom bar with the selected file's details and full path; drag
-  the edges to resize — everything about the selected file on the right — a storyboard of twelve frames for a video, its tracks, languages and subtitles, a photo's camera and place,
-  a document's author, a spreadsheet's columns.
+- **One window, centred on the files:** search at the top (places and choice bands with counts, as in Laserdot), a
+  slim right pane with the preview and everything about the selected file — a storyboard of twelve frames for a
+  video, its tracks, languages and subtitles, a photo's camera and place, a document's author, a spreadsheet's
+  columns, every date the file carries — and a bottom bar with its full path. Drag the edges to resize.
 - **Four ways to look:** a list with sortable columns, big thumbnails (videos flip through under the pointer), a
   contact sheet (a strip of frames per video, to tell films apart at a glance) and a timeline by month.
-- **Review and clean up:** go through files one at a time, full-window — ← → to move, K keep, T trash, M move. What you
-  mark collects in a clean-up tray; nothing moves until you apply it, and one Undo puts everything back.
+- **Review, one file at a time:** K keeps it, T moves it to the Trash at once (Edit ▸ Undo brings it back), Space
+  plays a video right in the window, M marks it to move later, ← → step back and forth.
+- **What Is This?** goes through the files whose names say nothing (`IMG_1234`, `Untitled`…) and suggests a name from
+  what is inside; R renames.
+- **Clean Up:** duplicates (exact copies, similar pictures, re-encoded videos — only the big files if you like, shown
+  as they are found), junk, big and old files, broken files and probably-unwanted ones. Nothing moves until you
+  confirm after a preview; files go to the Trash, and Undo puts them back.
 - **Filters with counts:** every choice the files on screen have — kind, type, size, date, resolution, length, codec,
   camera, artist, author… Tick several; the counts follow.
+- **Protect a drive:** a checksum list on the drive notices files damaged by bit rot, and a short history says how
+  fast it fills.
 - **Drives index themselves** when you plug them in, and are searchable while they are read.
 - **Private by design:** what Laserdot+ knows about a drive is kept on that drive, and nowhere else. This Mac keeps
   only its own index. No network, no AI — except **updates**: Laserdot+ asks GitHub for the latest version (once a day, or when

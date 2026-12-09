@@ -432,3 +432,10 @@ window has no way to reach (content search and zip names, hints and completions,
 this, recent opens, the unreadable-folders list, drive plan/stop/continue/rebuild), and the command-line tool. The
 owner: "do 1 2 and remove the cli too". All three went; the daemon answers `unsupported` for the retired ops, and
 the old content and zip-name databases are deleted when the engine starts.
+
+## 52. Anything else? A to-do (no release)
+
+The owner: "review the app again, anything else to remove?". Little was left: about 27 screen texts nothing shows
+(old wording, in English and Arabic), a few helpers only the tests call, and the unused `Engine.retire()`. Kept: the
+search language (the window's search field uses all of it), the Arabic file (the owner's earlier choice) and the
+self-test hooks. The owner: "add it as a todo for later" — it is under To do later in `design-ideas.md`.
