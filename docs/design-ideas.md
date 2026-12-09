@@ -48,3 +48,14 @@ The ideas offered while designing Laserdot+, the owner's answers, and where each
 26. **The list follows changes made in Finder** [asked for]. *Done 0.1.3.*
 27. **The files at the centre: search on top, a slim right pane, a bottom bar about the selected file, resizable
     panes** [asked for]. *Done 0.1.3.*
+
+## To do later
+
+- **Last unused bits (asked for later, after the 0.1.35 clean-up).** About 27 screen texts nothing shows, in both
+  `en.lproj` and `ar.lproj`: `sidebar.filters`, `filters.none`, `column.kind`, `results.count`, `details.none`,
+  `details.modified`, `details.created`, `drive.state.detached`, `refine.more`, `refine.fewer`, `refine.more.help`,
+  `refine.fewer.help`, `refine.leftOut.help`, `refine.leftOut.spoken`, `refine.remove`, `dupes.close`,
+  `summary.hint`, `sweep.button`, `sweep.help`, `cleanup.untouched`, `drive.info.format`, `drive.info.state`,
+  `drive.info.files`, `drive.info.indexOn`, `drive.info.indexMac`, `views.moveLeft`, `views.moveRight`. Also code
+  only the tests call: `core.FindJunk`, `index.ReplaceRoot`, `query.All`, `media.FromFFprobe` and
+  `media.HasHDR10Plus` (move into the tests), and the app's unused `Engine.retire()` (delete). No visible change.
