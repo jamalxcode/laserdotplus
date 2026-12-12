@@ -28,7 +28,7 @@ struct ResultsList: View {
                 }
                 .onAppear { model.reached(h) }
             }
-            .width(min: 120, ideal: 240)
+            .width(min: 120, ideal: 200)
             .customizationID("name")
             .disabledCustomizationBehavior(.visibility)
             TableColumn(L("column.size"), value: \Hit.size) { h in
@@ -37,7 +37,7 @@ struct ResultsList: View {
             .width(min: 50, ideal: 70)
             .customizationID("size")
             TableColumn(L("column.modified"), value: \Hit.modified) { h in Text(dateText(h.modified)).foregroundStyle(.secondary).lineLimit(1) }
-                .width(min: 70, ideal: 120)
+                .width(min: 110, ideal: 140) // "Today at 6:16 AM" whole
                 .customizationID("modified")
             TableColumn(L("column.created"), value: \Hit.created) { h in
                 Text(h.created > 0 ? dateText(h.created) : "").foregroundStyle(.secondary).lineLimit(1)
@@ -52,7 +52,7 @@ struct ResultsList: View {
             .customizationID("opened")
             .defaultVisibility(.hidden)
             TableColumn(L("column.details")) { h in Text(h.badges.joined(separator: " · ")).foregroundStyle(.secondary).lineLimit(1) }
-                .width(min: 50, ideal: 140)
+                .width(min: 50, ideal: 110)
                 .customizationID("details")
             TableColumn(L("column.where")) { h in Text(whereText(h.path)).foregroundStyle(.secondary).lineLimit(1).truncationMode(.head) }
                 .width(min: 50, ideal: 140)
