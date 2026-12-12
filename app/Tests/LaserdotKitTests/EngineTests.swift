@@ -173,7 +173,9 @@ final class EngineTests: XCTestCase {
         XCTAssertEqual(try engine.search(query: "march", limit: 10).hits.first?.match, [8 ..< 13])
         XCTAssertEqual(engine.relax(query: "invoice kind:video", keep: []).first?.removed, "kind:video")
         XCTAssertTrue(engine.suggestions(query: "kind:doc", cursor: 8, place: "").contains { $0.insert == "kind:document" })
-        XCTAssertNotNil(engine.similar(path: lib.appendingPathComponent("invoice-march.pdf").path))
+        // The path as the engine spells it (/var is /private/var on macOS).
+        let pdf = try XCTUnwrap(try engine.search(query: "invoice", limit: 1).hits.first?.path)
+        XCTAssertNotNil(engine.similar(path: pdf))
         // Sorting is the daemon's.
         let byName = try engine.search(query: "kind:document", limit: 10, sort: .name)
         XCTAssertEqual(byName.hits.map(\.name), ["invoice-march.pdf", "فاتورة ٢٠٢٤.txt"])
