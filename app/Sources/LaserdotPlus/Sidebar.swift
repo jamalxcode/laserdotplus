@@ -75,6 +75,7 @@ struct Sidebar: View {
                 Label(L("space.menu"), systemImage: "chart.bar.xaxis").tag(SidebarItem.tool(.space))
                 Label(L("broken.title"), systemImage: "bandage").tag(SidebarItem.tool(.broken))
                 Label(L("unwanted.title"), systemImage: "hand.thumbsdown").tag(SidebarItem.tool(.unwanted))
+                Label(L("odd.title"), systemImage: "puzzlepiece").tag(SidebarItem.tool(.odd))
             }
         }
         .listStyle(.sidebar)
