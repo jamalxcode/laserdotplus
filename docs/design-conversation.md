@@ -450,3 +450,7 @@ to leave out with how many files each brings back; Find Similar on the right-cli
 and suggestions with counts while typing. 0.1.35 had removed Laserdot's own hints and "more like this", which the
 window never reached; these are new, built for this window. Privacy holds: suggestions, notes and comparisons are
 computed from the indexes in memory and only shown in the window; nothing is written.
+
+The owner, on the suggestions: "i especailly like word completing, where i can press the right arrow or tab to fill
+in a suggestion, have that functionality included". The rest of the suggested word now shows in grey after the text;
+Tab or → fills it in (→ only with the caret at the end, so it still moves the caret inside a word).

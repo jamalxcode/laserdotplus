@@ -87,8 +87,11 @@ final class SelfTestRunner {
             self.model.text = "kind:vi"
             self.waitFor(10, { !self.model.suggestions.isEmpty }) { _ in
                 self.report["suggestions"] = self.model.suggestions.map(\.insert)
+                // The rest of the word in grey; Tab fills it in, as → does.
+                self.report["completion"] = self.model.completion?.rest ?? ""
+                self.report["arrow_mid_word"] = self.model.searchKey(124, caretAtEnd: false)
                 self.shot("suggest")
-                if let s = self.model.suggestions.first { self.model.pick(s) }
+                _ = self.model.searchKey(48, caretAtEnd: true)
                 self.report["picked"] = self.model.text
                 self.model.text = "trip kind:video"
                 self.waitFor(10, { !self.model.ways.isEmpty }) { _ in

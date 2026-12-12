@@ -11,8 +11,9 @@ What's new in each version, in plain words. A new `## x.y.z` section is released
   file found by a close spelling says "Close spelling".
 - **Size and length in words:** "over 1 gb", "under 500 mb", "longer than 2 hours", "shorter than 30 seconds",
   "vertical", "horizontal".
-- **Suggestions while typing**, with how many files each finds: start a word and the row under the search box offers
-  what it could be ("kind:vi" → video 2, "fair" → Artist: Fairouz 12). Click one, or ↓ then Return; Esc hides them.
+- **Word completion and suggestions while typing**, with how many files each finds: start a word and the rest of it
+  shows in grey ("kind:vi" → "deo") — press **Tab** or **→** to fill it in. The row under the search box offers
+  everything it could be ("fair" → Artist: Fairouz 12): click one, or ↓/↑ to pick and Tab or Return; Esc hides them.
 - **When nothing is found, it says what to leave out:** buttons such as "Without “kind:video” — 4 files" take that
   part away in one click.
 - **Find Similar** (right-click a file): files like it — a video or song of about the same length, a photo from the

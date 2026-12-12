@@ -21,7 +21,10 @@
   field and value when the name did not match). Size and length words (`query.amountPhrase`: "over 1 gb",
   "longer than 2 hours") and "vertical"/"horizontal" become filters. The app shows matches in bold (`nameText`) and
   the why line (`whyText`). Ops: `suggest` (the word at the cursor → filter names, values with counts, details
-  holding it; `SuggestionRow` under the search box, ↓/Return/Esc), `relax` (a search that found nothing: each part
+  holding it; `SuggestionRow` under the search box; `LibraryModel.completion` draws the rest of the word in grey after
+  the text, and `searchKey`, in the window's key monitor while the box has focus, takes Tab (the picked or first
+  suggestion), → (the grey completion, caret at the end only), ↓/↑, Return and Esc — a text field eats Tab and →
+  before SwiftUI's key handlers), `relax` (a search that found nothing: each part
   left out in turn, with counts; buttons in the empty files area, `LibraryModel.take` removes the place, a choice, a
   left-out value or the words), `similar` (Find Similar in the right-click menu: `core.Similar` builds a search),
   `compare` (Tools ▸ Compare Places…: `core.Compare` matches two places' files by folded name + size, within the

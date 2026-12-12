@@ -264,8 +264,16 @@ final class LibraryModel: ObservableObject {
         }
         statusTimer = Timer.scheduledTimer(withTimeInterval: 3, repeats: true) { [weak self] _ in self?.refreshStatus() }
         watchChanges()
-        inputMonitor = NSEvent.addLocalMonitorForEvents(matching: [.scrollWheel, .leftMouseDown, .rightMouseDown, .keyDown]) { e in
+        inputMonitor = NSEvent.addLocalMonitorForEvents(matching: [.scrollWheel, .leftMouseDown, .rightMouseDown, .keyDown]) { [weak self] e in
             LibraryModel.lastInput = Date()
+            // Word completion in the search box: Tab and → fill in the
+            // suggestion (a text field takes these keys before SwiftUI sees
+            // them, so they are caught here).
+            if e.type == .keyDown, let self, self.searchFocused,
+               e.modifierFlags.intersection([.command, .control, .option, .shift]).isEmpty,
+               self.searchKey(e.keyCode, caretAtEnd: Self.caretAtEnd()) {
+                return nil
+            }
             return e
         }
         goneTimer = Timer.scheduledTimer(withTimeInterval: 4, repeats: true) { [weak self] _ in self?.dropGone() }
@@ -572,6 +580,60 @@ final class LibraryModel: ObservableObject {
         suggestGen += 1
         suggestions = []
         suggestionPick = nil
+    }
+
+    /// The search box has the keyboard (set by the box).
+    var searchFocused = false
+
+    /// The rest of the word the suggestion would complete, shown in grey after
+    /// what is typed ("kind:vi" → "deo"); nil when it does not continue the
+    /// word (a detail such as artist:fairouz for "fair" is in the row only).
+    var completion: (suggestion: Wire.Suggestion, rest: String)? {
+        let at = suggestionPick ?? 0
+        guard suggestions.indices.contains(at) else { return nil }
+        let s = suggestions[at]
+        let typed = Array(text.unicodeScalars)
+        guard s.end == typed.count, s.start >= 0, s.start <= s.end else { return nil }
+        let word = String(String.UnicodeScalarView(typed[s.start ..< s.end]))
+        let insert = s.insert
+        guard insert.count > word.count, insert.lowercased().hasPrefix(word.lowercased()) else { return nil }
+        let rest = String(String.UnicodeScalarView(insert.unicodeScalars.dropFirst(word.unicodeScalars.count)))
+        return rest.isEmpty ? nil : (s, rest)
+    }
+
+    /// A key in the search box while suggestions show: Tab fills in the
+    /// picked (else the first) suggestion, → the grey completion (only with
+    /// the caret at the end), ↓/↑ pick, Return takes the picked one, Esc
+    /// hides them. True when the key was used.
+    func searchKey(_ code: UInt16, caretAtEnd: Bool) -> Bool {
+        guard !suggestions.isEmpty else { return false }
+        switch code {
+        case 48: // Tab
+            pick(suggestions[suggestionPick ?? 0])
+        case 124: // →
+            guard caretAtEnd, let c = completion else { return false }
+            pick(c.suggestion)
+        case 125: // ↓
+            suggestionPick = min((suggestionPick ?? -1) + 1, suggestions.count - 1)
+        case 126: // ↑
+            guard let i = suggestionPick else { return false }
+            suggestionPick = i > 0 ? i - 1 : nil
+        case 36, 76: // Return, Enter
+            guard let i = suggestionPick, suggestions.indices.contains(i) else { return false }
+            pick(suggestions[i])
+        case 53: // Esc
+            closeSuggestions()
+        default:
+            return false
+        }
+        return true
+    }
+
+    /// The caret is at the end of the text being edited, nothing selected.
+    static func caretAtEnd() -> Bool {
+        guard let tv = NSApp.keyWindow?.firstResponder as? NSTextView else { return true }
+        let r = tv.selectedRange()
+        return r.length == 0 && r.location == (tv.string as NSString).length
     }
 
     func closeSuggestions() {

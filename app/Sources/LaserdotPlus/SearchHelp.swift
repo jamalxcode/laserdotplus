@@ -139,7 +139,8 @@ struct ComparePlacesView: View {
 }
 
 /// Under the search box while typing: what the word could be, with how many
-/// files each finds. Click, or ↓ and Return, puts it in the box.
+/// files each finds. Click, Tab (the picked or first one), → (the grey
+/// completion), or ↓ and Return puts it in the box.
 struct SuggestionRow: View {
     @ObservedObject var model: LibraryModel
 

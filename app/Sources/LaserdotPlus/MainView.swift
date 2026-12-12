@@ -192,25 +192,20 @@ struct SearchBox: View {
                 .textFieldStyle(.plain)
                 .focused($focused)
                 .onChange(of: model.focusSearch) { _, _ in focused = true }
-                // ↓/↑ go through the suggestions, Return takes one, Esc
-                // closes them.
-                .onKeyPress(.downArrow) {
-                    guard !model.suggestions.isEmpty else { return .ignored }
-                    model.suggestionPick = min((model.suggestionPick ?? -1) + 1, model.suggestions.count - 1)
-                    return .handled
-                }
-                .onKeyPress(.upArrow) {
-                    guard let i = model.suggestionPick else { return .ignored }
-                    model.suggestionPick = i > 0 ? i - 1 : nil
-                    return .handled
-                }
-                .onKeyPress(.escape) {
-                    guard !model.suggestions.isEmpty else { return .ignored }
-                    model.closeSuggestions()
-                    return .handled
-                }
-                .onSubmit {
-                    if let i = model.suggestionPick, model.suggestions.indices.contains(i) { model.pick(model.suggestions[i]) }
+                // Tab / → / ↓ / ↑ / Return / Esc for the suggestions are
+                // handled by LibraryModel.searchKey (a key monitor).
+                .onChange(of: focused) { _, f in model.searchFocused = f }
+                // The rest of the suggested word in grey after the text.
+                .overlay(alignment: .leading) {
+                    if let c = model.completion {
+                        HStack(spacing: 0) {
+                            Text(model.text).opacity(0)
+                            Text(c.rest).foregroundStyle(.tertiary)
+                        }
+                        .lineLimit(1)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                    }
                 }
             if !model.text.isEmpty || model.hasFilters {
                 Button {
