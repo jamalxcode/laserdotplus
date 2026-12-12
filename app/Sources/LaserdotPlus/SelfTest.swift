@@ -266,6 +266,7 @@ final class SelfTestRunner {
         model.follow(link, adding: false)
         waitFor(10, { self.model.text == link && !self.model.searching && self.model.results.contains { $0.path == video.path } }) { ok in
             self.report["link_finds_file"] = ok && !link.isEmpty
+            self.after(1) {
             self.shot("link")
             // Folders show when a word finds them.
             self.model.text = "Photos"
@@ -280,6 +281,7 @@ final class SelfTestRunner {
                         self.related()
                     }
                 }
+            }
             }
         }
     }
