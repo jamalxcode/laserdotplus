@@ -454,3 +454,10 @@ computed from the indexes in memory and only shown in the window; nothing is wri
 The owner, on the suggestions: "i especailly like word completing, where i can press the right arrow or tab to fill
 in a suggestion, have that functionality included". The rest of the suggested word now shows in grey after the text;
 Tab or → fills it in (→ only with the caret at the end, so it still moves the caret inside a word).
+
+The owner: "merge it to main when CI passes". Two CI runs caught test mistakes, not app bugs: the Swift test gave
+Find Similar a temporary path spelled `/var/…`, which the engine knows as `/private/var/…` (the app always passes the
+engine's own spelling); and the self-test expected a search by type and size, while on a Mac the test clip reads as
+4 s long, so Find Similar rightly searched by length — but `duration:4..4` was too narrow, so the range became at
+least a second either side. Released as 0.1.36.
+

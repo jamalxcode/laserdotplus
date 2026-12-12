@@ -80,6 +80,8 @@ The ideas offered while designing Laserdot+, the owner's answers, and where each
 47. **Better search: details found by plain words, why a file matched, help when nothing is found, Find Similar,
     size and length in words, Compare Places, suggestions while typing** [chosen: "do 1 2 4 5 6 9 10" of ten ideas].
     *Done 0.1.36.*
+48. **Word completion: the rest of the word in grey, Tab or → fills it in** [asked for: "i especailly like word
+    completing…"]. *Done 0.1.36.*
 
 ## To do later
 
