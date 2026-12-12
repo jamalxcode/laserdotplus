@@ -267,9 +267,10 @@ final class SelfTestRunner {
         waitFor(10, { self.model.text == link && !self.model.searching && self.model.results.contains { $0.path == video.path } }) { ok in
             self.report["link_finds_file"] = ok && !link.isEmpty
             self.shot("link")
-            self.model.text = ""
+            // Folders show when a word finds them.
+            self.model.text = "Photos"
             self.waitFor(10, { !self.model.searching && self.model.results.contains { $0.isDir && $0.name == "Photos" } }) { _ in
-                guard let photos = self.model.results.first(where: { $0.isDir && $0.name == "Photos" }) else { return self.trash() }
+                guard let photos = self.model.results.first(where: { $0.isDir && $0.name == "Photos" }) else { return self.related() }
                 self.model.selectOne(photos.path)
                 self.waitFor(10, { self.model.folderSummary?.path == photos.path }) { _ in
                     self.report["summary_files"] = Int(self.model.folderSummary?.files ?? 0)
@@ -284,7 +285,14 @@ final class SelfTestRunner {
     }
 
     private func related() {
-        guard let img = model.results.first(where: { $0.name == "IMG_0001.png" }) else { return odd() }
+        model.text = "IMG_0001"
+        waitFor(10, { !self.model.searching && self.model.results.contains { $0.name == "IMG_0001.png" } }) { _ in
+            guard let img = self.model.results.first(where: { $0.name == "IMG_0001.png" }) else { return self.odd() }
+            self.related(img)
+        }
+    }
+
+    private func related(_ img: Hit) {
         model.selectOne(img.path)
         waitFor(15, { !self.model.related.isEmpty }) { _ in
             self.report["related"] = self.model.related.map { $0.hit.name + " " + $0.reason }
@@ -312,6 +320,7 @@ final class SelfTestRunner {
             self.after(1) {
                 self.shot("odd")
                 self.model.showDupes = false
+                self.model.text = ""
                 self.waitFor(10, { !self.model.searching && self.model.results.count >= 8 }) { _ in self.trash() }
             }
         }
