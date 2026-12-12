@@ -86,6 +86,35 @@ The ideas offered while designing Laserdot+, the owner's answers, and where each
     like this** [chosen: "do 1 4 8 11 14 15" of twenty, after the owner asked for the list to be critiqued]. *Done
     0.1.37.* Groups replaced the timeline (grouping by month is one of its choices).
 
+## Browsing, discovering, finding similar (twenty, after a critique)
+
+The owner asked for twenty ideas for "better browisng,. discovering content, finding silmilar" with nothing exported
+or shared ("privacy is key"), then: "review the list, critique the proposed features, if weak or redundant, replace it
+with a better one". Cut from the first twenty: a full-screen viewer (Review already does it), a folder tree with counts
+(the Folder choices have counts), Forgotten Files (Last Opened sort and Big & Old cover it), Surprise Me (a gimmick),
+From the Same Shoot (Find Similar already searches a photo's day); On This Day was merged into the calendar.
+The owner chose 1, 4, 8, 11, 14 and 15 (item 49 above, *Done 0.1.37*). Not chosen yet:
+
+- **Back and Forward:** ⌘[ ⌘] through the searches and places visited, in memory only.
+- **Side by side:** 2–4 photos or videos together at the same zoom, videos playing in step, to pick the best take.
+- **Albums for music:** artist → album → tracks in track order.
+- **Shows for TV:** show → season → episode, missing episodes marked.
+- **Stacks:** numbered series and RAW + JPEG pairs as one tile with a count.
+- **Range sliders with a histogram:** size, length, date and resolution as bars of how many files fall where; drag
+  across to narrow ("the cluster of 40–50 minute videos").
+- **Calendar:** a month grid shaded by how much was made each day, with On This Day.
+- **What these have in common:** select several files; it searches by everything they share, as choices to loosen.
+- **New since you last looked:** a saved view's count of new files since the last visit (the date kept on the drive).
+- **Contains part of this video:** trailers, clips and re-edits — the costliest: fingerprints all through each video,
+  a slow first pass per drive, kept on the drive.
+- **Similar by…:** Find Similar as a submenu — by look, place, shoot, length, size or name.
+- **Taken at the same place:** GPS positions within a few hundred metres, on this Mac, no map service. (Partly done:
+  "Same place" in the related strip, 0.1.37.)
+- **Same song, other files:** the same title and artist at nearly the same length, another format or quality.
+- **Name family:** "holiday 2019", "holiday_2019 (1)", "Holiday 2019 final".
+
+The strongest of these, for what they cost: range sliders, what these have in common and Similar by….
+
 ## To do later
 
 - **Last unused bits (asked for later, after the 0.1.35 clean-up).** About 27 screen texts nothing shows, in both

@@ -478,3 +478,12 @@ Privacy holds, as the owner asked: nothing is exported or shared. Groups, summar
 counted from the indexes in memory and only shown in the window. Picture fingerprints for Looks Like This follow the
 duplicate finder's rule: a drive's are kept on the drive, never on this Mac. Nothing is moved unless chosen, and only
 to the Trash.
+
+The owner: "update repo convo design ideas readme" after the release. Two CI runs caught the self-test's own mistakes
+and one real bug. The self-test looked for the "Photos" folder by typing "Photos", but that word means pictures to
+the search, so the folder itself was not listed; it now asks for the fixtures' folders (`kind:folder`). The real bug:
+related files read and saved picture fingerprints under the index's writer lock, so while anything was indexing they
+waited — on the connection the typing suggestions share, which could have stalled the suggestions too. Related files
+now take that lock only when it is free (fresh fingerprints otherwise; a drive's are still saved on the drive), and
+they and the folder summary use a connection of their own. A test holds the lock and checks related files still come.
+Released as 0.1.37. The fourteen ideas not chosen are listed in `design-ideas.md`.
