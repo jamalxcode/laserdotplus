@@ -46,13 +46,18 @@ author, the app that made it, a data file's columns). Search box in the toolbar 
 filters: `res:4k`, `kind:video since:30d`, or words: "over 1 gb", "longer than 2 hours"…); plain words also find a
 file's details (artist, camera…), matched letters show in bold with a note when a detail matched, suggestions with
 counts appear while typing, and a search that finds nothing offers what to leave out. Right-click ▸ Find Similar;
-Tools ▸ Compare Places (only on A, only on B, on both). Click, ⌘-click, ⇧-click select; right-click acts on the selection.
+Tools ▸ Compare Places (only on A, only on B, on both). Clean Up has three tabs: Duplicates, Space, Worth a Look
+(junk, big and old, broken, probably unwanted, odd ones out); the sidebar holds places only; with nothing selected the
+side panel shows the space each clean-up could free here. Click, ⌘-click, ⇧-click select; right-click acts on the selection.
 
 ## Status
 
 - 0.1.0: Phase 1 complete; from Phase 2 the contact sheet, timeline, review mode and the clean-up tray (brought
   forward from Phase 3, since review mode feeds it).
 - 0.1.37: browsing — details as links, groups, a folder's summary, related files, Looks Like This, Odd Ones Out.
+- 0.1.38: range sliders, What These Have in Common, Find Similar ▸ by….
+- 0.1.39: the review's fixes — Clean Up in three tabs (Worth a Look), folded choices, a list that fits, the space to
+  free in the side panel, names suggested only from real details, related files on drives from saved fingerprints.
 - Next: folder covers, tabs, places (GPS groups), saved views (on their drive); then Phase 3.
 
 ## Phases

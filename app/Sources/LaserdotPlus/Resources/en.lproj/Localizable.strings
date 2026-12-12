@@ -296,7 +296,7 @@
 "notice.renamed" = "Renamed to %@ (⌘Z puts the old name back)";
 "drive.free" = "%@ free";
 "tools.title" = "Tools";
-"tools.help" = "What Is This? · Review · Find Duplicates";
+"tools.help" = "What Is This? · Review · Clean Up";
 "dupes.larger" = "Larger than";
 "dupes.anySize" = "Any size";
 "dupes.larger.help" = "Only files larger than this are compared — smaller ones are never read, so a big drive is done much sooner. The space is in the big files anyway.";
@@ -400,7 +400,7 @@
 "whatsNew.title" = "What’s new in Laserdot+ %@";
 "whatsNew.menu" = "What’s New in Laserdot+";
 "shortcuts.title" = "Keyboard Shortcuts";
-"shortcuts.body" = "**Finding**\n⌘F  Search box\n⌘1 ⌘2 ⌘3 ⌘4  List, Thumbnails, Contact Sheet, Timeline\n⌥⌘⌫  Clear the choices\n⌥⌘A  Select every file of the place\n\n**Files** (after clicking one)\n← → ↑ ↓  Move\nReturn  Open\nSpace or ⌘Y  Quick Look\n⌫ or ⌘⌫  Move to the Trash\n⌘Z  Undo\n⌘-click  Add or remove one\n⇧-click  Select a range\nDrag  Select with a box\n\n**Tools**\n⌘E  What Is This?\n⌘R  Review\nK  Keep · T  Trash · M  Move (in Review)\n⇧⌘D  Find Duplicates\n⇧⌘J  Clean Up Junk\n⇧⌘B  Big & Old\n⇧⌘S  Where Is My Space?\n⇧⌘I  Index a Folder\n⌘/  This list";
+"shortcuts.body" = "**Finding**\n⌘F  Search box\n⌘1 ⌘2 ⌘3 ⌘4  List, Thumbnails, Contact Sheet, Groups\n⌘5  Ranges\n⌥⌘⌫  Clear the choices\n⌥⌘A  Select every file of the place\n\n**Files** (after clicking one)\n← → ↑ ↓  Move\nReturn  Open\nSpace or ⌘Y  Quick Look\n⌫ or ⌘⌫  Move to the Trash\n⌘Z  Undo\n⌘-click  Add or remove one\n⇧-click  Select a range\nDrag  Select with a box\n\n**Tools**\n⌘E  What Is This?\n⌘R  Review\nK  Keep · T  Trash · M  Move (in Review)\n⇧⌘D  Find Duplicates\n⇧⌘S  Where Is My Space?\n⇧⌘J  Worth a Look\n⌥⌘R  Refresh\n⇧⌘I  Index a Folder\n⌘/  This list";
 "menu.find" = "Find";
 "trash.freeAfter" = "%@ free now → %@ after emptying the Trash";
 "views.rename" = "Rename…";
@@ -638,3 +638,22 @@
 "similar.by.type" = "By Type, Size and Date";
 "similar.cannot" = "Can't find files like “%@”: %@.";
 "ranges.all" = "All %@: %@";
+
+/* 0.1.39 — the review's fixes */
+"worth.title" = "Worth a Look";
+"worth.menu" = "Worth a Look";
+"worth.open" = "Worth a Look…";
+"worth.all" = "Look at All";
+"worth.all.help" = "Look for every reason at once: junk, big and old files, broken files, probably unwanted ones and odd ones out. Each list fills in when it is ready.";
+"cleanup.title" = "Clean Up";
+"cleanup.help" = "Duplicates, where the space goes, and files worth a look (⇧⌘D, ⇧⌘S, ⇧⌘J)";
+"cleanup.noneChosen" = "Nothing chosen";
+"choices.unfold" = "Show all of %@";
+"choices.fold" = "Fold %@ to one line";
+"free.title" = "Space you could free here";
+"free.look" = "Look";
+"free.look.help" = "Look for duplicates and every Worth a Look reason in this place (from the index; duplicates compare the files' contents).";
+"free.show" = "Show";
+"free.none" = "None";
+"similar.help" = "Files like this one: in the same place, from the same shoot, of the same length or size, with a name like it, or that look like it.";
+"action.common.help" = "What the chosen files share (folder, date, camera, size…), and the other files that share it.";

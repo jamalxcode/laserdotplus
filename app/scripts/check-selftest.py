@@ -47,6 +47,9 @@ check(r.get("space_items", 0) > 0, f"Clean Up ▸ Space lists the folders by siz
 check(r.get("scale_indexed") is True and r.get("scale_files", 0) >= 40000, f"40,000 files are indexed (got {r.get('scale_files')})")
 check(r.get("scale_junk", 0) >= 20000, f"Junk lists tens of thousands of finds (got {r.get('scale_junk')})")
 check(r.get("scale_selected", 0) >= 40000, f"Select All selects all 40,000 (got {r.get('scale_selected')})")
+check(r.get("scale_ranges") is True and r.get("scale_ranges_s", 99) < 10, f"range bars at 40,000 files in under 10 s (got {r.get('scale_ranges')}, {r.get('scale_ranges_s')} s)")
+check(r.get("scale_groups", 0) >= 1 and r.get("scale_groups_s", 99) < 10, f"groups at 40,000 files in under 10 s (got {r.get('scale_groups')}, {r.get('scale_groups_s')} s)")
+check(r.get("scale_related", 0) >= 1 and r.get("scale_related_s", 99) < 10, f"related files at 40,000 files in under 10 s (got {r.get('scale_related')}, {r.get('scale_related_s')} s)")
 check(r.get("scale_longest_stall", 99) < 2.0, f"the window never stalls for 2 s at 40,000 files (longest {r.get('scale_longest_stall')} s in {r.get('scale_stall_step')!r})")
 check(r.get("scale_memory_mb", 9999) < 1536, f"memory stays under 1.5 GB (got {r.get('scale_memory_mb')} MB)")
 check(r.get("broken_ran") is True, "Clean Up ▸ Broken looks through the index")
@@ -69,7 +72,8 @@ check("VID_2034.mp4" in names and "IMG_0001.png" in names and not any("trip" in 
 check(r.get("kind_colors") == 6, f"each kind has a colour of its own (got {r.get('kind_colors')})")
 check(r.get("type_kinds") == ["video", "image", "document", "document", "audio", "archive"],
       f"file types take their kind's colour (got {r.get('type_kinds')})")
-check(bool(r.get("sweep_suggestion")), f"a better name is suggested (got {r.get('sweep_suggestion')!r})")
+check(r.get("sweep_details_read") is True, "What Is This? reads the first file's details")
+check(r.get("sweep_suggestion") == "", f"no name is made up from the date a file changed (got {r.get('sweep_suggestion')!r})")
 check(set(r.get("junk_whys", [])) >= {"system", "partial", "empty_folder"}, f"Clean Up ▸ Junk finds system files, unfinished downloads and empty folders (got {r.get('junk_whys')})")
 check(r.get("place_pill") == "This Mac", f"the chosen place is a pill in the search box (got {r.get('place_pill')!r})")
 check(r.get("this_mac_count", 0) >= 1, f"This Mac shows this Mac's files (got {r.get('this_mac_count')})")
@@ -86,6 +90,12 @@ check(any(x.endswith(" looks") for x in r.get("related", [])), f"related files: 
 looks = r.get("looks", [])
 check("IMG_0002.png" in looks and "IMG_0001.png" not in looks and "MOV_0001.mp4" not in looks,
       f"Looks Like This finds the same picture at other sizes (got {looks}, compared {r.get('looks_checked')})")
+check(r.get("cleanup_tabs") == ["duplicates", "space", "worth"], f"Clean Up has three tabs (got {r.get('cleanup_tabs')})")
+wf = r.get("worth_found", {})
+check(r.get("worth_all_done") is True and set(wf) == {"junk", "bigOld", "broken", "unwanted", "odd"} and all(v >= 0 for v in wf.values()),
+      f"Look at All looks for every Worth a Look reason (got {wf})")
+check(wf.get("junk", 0) >= 1 and wf.get("odd", 0) >= 1, f"Worth a Look finds the fixtures' junk and odd ones (got {wf})")
+check(r.get("worth_looked_here") is True, "the side panel's space to free is for this place")
 check("MOV_0001.mp4 kind" in r.get("odd", []), f"Odd Ones Out finds the video among the photos (got {r.get('odd')})")
 check(set(r.get("range_fields", [])) >= {"fsize", "modified", "duration", "height"}, f"the range sliders show size, date, length and height (got {r.get('range_fields')})")
 check(r.get("range_token", "").startswith("fsize:") and r.get("range_found", 0) >= r.get("range_bar", 1) > 0,
@@ -95,7 +105,7 @@ check({"kind", "ext", "folder"} <= set(r.get("common_fields", [])) and r.get("co
 check(r.get("common_applied") is True, "Show Files finds the files that share it")
 check(r.get("similar_name") == "img", f"Find Similar ▸ By Name finds the IMG_ family (got {r.get('similar_name')!r})")
 check("rome trip.txt" in r.get("similar_cannot", ""), f"a file that can't be compared that way says why (got {r.get('similar_cannot')!r})")
-for s in ("list", "filtered", "grid", "sheet", "groups", "link", "folder", "related", "looks", "odd", "ranges", "common", "details", "review", "tray", "place", "marquee", "duplicates", "sweep", "dark", "junk", "space", "highlight", "suggest", "relax", "compare"):
+for s in ("list", "filtered", "grid", "sheet", "groups", "link", "folder", "related", "looks", "odd", "ranges", "common", "details", "review", "tray", "place", "marquee", "duplicates", "sweep", "dark", "junk", "worth", "space", "highlight", "suggest", "relax", "compare"):
     check(s in r.get("screenshots", []), f"screenshot {s} taken")
 
 # Privacy, checked on the real Mac: the drive's index is on the drive, and

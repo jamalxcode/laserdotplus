@@ -321,7 +321,8 @@ struct DuplicatesView: View {
                         .foregroundStyle(.secondary)
                     Spacer()
                     keepMenu
-                    Button(String(format: L("dupes.trashN"), countText(dupes.toRemove.count, "copy"), bytesText(dupes.bytesToFree))) {
+                    Button(dupes.toRemove.isEmpty ? L("dupes.trash")
+                        : String(format: L("dupes.trashN"), countText(dupes.toRemove.count, "copy"), bytesText(dupes.bytesToFree))) {
                         dupes.moveToTrash(model: model, undo: undo) { model.schedule(now: true, keepSelection: true) }
                     }
                     .keyboardShortcut(.defaultAction)

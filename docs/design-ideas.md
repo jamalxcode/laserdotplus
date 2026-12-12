@@ -88,6 +88,10 @@ The ideas offered while designing Laserdot+, the owner's answers, and where each
 50. **Range sliders with a histogram, What These Have in Common, Similar by…** [chosen: "do range sliders, what
     these have in common, similar by", the three named the strongest of the rest]. *Done 0.1.38.* Similar by… took in
     Looks Like This (By Look) and the same-place idea (Taken at the Same Place).
+51. **The review's eight fixes** [chosen: "do all of them as 0.1.39", after "review the app and critique it"]. *Done
+    0.1.39.* Clean Up in three tabs (Worth a Look takes in Junk, Big & Old, Broken, Unwanted and Odd Ones), places-only
+    sidebar, folded choices, a list that fits, the space to free in the side panel, names only from real details,
+    links that look like links, smaller fixes, scale checks and saved-only fingerprints on drives, LibraryModel split.
 
 ## Browsing, discovering, finding similar (twenty, after a critique)
 

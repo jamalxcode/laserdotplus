@@ -267,3 +267,39 @@ func groupCount(gs []Group) (n uint64) {
 	}
 	return n
 }
+
+// Related on a drive reads no picture (0.1.39): look-alikes come only from
+// fingerprints already saved — none at first, then those Looks Like saved.
+func TestRelatedOnADriveReadsNoPictures(t *testing.T) {
+	m := newMac(t)
+	drive := makeDrive(t, m.vols, "Photos")
+	for _, n := range []string{"mandel.png", "mandel_small.jpg", "other.jpg"} {
+		writeAged(t, filepath.Join(drive, "pics", n), corpus(t, "dupes/"+n))
+	}
+	if _, err := m.ld.CreateDriveIndex(drive, DriveOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	target := filepath.Join(drive, "pics", "mandel.png")
+	looks := func() []string {
+		rel, err := m.ld.Related(target)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var out []string
+		for _, r := range rel {
+			if r.Reason == "looks" {
+				out = append(out, r.Name)
+			}
+		}
+		return out
+	}
+	if l := looks(); len(l) != 0 {
+		t.Errorf("look-alikes without saved fingerprints means pictures were read: %v", l)
+	}
+	if _, err := m.ld.LooksLike(target, "Photos"); err != nil {
+		t.Fatal(err)
+	}
+	if l := looks(); !slices.Contains(l, "mandel_small.jpg") || slices.Contains(l, "other.jpg") {
+		t.Errorf("the saved fingerprints find the look-alike: %v", l)
+	}
+}

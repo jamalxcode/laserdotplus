@@ -4,10 +4,10 @@ import SwiftUI
 
 /// The sidebar, as in Finder (the owner chose it from the Mac-like review):
 /// where to look — everything plugged in, this Mac, each drive with its state,
-/// fullness and an eject button —, the place's saved views, and the clean-up
-/// tools. Dropping files on a drive moves them there (undoable).
+/// fullness and an eject button —, and the place's saved views. Places only:
+/// the tools are in the toolbar and the Tools menu (0.1.39, the review). Dropping files on a drive moves them there (undoable).
 enum SidebarItem: Hashable {
-    case everywhere, thisMac, drive(String), view(String), tool(CleanupTab)
+    case everywhere, thisMac, drive(String), view(String)
 }
 
 struct Sidebar: View {
@@ -18,7 +18,8 @@ struct Sidebar: View {
 
     private var selection: Binding<SidebarItem?> {
         Binding(get: {
-            if model.showDupes { return .tool(model.cleanupTab) }
+            // Clean Up open: nothing chosen, so a click on any place goes back.
+            if model.showDupes { return nil }
             if let v = model.activeView, views.views.contains(where: { $0.name == v }) { return .view(v) }
             switch model.place {
             case .everywhere: return .everywhere
@@ -36,7 +37,6 @@ struct Sidebar: View {
             case let .view(name):
                 model.showDupes = false
                 if let v = views.views.first(where: { $0.name == name }) { model.apply(v) }
-            case let .tool(tab): model.openCleanup(tab)
             }
         })
     }
@@ -67,15 +67,6 @@ struct Sidebar: View {
                         .help(L("views.save.help"))
                         .disabled(model.text.isEmpty && model.pills.allSatisfy(\.isPlace))
                 }
-            }
-            Section(L("tools.title")) {
-                Label(L("dupes.menu"), systemImage: "square.on.square").tag(SidebarItem.tool(.duplicates))
-                Label(L("cleanup.junk.menu"), systemImage: "trash.slash").tag(SidebarItem.tool(.junk))
-                Label(L("cleanup.bigOld.menu"), systemImage: "externaldrive.badge.timemachine").tag(SidebarItem.tool(.bigOld))
-                Label(L("space.menu"), systemImage: "chart.bar.xaxis").tag(SidebarItem.tool(.space))
-                Label(L("broken.title"), systemImage: "bandage").tag(SidebarItem.tool(.broken))
-                Label(L("unwanted.title"), systemImage: "hand.thumbsdown").tag(SidebarItem.tool(.unwanted))
-                Label(L("odd.title"), systemImage: "puzzlepiece").tag(SidebarItem.tool(.odd))
             }
         }
         .listStyle(.sidebar)

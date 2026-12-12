@@ -24,7 +24,34 @@ func moreRows(_ total: Int) -> some View {
     }
 }
 
-enum CleanupTab: String, CaseIterable { case duplicates, junk, bigOld, space, broken, unwanted, odd }
+/// Clean Up's three tabs (0.1.39, the review: seven tabs were three ideas —
+/// copies, what takes the space, and files worth a second look).
+enum CleanupTab: String, CaseIterable { case duplicates, space, worth }
+
+/// Worth a Look's reasons: one list each, chosen in a row with their counts.
+enum WorthReason: String, CaseIterable {
+    case junk, bigOld, broken, unwanted, odd
+
+    var title: String {
+        switch self {
+        case .junk: return L("cleanup.junk")
+        case .bigOld: return L("cleanup.bigOld")
+        case .broken: return L("broken.short")
+        case .unwanted: return L("unwanted.short")
+        case .odd: return L("odd.short")
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .junk: return "trash.slash"
+        case .bigOld: return "externaldrive.badge.timemachine"
+        case .broken: return "bandage"
+        case .unwanted: return "hand.thumbsdown"
+        case .odd: return "puzzlepiece"
+        }
+    }
+}
 
 /// Junk: found by the engine walking the place's folders (junk is never
 /// indexed, so no search finds it).
@@ -216,30 +243,32 @@ struct CleanupView: View {
         VStack(spacing: 0) {
             Picker("", selection: $model.cleanupTab) {
                 Text(L("cleanup.duplicates")).tag(CleanupTab.duplicates)
-                Text(L("cleanup.junk")).tag(CleanupTab.junk)
-                Text(L("cleanup.bigOld")).tag(CleanupTab.bigOld)
                 Text(L("space.title")).tag(CleanupTab.space)
-                Text(L("broken.short")).tag(CleanupTab.broken)
-                Text(L("unwanted.short")).tag(CleanupTab.unwanted)
-                Text(L("odd.short")).tag(CleanupTab.odd)
+                Text(L("worth.title")).tag(CleanupTab.worth)
             }
             .pickerStyle(.segmented)
             .labelsHidden()
-            .frame(maxWidth: 760)
+            .frame(maxWidth: 420)
             .padding(.top, 10)
             switch model.cleanupTab {
             case .duplicates: DuplicatesView(model: model, dupes: model.dupes)
-            case .junk: junkView
-            case .bigOld: bigView
             case .space: SpaceView(model: model, space: model.space, root: spaceRoot)
-            case .broken:
-                BrokenView(model: model, broken: model.broken, row: { p, s, n, c, t in AnyView(row(path: p, size: s, note: n, chosen: c, isDir: false, toggle: t)) },
-                           footer: { c, b, t in AnyView(footer(count: c, bytes: b, trash: t)) })
-            case .unwanted:
-                UnwantedView(model: model, unwanted: model.unwanted, row: { p, s, n, c, t in AnyView(row(path: p, size: s, note: n, chosen: c, isDir: false, toggle: t)) },
-                             footer: { c, b, t in AnyView(footer(count: c, bytes: b, trash: t)) })
-            case .odd:
-                OddView(model: model, odd: model.odd, footer: { c, b, t in AnyView(footer(count: c, bytes: b, trash: t)) })
+            case .worth:
+                WorthBar(model: model, junk: junk, big: big, broken: model.broken, unwanted: model.unwanted, odd: model.odd,
+                         lookAll: { model.lookForAll() })
+                Divider()
+                switch model.worthReason {
+                case .junk: junkView
+                case .bigOld: bigView
+                case .broken:
+                    BrokenView(model: model, broken: model.broken, row: { p, s, n, c, t in AnyView(row(path: p, size: s, note: n, chosen: c, isDir: false, toggle: t)) },
+                               footer: { c, b, t in AnyView(footer(count: c, bytes: b, trash: t)) })
+                case .unwanted:
+                    UnwantedView(model: model, unwanted: model.unwanted, row: { p, s, n, c, t in AnyView(row(path: p, size: s, note: n, chosen: c, isDir: false, toggle: t)) },
+                                 footer: { c, b, t in AnyView(footer(count: c, bytes: b, trash: t)) })
+                case .odd:
+                    OddView(model: model, odd: model.odd, footer: { c, b, t in AnyView(footer(count: c, bytes: b, trash: t)) })
+                }
             }
         }
         .background(Color(nsColor: .windowBackgroundColor))
@@ -251,23 +280,14 @@ struct CleanupView: View {
         return ""
     }
 
-    /// The folders junk is looked for in: the drive's, this Mac's, or all.
-    private var junkRoots: [String] {
-        switch model.place {
-        case .everywhere: return [""]
-        case .thisMac: return model.status?.folders ?? []
-        case let .drive(name): return drives.drives.first { $0.name == name }.map { [$0.mount] } ?? []
-        }
-    }
-
     // MARK: Junk
 
     private var junkView: some View {
         VStack(spacing: 0) {
             ModeHeader(symbol: "trash.slash", title: L("cleanup.junk"), detail: model.placeTitle, done: { model.showDupes = false }) {
-                Button(junk.phase == .idle ? L("cleanup.find") : L("dupes.again")) { junk.scan(roots: junkRoots) }
+                Button(junk.phase == .idle ? L("cleanup.find") : L("dupes.again")) { junk.scan(roots: model.junkRoots) }
                     .disabled(junk.phase == .scanning)
-                Button(L("cleanup.junk.deeper")) { junk.scan(roots: junkRoots, deeper: true) }
+                Button(L("cleanup.junk.deeper")) { junk.scan(roots: model.junkRoots, deeper: true) }
                     .help(L("cleanup.junk.deeper.help"))
                     .disabled(junk.phase == .scanning)
             }
@@ -402,9 +422,11 @@ struct CleanupView: View {
     /// `enabled` false while a walk still runs (Stop ends it at once).
     private func footer(count: Int, bytes: UInt64, enabled: Bool = true, trash: @escaping () -> Void) -> some View {
         HStack {
-            Text(String(format: L("cleanup.chosen"), countText(count, "file"), bytesText(bytes))).foregroundStyle(.secondary)
+            Text(count == 0 ? L("cleanup.noneChosen") : String(format: L("cleanup.chosen"), countText(count, "file"), bytesText(bytes)))
+                .foregroundStyle(.secondary)
             Spacer()
-            Button(String(format: L("cleanup.trash"), countText(count, "file"), bytesText(bytes))) {
+            // Nothing chosen: a plain "Move to Trash", not "Move 0 files (Zero KB)".
+            Button(count == 0 ? L("dupes.trash") : String(format: L("cleanup.trash"), countText(count, "file"), bytesText(bytes))) {
                 let a = NSAlert()
                 a.messageText = String(format: L("cleanup.confirm"), countText(count, "file"), bytesText(bytes))
                 a.informativeText = L("dupes.confirm.help")
@@ -433,5 +455,76 @@ struct CleanupView: View {
             Text(text).foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
+/// Worth a Look's reasons, each with what it found (count and size) once
+/// looked for; Look at All looks for every one.
+struct WorthBar: View {
+    @ObservedObject var model: LibraryModel
+    @ObservedObject var junk: JunkModel
+    @ObservedObject var big: BigOldModel
+    @ObservedObject var broken: BrokenModel
+    @ObservedObject var unwanted: UnwantedModel
+    @ObservedObject var odd: OddModel
+    let lookAll: () -> Void
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 6) {
+            FlowLayout(spacing: 6, lineSpacing: 6) {
+                ForEach(WorthReason.allCases, id: \.self) { r in
+                    let chosen = model.worthReason == r
+                    Button { model.worthReason = r } label: {
+                        HStack(spacing: 4) {
+                            Image(systemName: r.symbol)
+                            Text(r.title)
+                            if let f = found(r) {
+                                Text(f.count == 0 ? "0" : "\(f.count) · \(bytesText(f.bytes))")
+                                    .monospacedDigit()
+                                    .foregroundStyle(.secondary)
+                            } else if busy(r) {
+                                ProgressView().controlSize(.mini)
+                            }
+                        }
+                        .fixedSize()
+                    }
+                    .buttonStyle(.bordered)
+                    .tint(chosen ? Color.accentColor : nil)
+                    .background(chosen ? Color.accentColor.opacity(0.18) : Color.clear, in: RoundedRectangle(cornerRadius: 6))
+                    .fixedSize()
+                }
+            }
+            Button(L("worth.all"), action: lookAll)
+                .help(L("worth.all.help"))
+        }
+        .controlSize(.small)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+    }
+
+    private func found(_ r: WorthReason) -> (count: Int, bytes: UInt64)? { r.found(in: model) }
+    private func busy(_ r: WorthReason) -> Bool { r.busy(in: model) }
+}
+
+extension WorthReason {
+    /// What this reason found, once its look is over (nil before).
+    func found(in m: LibraryModel) -> (count: Int, bytes: UInt64)? {
+        switch self {
+        case .junk: return m.junk.phase == .done ? (m.junk.items.count, m.junk.items.reduce(UInt64(0)) { $0 + $1.size }) : nil
+        case .bigOld: return m.bigOld.phase == .done ? (m.bigOld.items.count, m.bigOld.items.reduce(UInt64(0)) { $0 + $1.size }) : nil
+        case .broken: return m.broken.phase == .done ? (m.broken.items.count, m.broken.items.reduce(UInt64(0)) { $0 + $1.size }) : nil
+        case .unwanted: return m.unwanted.phase == .done ? (m.unwanted.items.count, m.unwanted.items.reduce(UInt64(0)) { $0 + $1.hit.size }) : nil
+        case .odd: return m.odd.phase == .done ? (m.odd.items.count, m.odd.items.reduce(UInt64(0)) { $0 + $1.hit.size }) : nil
+        }
+    }
+
+    func busy(in m: LibraryModel) -> Bool {
+        switch self {
+        case .junk: return m.junk.phase == .scanning
+        case .bigOld: return m.bigOld.phase == .scanning
+        case .broken: return m.broken.phase == .scanning
+        case .unwanted: return m.unwanted.phase == .scanning
+        case .odd: return m.odd.phase == .scanning
+        }
     }
 }

@@ -16,10 +16,20 @@ final class NameSenseTests: XCTestCase {
     func testSuggestedNames() {
         let rows = ["photo.taken": "2023-08-14 15:04", "photo.camera": "Apple iPhone 12 Pro", "video.resolution": "1920 × 1080",
                     "general.duration": "0:42"]
-        XCTAssertEqual(NameSense.suggest(name: "VID_0001.mp4", modified: 0, kind: "video", rows: rows),
+        XCTAssertEqual(NameSense.suggest(name: "VID_0001.mp4", kind: "video", rows: rows),
                        "2023-08-14 Apple iPhone 12 Pro 1080p 0m42s.mp4")
-        XCTAssertEqual(NameSense.suggest(name: "IMG_1.jpg", modified: 0, kind: "image", rows: ["photo.camera": "Canon/EOS"]),
+        XCTAssertEqual(NameSense.suggest(name: "IMG_1.jpg", kind: "image", rows: ["photo.camera": "Canon/EOS"]),
                        "Canon-EOS.jpg")
+        XCTAssertEqual(NameSense.suggest(name: "track01.mp3", kind: "audio", rows: ["tags.artist": "Fairuz", "tags.album": "Live"]),
+                       "Fairuz - Live.mp3")
+    }
+
+    /// No real details (only the size, length and resolution): no new name —
+    /// not the date the file changed (the review: "2026-12-12.png").
+    func testNoSuggestionWithoutRealDetails() {
+        XCTAssertEqual(NameSense.suggest(name: "IMG_0001.png", kind: "image", rows: ["image.size": "512 × 512"]), "IMG_0001.png")
+        XCTAssertEqual(NameSense.suggest(name: "VID_2034.mp4", kind: "video",
+                                         rows: ["video.resolution": "320 × 240", "general.duration": "0:04"]), "VID_2034.mp4")
     }
 
     func testDetailsWithNullSectionsStillDecode() throws {

@@ -315,7 +315,7 @@ final class SelfTestRunner {
     }
 
     private func odd() {
-        model.openCleanup(.odd)
+        model.openWorth(.odd)
         model.odd.scan(place: "")
         waitFor(20, { self.model.odd.phase == .done }) { _ in
             self.report["odd"] = self.model.odd.items.map { $0.hit.name + " " + $0.reason }
@@ -437,7 +437,7 @@ final class SelfTestRunner {
     /// Clean Up ▸ Junk over this Mac's folders: the fixtures hold a .DS_Store,
     /// a download left unfinished two days ago and an empty folder.
     private func junk() {
-        model.openCleanup(.junk)
+        model.openWorth(.junk)
         // Look Deeper: the whole walk (the scale step below checks the quick
         // look from the index).
         model.junk.scan(roots: model.status?.folders ?? [], deeper: true)
@@ -445,6 +445,26 @@ final class SelfTestRunner {
             self.report["junk_whys"] = Array(Set(self.model.junk.items.map(\.why))).sorted()
             self.after(1) {
                 self.shot("junk")
+                self.worth()
+            }
+        }
+    }
+
+    /// Worth a Look ▸ Look at All (0.1.39): every reason looked for at once,
+    /// each with its count in the reasons' row; nothing selected, the side
+    /// panel shows the space each could free.
+    private func worth() {
+        report["cleanup_tabs"] = CleanupTab.allCases.map(\.rawValue)
+        model.selection = []
+        model.lookForAll()
+        waitFor(30, { WorthReason.allCases.allSatisfy { $0.found(in: self.model) != nil } }) { ok in
+            self.report["worth_all_done"] = ok
+            var found: [String: Int] = [:]
+            for r in WorthReason.allCases { found[r.rawValue] = r.found(in: self.model)?.count ?? -1 }
+            self.report["worth_found"] = found
+            self.report["worth_looked_here"] = self.model.worthLookedAt == self.model.place
+            self.after(1) {
+                self.shot("worth")
                 // Clean Up ▸ Space: the folders by size.
                 self.model.openCleanup(.space)
                 self.waitFor(20, { !self.model.space.items.isEmpty }) { _ in
@@ -487,7 +507,10 @@ final class SelfTestRunner {
         waitFor(10, { self.model.results.count >= 10 }) { _ in
             self.model.startSweep()
             self.report["sweep_names"] = self.model.sweep?.map(\.name).sorted() ?? []
-            self.waitFor(30, { self.model.sweep?.first.map { self.model.suggestedName($0) != nil } ?? false }) { _ in
+            // The fixtures hold no real details (no date taken, title or
+            // camera): once the first one's details are read, no name is offered.
+            self.waitFor(15, { self.model.sweep?.first.map { h in self.model.details?.path == h.path } ?? false }) { ok in
+                self.report["sweep_details_read"] = ok
                 self.report["sweep_suggestion"] = self.model.sweep?.first.flatMap { self.model.suggestedName($0) } ?? ""
                 self.after(2) {
                     self.shot("sweep")
@@ -613,16 +636,43 @@ final class SelfTestRunner {
                             self.model.junk.scan(roots: [dir.path])
                             self.waitFor(120, { self.model.junk.phase == .done }) { _ in
                                 self.report["scale_junk"] = self.model.junk.items.count
-                                let l = FreezeWatch.takeLongest()
-                                self.report["scale_longest_stall"] = (l.seconds * 100).rounded() / 100
-                                self.report["scale_stall_step"] = l.step
-                                self.report["scale_memory_mb"] = Int(FreezeWatch.memoryBytes() >> 20)
-                                try? FileManager.default.removeItem(at: dir)
-                                self.finish("")
+                                self.scaleBrowse(dir)
                             }
                         }
                     }
                     }
+                }
+            }
+        }
+    }
+
+    /// At 40,000 files: the range sliders, groups and a file's related ones
+    /// (0.1.39), each timed, and the window's longest stall over all of it.
+    private func scaleBrowse(_ dir: URL) {
+        let t0 = Date()
+        model.histograms = [:] // the ranges step's bars are not these
+        model.showRanges = true
+        waitFor(30, { self.model.histograms.count == 4 }) { ok in
+            self.report["scale_ranges"] = ok
+            self.report["scale_ranges_s"] = (Date().timeIntervalSince(t0) * 10).rounded() / 10
+            self.model.showRanges = false
+            let t1 = Date()
+            self.model.viewMode = .groups
+            self.waitFor(30, { !self.model.groupsLoading && !self.model.hitGroups.isEmpty }) { _ in
+                self.report["scale_groups"] = self.model.hitGroups.count
+                self.report["scale_groups_s"] = (Date().timeIntervalSince(t1) * 10).rounded() / 10
+                self.model.viewMode = .list
+                let t2 = Date()
+                if let first = self.model.results.first(where: { !$0.isDir }) { self.model.selectOne(first.path) }
+                self.waitFor(20, { !self.model.related.isEmpty }) { _ in
+                    self.report["scale_related"] = self.model.related.count
+                    self.report["scale_related_s"] = (Date().timeIntervalSince(t2) * 10).rounded() / 10
+                    let l = FreezeWatch.takeLongest()
+                    self.report["scale_longest_stall"] = (l.seconds * 100).rounded() / 100
+                    self.report["scale_stall_step"] = l.step
+                    self.report["scale_memory_mb"] = Int(FreezeWatch.memoryBytes() >> 20)
+                    try? FileManager.default.removeItem(at: dir)
+                    self.finish("")
                 }
             }
         }

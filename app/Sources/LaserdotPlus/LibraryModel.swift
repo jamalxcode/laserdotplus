@@ -53,11 +53,22 @@ final class LibraryModel: ObservableObject {
     let views = SavedViews()
     /// Which clean-up the Clean Up screen shows.
     @Published var cleanupTab = CleanupTab.duplicates
+    /// Which list Worth a Look shows.
+    @Published var worthReason = WorthReason.junk
+    /// The place Look at All last looked through (the side panel shows its
+    /// finds only for that place).
+    @Published var worthLookedAt: Place?
 
     /// Open the Clean Up screen on one of its tabs.
     func openCleanup(_ tab: CleanupTab) {
         cleanupTab = tab
         showDupes = true
+    }
+
+    /// Open Worth a Look on one of its lists.
+    func openWorth(_ reason: WorthReason) {
+        worthReason = reason
+        openCleanup(.worth)
     }
 
     /// The place, in words (the duplicates panel's title).
@@ -90,9 +101,9 @@ final class LibraryModel: ObservableObject {
         didSet { UserDefaults.standard.set(showInspector, forKey: "showInspector") }
     }
     /// Chosen filter values, by group (several in a group: any of them).
-    @Published private(set) var filters: [String: [String]] = [:]
+    @Published var filters: [String: [String]] = [:]
     /// Values left out (⌥-click): each is a "-" word.
-    @Published private(set) var excluded: [String] = []
+    @Published var excluded: [String] = []
     /// How each chosen value reads, for its pill.
     private var labels: [String: String] = [:]
     /// More choices: every value of every group (remembered).
@@ -115,11 +126,11 @@ final class LibraryModel: ObservableObject {
     /// Groups: what the files are grouped by (year, month, folder, kind, res,
     /// artist…). Kept for this run only.
     @Published var groupBy = "month" { didSet { if groupBy != oldValue { closedGroups = []; loadHitGroups() } } }
-    @Published private(set) var hitGroups: [HitGroup] = []
-    @Published private(set) var groupsLoading = false
+    @Published var hitGroups: [HitGroup] = []
+    @Published var groupsLoading = false
     /// Headings folded away (by their id).
     @Published var closedGroups: Set<String> = []
-    private var hitGroupsGen = 0
+    var hitGroupsGen = 0
     /// The selected folder's summary; the selected file's related files.
     @Published private(set) var folderSummary: FolderSummary?
     @Published private(set) var related: [TaggedHit] = []
@@ -131,7 +142,7 @@ final class LibraryModel: ObservableObject {
         var running = true
         var problem: String?
     }
-    @Published private(set) var looks: LooksState?
+    @Published var looks: LooksState?
     /// Range sliders (0.1.38): shown or not (not remembered), and each
     /// measure's bars for the search without its own range.
     @Published var showRanges = false { didSet { if showRanges && !oldValue { loadHistograms() } } }
@@ -150,15 +161,15 @@ final class LibraryModel: ObservableObject {
     @Published var common: CommonState?
     var commonGen = 0
     /// A file to select once the search shows it (a related file followed).
-    private var pendingSelect: String?
+    var pendingSelect: String?
     let browseQueue = DispatchQueue(label: "laserdot.browse", qos: .userInitiated)
     private let infoQueue = DispatchQueue(label: "laserdot.info", qos: .userInitiated)
     @Published var tileSize: Double = UserDefaults.standard.object(forKey: "tileSize") as? Double ?? 160 {
         didSet { UserDefaults.standard.set(tileSize, forKey: "tileSize") }
     }
 
-    @Published private(set) var results: [Hit] = []
-    @Published private(set) var total: UInt64 = 0
+    @Published var results: [Hit] = []
+    @Published var total: UInt64 = 0
     @Published private(set) var groups: [RefineGroup] = []
     @Published private(set) var searching = false
     @Published private(set) var problem: String?
@@ -206,7 +217,7 @@ final class LibraryModel: ObservableObject {
     @Published var focusSearch = 0
     /// The clean-up tray: files marked (in review mode, or from a menu) to
     /// go to the Trash or to a folder; nothing moves until it is applied.
-    @Published private(set) var tray: [String: TrayItem] = [:]
+    @Published var tray: [String: TrayItem] = [:]
     /// Review mode: the result shown full-window (nil: not reviewing).
     @Published var reviewIndex: Int? { didSet { if reviewIndex == nil { sweep = nil } } }
     /// The "What is this?" sweep: review mode over only the files whose
@@ -910,7 +921,7 @@ final class LibraryModel: ObservableObject {
         }
     }
 
-    private func apply(_ opened: [String: Int64], gen: Int) {
+    func apply(_ opened: [String: Int64], gen: Int) {
         guard !opened.isEmpty else { return }
         FreezeWatch.mark("last-opened dates")
         // Built aside, then set once: one redraw, not one per row.
@@ -1013,363 +1024,10 @@ final class LibraryModel: ObservableObject {
         return selectedHits
     }
 
-    // MARK: actions
+    /// A move in progress (see LibraryModel+Actions.swift).
+    @Published var moving: Moving?
+    var stopMove = false
 
-    /// The self-test sees what would open instead of opening it.
-    static var openHook: (([Hit]) -> Void)?
-
-    /// Open with a chosen app (File ▸ Open With), not added to Recent Items.
-    func open(_ hits: [Hit], with app: URL) {
-        if let hook = Self.openHook { return hook(hits) }
-        let config = NSWorkspace.OpenConfiguration()
-        config.addsToRecentItems = false
-        NSWorkspace.shared.open(hits.map { URL(fileURLWithPath: $0.path) }, withApplicationAt: app, configuration: config)
-    }
-
-    /// Get Info (⌘I): the inspector shows the file's preview and details.
-    func getInfo(_ hits: [Hit]) {
-        if let h = hits.first, !selection.contains(h.path) { selectOne(h.path) }
-        showInspector = true
-    }
-
-    /// Rename… (File menu, right-click): asks the new name, then renames
-    /// (undoable).
-    func renamePrompt(_ h: Hit, undo: UndoManager?) {
-        guard let name = SavedViews.askName(L("rename.title"), current: h.name)?.trimmingCharacters(in: .whitespaces),
-              !name.isEmpty, name != h.name, !name.contains("/") else { return }
-        rename(h, to: name, undo: undo)
-    }
-
-    func open(_ hits: [Hit]) {
-        if let hook = Self.openHook { return hook(hits) }
-        // Privacy (the owner: "disable recent items recording in apple menu"):
-        // a file opened from here is not added to  ▸ Recent Items.
-        let config = NSWorkspace.OpenConfiguration()
-        config.addsToRecentItems = false
-        for h in hits {
-            let url = URL(fileURLWithPath: h.path)
-            if let app = NSWorkspace.shared.urlForApplication(toOpen: url) {
-                NSWorkspace.shared.open([url], withApplicationAt: app, configuration: config)
-            } else {
-                NSWorkspace.shared.open(url)
-            }
-        }
-    }
-
-    func reveal(_ hits: [Hit]) {
-        guard !hits.isEmpty else { return }
-        Finder.reveal(hits.map { URL(fileURLWithPath: $0.path) })
-    }
-
-    func copyPaths(_ hits: [Hit]) {
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(hits.map(\.path).joined(separator: "\n"), forType: .string)
-    }
-
-    func quickLook(_ hits: [Hit]? = nil) {
-        let list = hits ?? selectedHits
-        guard let first = list.first else { return }
-        let urls = results.map { URL(fileURLWithPath: $0.path) }
-        let i = results.firstIndex { $0.path == first.path } ?? 0
-        QuickLook.shared.toggle(urls, at: i)
-    }
-
-    /// Several files at once (⌘-click, then ⌫ or the bottom bar's button):
-    /// in the background, so hundreds don't freeze the window; one ⌘Z each.
-    func trashSelected(_ hits: [Hit], undo: UndoManager?) {
-        guard !hits.isEmpty else { return }
-        if hits.count == 1 { return trash(hits, undo: undo) }
-        trashInBackground(hits.map(\.path), undo: undo) { _, _ in }
-    }
-
-    /// Move to the Trash, undoable (⌘Z) through the window's undo manager.
-    func trash(_ hits: [Hit], undo: UndoManager?) {
-        trashPaths(hits.map(\.path), undo: undo)
-    }
-
-    func trashPaths(_ paths: [String], undo: UndoManager?) {
-        guard !paths.isEmpty else { return }
-        var moved: [(from: URL, to: URL)] = []
-        var failed = 0
-        for path in paths {
-            let url = URL(fileURLWithPath: path)
-            var out: NSURL?
-            do {
-                try FileManager.default.trashItem(at: url, resultingItemURL: &out)
-                if let to = out as URL? { moved.append((url, to)) }
-            } catch {
-                failed += 1
-            }
-        }
-        let gone = Set(moved.map(\.from.path))
-        results.removeAll { gone.contains($0.path) }
-        selection.subtract(gone)
-        noteGone(gone)
-        total -= UInt64(min(UInt64(gone.count), total))
-        if failed == 0 {
-            notice = String(format: L("notice.trashed"), moved.count)
-        } else {
-            trouble = String(format: L("notice.trashedSome"), moved.count, failed)
-        }
-        undo?.registerUndo(withTarget: self) { model in model.restore(moved, undo: undo) }
-        undo?.setActionName(L("action.trash"))
-        tellEngine(moved.map(\.from))
-        DriveHistory.noteCleanup(trashed: moved.map(\.to))
-    }
-
-    /// Many files to the Trash (duplicates) off the main thread — a drive
-    /// may be slow — with macOS's own Trash call, undoable like `trashPaths`.
-    /// `done` gets the paths that went and how many could not.
-    func trashInBackground(_ paths: [String], undo: UndoManager?, done: @escaping (Set<String>, Int) -> Void) {
-        guard !paths.isEmpty else { return done([], 0) }
-        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-            var moved: [(from: URL, to: URL)] = []
-            var failed = 0
-            for path in paths {
-                let url = URL(fileURLWithPath: path)
-                var out: NSURL?
-                if (try? FileManager.default.trashItem(at: url, resultingItemURL: &out)) != nil, let to = out as URL? {
-                    moved.append((url, to))
-                } else {
-                    failed += 1
-                }
-            }
-            DispatchQueue.main.async {
-                guard let self else { return }
-                let gone = Set(moved.map(\.from.path))
-                self.results.removeAll { gone.contains($0.path) }
-                self.selection.subtract(gone)
-                self.noteGone(gone)
-                self.total -= UInt64(min(UInt64(gone.count), self.total))
-                if !moved.isEmpty {
-                    undo?.registerUndo(withTarget: self) { model in model.restore(moved, undo: undo) }
-                    undo?.setActionName(L("action.trash"))
-                }
-                if failed == 0 {
-                    self.notice = String(format: L("notice.trashed"), moved.count)
-                } else {
-                    self.trouble = String(format: L("notice.trashedSome"), moved.count, failed)
-                }
-                self.tellEngine(moved.map(\.from))
-                DriveHistory.noteCleanup(trashed: moved.map(\.to))
-                // The drives' Trash sizes change.
-                Set(moved.compactMap { m -> String? in
-                    let parts = m.from.path.split(separator: "/")
-                    return parts.count > 2 && parts[0] == "Volumes" ? "/Volumes/" + parts[1] : nil
-                }).forEach { DriveTrash.shared.refresh(mount: $0) }
-                done(gone, failed)
-            }
-        }
-    }
-
-    private func restore(_ moved: [(from: URL, to: URL)], undo: UndoManager?) {
-        var back: [(from: URL, to: URL)] = []
-        for m in moved where (try? FileManager.default.moveItem(at: m.to, to: m.from)) != nil {
-            back.append(m)
-        }
-        notice = String(format: L("notice.restored"), back.count)
-        undo?.registerUndo(withTarget: self) { model in model.trashPaths(back.map(\.from.path), undo: undo) }
-        tellEngine(back.map(\.from))
-        schedule(now: true, keepSelection: true)
-    }
-
-    // MARK: the clean-up tray
-
-    func mark(_ hits: [Hit], _ action: TrayAction) {
-        var next = tray // set once: one update, however many files
-        for h in hits { next[h.path] = TrayItem(hit: h, action: action) }
-        tray = next
-    }
-
-    func unmark(_ paths: [String]) {
-        var next = tray
-        paths.forEach { next[$0] = nil }
-        tray = next
-    }
-
-    func clearTray() { tray = [:] }
-
-    var trayBytes: UInt64 { tray.values.reduce(0) { $0 + $1.hit.size } }
-    func trayCount(_ action: TrayAction) -> Int { tray.values.filter { $0.action == action }.count }
-
-    /// Apply the tray after one confirmation: the Trash for some, a folder
-    /// (chosen now) for the others; one Undo puts everything back.
-    func applyTray(undo: UndoManager?) {
-        guard !tray.isEmpty else { return }
-        let toTrash = tray.values.filter { $0.action == .trash }.map(\.hit.path)
-        let toMove = tray.values.filter { $0.action == .move }.map(\.hit.path)
-        let alert = NSAlert()
-        alert.messageText = String(format: L("tray.confirm.title"), tray.count, bytesText(trayBytes))
-        alert.informativeText = String(format: L("tray.confirm.detail"), toTrash.count, toMove.count)
-        alert.addButton(withTitle: L("tray.apply"))
-        alert.addButton(withTitle: L("action.cancel"))
-        guard alert.runFront() == .alertFirstButtonReturn else { return }
-        var folder: URL?
-        if !toMove.isEmpty {
-            let panel = NSOpenPanel()
-            panel.canChooseDirectories = true
-            panel.canChooseFiles = false
-            panel.canCreateDirectories = true
-            panel.prompt = L("tray.moveHere")
-            guard panel.runFront() == .OK, let url = panel.url else { return }
-            folder = url
-        }
-        // Off the main thread (a tray of thousands must not freeze the
-        // window); each part is undone on its own (Edit ▸ Undo twice).
-        clearTray()
-        trashInBackground(toTrash, undo: undo) { [weak self] _, _ in
-            if let folder, let self, !toMove.isEmpty { self.moveInBackground(toMove, to: folder, undo: undo) }
-        }
-        if toTrash.isEmpty, let folder { moveInBackground(toMove, to: folder, undo: undo) }
-    }
-
-    /// Move files into a folder off the main thread (a move to another drive
-    /// copies the whole file), undoable, then tell the engine.
-    /// A move to a drive under way: how far, where to, and Stop (the
-    /// critique: a big move said nothing until it ended).
-    struct Moving: Equatable {
-        var done: Int
-        let total: Int
-        let to: String
-    }
-    @Published private(set) var moving: Moving?
-    private var stopMove = false
-    func stopMoving() { stopMove = true }
-
-    func moveInBackground(_ paths: [String], to folder: URL, undo: UndoManager?) {
-        guard moving == nil else { return }
-        let dest = placeName(folder.path)
-        moving = Moving(done: 0, total: paths.count, to: dest)
-        stopMove = false
-        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-            var moved: [(from: URL, to: URL)] = []
-            var unplugged = false, stopped = false
-            var lastShown = Date.distantPast
-            for (i, path) in paths.enumerated() {
-                if DispatchQueue.main.sync(execute: { self?.stopMove ?? true }) { stopped = true; break }
-                // The drive went away: stop, and say so (a move between disks
-                // copies first, so a file not yet moved stays where it was).
-                if !FileManager.default.fileExists(atPath: folder.path) { unplugged = true; break }
-                let from = URL(fileURLWithPath: path)
-                var to = folder.appendingPathComponent(from.lastPathComponent)
-                var n = 2
-                while FileManager.default.fileExists(atPath: to.path) {
-                    let base = from.deletingPathExtension().lastPathComponent, ext = from.pathExtension
-                    to = folder.appendingPathComponent(ext.isEmpty ? "\(base) \(n)" : "\(base) \(n).\(ext)")
-                    n += 1
-                }
-                if (try? FileManager.default.moveItem(at: from, to: to)) != nil {
-                    moved.append((from, to))
-                } else if !FileManager.default.fileExists(atPath: folder.path) {
-                    unplugged = true
-                    break
-                }
-                if Date().timeIntervalSince(lastShown) > 0.25 {
-                    lastShown = Date()
-                    DispatchQueue.main.async { self?.moving?.done = i + 1 }
-                }
-            }
-            DispatchQueue.main.async {
-                guard let self else { return }
-                self.moving = nil
-                let gone = Set(moved.map(\.from.path))
-                self.results.removeAll { gone.contains($0.path) }
-                self.selection.subtract(gone)
-                self.noteGone(gone)
-                let movedText = countText(moved.count, "file")
-                if unplugged {
-                    self.trouble = String(format: L("cleanup.move.unplugged"), dest, movedText)
-                } else if stopped {
-                    self.notice = String(format: L("cleanup.move.stopped"), movedText, dest)
-                } else {
-                    self.notice = String(format: L("notice.moved"), moved.count)
-                    if moved.count < paths.count {
-                        self.trouble = String(format: L("notice.movedSome"), moved.count, paths.count - moved.count)
-                    }
-                }
-                if !moved.isEmpty {
-                    undo?.registerUndo(withTarget: self) { m in
-                        let back = moved
-                        DispatchQueue.global(qos: .userInitiated).async {
-                            for b in back { try? FileManager.default.moveItem(at: b.to, to: b.from) }
-                            DispatchQueue.main.async { m.tellEngine(back.flatMap { [$0.from, $0.to] }); m.schedule(now: true, keepSelection: true) }
-                        }
-                    }
-                    undo?.setActionName(L("drive.moveHere.button"))
-                }
-                self.tellEngine(moved.flatMap { [$0.from, $0.to] })
-            }
-        }
-    }
-
-    /// A folder's place as the window names it: a drive's name, or the folder's.
-    private func placeName(_ path: String) -> String {
-        let parts = path.split(separator: "/").map(String.init)
-        if parts.first == "Volumes", parts.count > 1 { return parts[1] }
-        return (path as NSString).lastPathComponent
-    }
-
-    // MARK: review mode
-
-    func startReview() {
-        guard !results.isEmpty else { return }
-        sweep = nil
-        let first = results.firstIndex { selection.contains($0.path) } ?? 0
-        reviewIndex = first
-        selectOne(results[first].path)
-    }
-
-    /// K, T, M in review mode: keep (takes it out of the tray), or mark for
-    /// the Trash or a folder; then the next file.
-    func reviewDecide(_ action: TrayAction?) {
-        let items = reviewItems
-        guard let i = reviewIndex, items.indices.contains(i) else { return }
-        let h = items[i]
-        if let action { mark([h], action) } else { unmark([h.path]) }
-        reviewStep(1)
-    }
-
-    /// T (or Delete) in review mode: the file goes to the Trash now (Edit ▸
-    /// Undo puts it back) and the next one shows at once; the Trash call runs
-    /// off the main thread, a drive may be slow.
-    func reviewTrash(undo: UndoManager?) {
-        let items = reviewItems
-        guard let i = reviewIndex, items.indices.contains(i) else { return }
-        let h = items[i]
-        unmark([h.path])
-        let next = items.indices.contains(i + 1) ? items[i + 1].path : (i > 0 ? items[i - 1].path : nil)
-        // Hidden at once; if the Trash refuses it, the next refresh finds it
-        // still there and it comes back.
-        noteGone([h.path])
-        if var s = sweep {
-            s.removeAll { $0.path == h.path }
-            sweep = s
-        } else {
-            results.removeAll { $0.path == h.path }
-        }
-        reviewShow(next)
-        trashInBackground([h.path], undo: undo) { [weak self] gone, _ in
-            if gone.isEmpty { self?.schedule(now: true, keepSelection: true) }
-        }
-    }
-
-    /// Review mode shows this file (or closes when there is none left).
-    func reviewShow(_ path: String?) {
-        let items = reviewItems
-        guard let path, let at = items.firstIndex(where: { $0.path == path }) else {
-            if items.isEmpty { reviewIndex = nil } else { reviewStep(0) }
-            return
-        }
-        reviewIndex = at
-        selectOne(path)
-    }
-
-    /// The folders changed: the engine lists them again at once.
-    func tellEngine(_ urls: [URL]) {
-        let folders = Set(urls.map { $0.deletingLastPathComponent().path })
-        let engine = self.engine
-        DispatchQueue.global(qos: .utility).async { folders.forEach { engine.touched(folder: $0) } }
-    }
 }
 
 enum TrayAction: String { case trash, move }
@@ -1377,117 +1035,4 @@ enum TrayAction: String { case trash, move }
 struct TrayItem {
     let hit: Hit
     let action: TrayAction
-}
-
-// MARK: browsing (0.1.37)
-
-extension LibraryModel {
-    /// The place as the engine names it: "" everywhere, "local", a drive.
-    var placeName: String {
-        switch place {
-        case .everywhere: return ""
-        case .thisMac: return "local"
-        case let .drive(name): return name
-        }
-    }
-
-    /// Groups: the results in headings, from the engine (24 files each).
-    func loadHitGroups() {
-        guard looks == nil else { return }
-        hitGroupsGen += 1
-        let gen = hitGroupsGen
-        let (q, by, engine) = (effectiveQuery, groupBy, self.engine)
-        groupsLoading = true
-        browseQueue.async { [weak self] in
-            let g = (try? engine.groups(query: q, by: by, per: 24)) ?? []
-            DispatchQueue.main.async {
-                guard let self, gen == self.hitGroupsGen else { return }
-                self.hitGroups = g
-                self.groupsLoading = false
-            }
-        }
-    }
-
-    /// Show All of a group: its files in the list.
-    func showAll(_ g: HitGroup) {
-        guard !g.token.isEmpty else { return }
-        text = (text.trimmingCharacters(in: .whitespaces) + " " + g.token).trimmingCharacters(in: .whitespaces)
-        closeSuggestions()
-        viewMode = .list
-    }
-
-    /// A detail clicked in the inspector: the files that share it (⌘-click:
-    /// added to the search instead).
-    func follow(_ filter: String, adding: Bool) {
-        if adding {
-            text = (text.trimmingCharacters(in: .whitespaces) + " " + filter).trimmingCharacters(in: .whitespaces)
-        } else {
-            activeView = nil
-            filters = [:]
-            excluded = []
-            text = filter
-        }
-        closeSuggestions()
-        schedule(now: true)
-    }
-
-    /// A search word for a folder: in:"<path>".
-    static func inFolder(_ path: String) -> String {
-        "in:\"" + path.replacingOccurrences(of: "\"", with: "\\\"") + "\""
-    }
-
-    /// A related file followed: its folder, with it selected.
-    func show(_ h: Hit) {
-        looks = nil
-        switch place {
-        case .thisMac where h.volume != nil: place = .everywhere
-        case let .drive(name) where h.volume != name: place = .everywhere
-        default: break
-        }
-        pendingSelect = h.path
-        follow(Self.inFolder((h.path as NSString).deletingLastPathComponent), adding: false)
-    }
-
-    /// Looks Like This: pictures that look like h, in the place.
-    func looksLike(_ h: Hit) {
-        looks = LooksState(path: h.path, name: h.name)
-        results = []
-        total = 0
-        selection = []
-        runLooks()
-    }
-
-    /// Read more pictures (each call compares more of them).
-    func keepLooking() {
-        guard looks?.running == false else { return }
-        looks?.running = true
-        looks?.problem = nil
-        runLooks()
-    }
-
-    func closeLooks() {
-        guard looks != nil else { return }
-        looks = nil
-        schedule(now: true)
-    }
-
-    private func runLooks() {
-        guard let l = looks else { return }
-        let (engine, path, place) = (self.engine, l.path, placeName)
-        browseQueue.async { [weak self] in
-            let r = Result { try engine.looksLike(path: path, place: place) }
-            DispatchQueue.main.async {
-                guard let self, self.looks?.path == path else { return }
-                switch r {
-                case let .success(res):
-                    self.looks?.result = res
-                    self.results = res.hits.map(\.hit)
-                    self.total = UInt64(res.hits.count)
-                case let .failure(e):
-                    self.looks?.problem = (e as? LaserdotError)?.message ?? e.localizedDescription
-                }
-                self.looks?.running = false
-            }
-        }
-    }
 }

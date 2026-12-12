@@ -36,7 +36,7 @@ extension LibraryModel {
     static func suggestion(_ h: Hit, _ d: FileDetails) -> String? {
         var rows: [String: String] = [:]
         for s in d.sections { for r in s.rows where rows[r.key] == nil { rows[r.key] = r.value } }
-        let name = NameSense.suggest(name: h.name, modified: h.modified, kind: h.kind, rows: rows)
+        let name = NameSense.suggest(name: h.name, kind: h.kind, rows: rows)
         return name == h.name ? nil : name
     }
 

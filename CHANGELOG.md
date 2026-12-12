@@ -2,6 +2,28 @@
 
 What's new in each version, in plain words. A new `## x.y.z` section is released when CI passes on main.
 
+## 0.1.39
+
+Fixes from a review of the whole app:
+
+- **Clean Up has three tabs:** Duplicates, Space and **Worth a Look**. Worth a Look puts Junk, Big & Old, Broken,
+  Unwanted and Odd Ones in one place: a row of reasons with what each found, and **Look at All** to look for every
+  one at once. The sidebar now lists only places; the toolbar has one Clean Up button.
+- **Choices fold to one line** per band: click a band's icon to see all of it. During Review the choices and ranges
+  are hidden, so the file gets the room.
+- **The list fits the window:** no sideways scroll bar. Date Created and Last Opened start hidden; right-click the
+  column headings to show them (sorting by one shows it).
+- **Nothing selected, the side panel shows the space you could free here:** duplicates and each Worth a Look reason,
+  with Show to open the list.
+- **Suggested names only from real details:** when a photo was taken, its title, the camera, the artist or album.
+  A file with none of these keeps its name (no more "2026-12-12.png" from the day a file was copied).
+- **Links look like links** in the side panel. **Find Similar ▸** is a button there too, beside What These Have in
+  Common. The Ranges button has its name on it.
+- Smaller things: with nothing ticked the button says "Move to Trash" (not "Move 0 files (Zero KB)"); Refresh is in
+  the View menu only (⌥⌘R); related files wrap in a grid instead of scrolling sideways.
+- **Faster on drives:** related files on a drive use only the picture fingerprints already saved there and read no
+  pictures.
+
 ## 0.1.38
 
 - **Range sliders** (the Ranges button in the toolbar, or ⌘5): size, length, date and picture height as bars of how

@@ -9,9 +9,15 @@ struct ResultsList: View {
     @ObservedObject var model: LibraryModel
     @Environment(\.undoManager) private var undo
     @State private var order: [KeyPathComparator<Hit>] = []
+    /// Which columns show (right-click the header to change). Not kept
+    /// between launches: the app's settings hold only view, sort and tile size.
+    @State private var columns = TableColumnCustomization<Hit>()
 
     var body: some View {
-        Table(model.results, selection: $model.selection, sortOrder: $order) {
+        // The columns fit the pane (the review: seven columns' widths added up
+        // to more than the window, with a sideways scroll bar and Date Created
+        // cut off). Created and Last Opened start hidden.
+        Table(model.results, selection: $model.selection, sortOrder: $order, columnCustomization: $columns) {
             TableColumn(L("column.name"), value: \Hit.name) { h in
                 HStack(spacing: 6) {
                     FileIcon(path: h.path, size: 18, thumbnail: h.kind == "image" || h.kind == "video")
@@ -22,26 +28,39 @@ struct ResultsList: View {
                 }
                 .onAppear { model.reached(h) }
             }
-            .width(min: 120, ideal: 260)
+            .width(min: 120, ideal: 240)
+            .customizationID("name")
+            .disabledCustomizationBehavior(.visibility)
             TableColumn(L("column.size"), value: \Hit.size) { h in
                 Text(h.isDir ? "" : bytesText(h.size)).monospacedDigit().foregroundStyle(.secondary)
             }
-            .width(min: 50, ideal: 80)
+            .width(min: 50, ideal: 70)
+            .customizationID("size")
             TableColumn(L("column.modified"), value: \Hit.modified) { h in Text(dateText(h.modified)).foregroundStyle(.secondary).lineLimit(1) }
-                .width(min: 80, ideal: 160)
+                .width(min: 70, ideal: 120)
+                .customizationID("modified")
             TableColumn(L("column.created"), value: \Hit.created) { h in
                 Text(h.created > 0 ? dateText(h.created) : "").foregroundStyle(.secondary).lineLimit(1)
             }
-            .width(min: 70, ideal: 150)
+            .width(min: 70, ideal: 120)
+            .customizationID("created")
+            .defaultVisibility(.hidden)
             TableColumn(L("column.opened"), value: \Hit.opened) { h in
                 Text(h.opened > 0 ? dateText(h.opened) : "—").foregroundStyle(.secondary).lineLimit(1)
             }
-            .width(min: 70, ideal: 150)
+            .width(min: 70, ideal: 120)
+            .customizationID("opened")
+            .defaultVisibility(.hidden)
             TableColumn(L("column.details")) { h in Text(h.badges.joined(separator: " · ")).foregroundStyle(.secondary).lineLimit(1) }
-                .width(min: 50, ideal: 200)
+                .width(min: 50, ideal: 140)
+                .customizationID("details")
             TableColumn(L("column.where")) { h in Text(whereText(h.path)).foregroundStyle(.secondary).lineLimit(1).truncationMode(.head) }
-                .width(min: 50, ideal: 200)
+                .width(min: 50, ideal: 140)
+                .customizationID("where")
         }
+        // Sorted by a hidden date: its column shows.
+        .onChange(of: model.openedOrder != nil) { _, on in if on { columns[visibility: "opened"] = .visible } }
+        .onChange(of: model.sort) { _, k in if k == .created { columns[visibility: "created"] = .visible } }
         // ⌫ / ⌦ on the list itself, whatever has the keyboard inside it.
         .onDeleteCommand { model.trashSelected(model.selectedHits, undo: undo) }
         .onKeyPress(.delete) {

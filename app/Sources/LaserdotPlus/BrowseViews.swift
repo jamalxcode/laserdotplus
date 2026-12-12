@@ -41,17 +41,17 @@ struct GroupsView: View {
                                 if !model.closedGroups.contains(g.id) {
                                     LazyVGrid(columns: [GridItem(.adaptive(minimum: model.tileSize * 0.7 + 12), spacing: 8)],
                                               alignment: .leading, spacing: 8) {
-                                        ForEach(g.files) { h in tile(h) }
-                                    }
-                                    if g.count > UInt64(g.files.count), !g.token.isEmpty {
-                                        Button(String(format: L("groups.showAll"), countText(Int(g.count), "file"))) { model.showAll(g) }
-                                            .buttonStyle(.link)
-                                            .padding(.leading, 4)
-                                    }
+                                    ForEach(g.files) { h in tile(h) }
                                 }
-                            } header: { header(g) }
-                        }
+                                if g.count > UInt64(g.files.count), !g.token.isEmpty {
+                                    Button(String(format: L("groups.showAll"), countText(Int(g.count), "file"))) { model.showAll(g) }
+                                        .buttonStyle(.link)
+                                        .padding(.leading, 4)
+                                }
+                            }
+                        } header: { header(g) }
                     }
+                }
                     .padding(10)
                     .marqueeSelect(model)
                 }
@@ -248,21 +248,22 @@ struct RelatedStrip: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(L("related.title")).font(.headline)
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(alignment: .top, spacing: 8) {
-                    ForEach(items) { r in
-                        Button { model.show(r.hit) } label: {
-                            VStack(spacing: 2) {
-                                FileIcon(path: r.hit.path, size: 64, thumbnail: r.hit.kind == "image" || r.hit.kind == "video" || r.hit.kind == "document")
-                                Text(r.hit.name).font(.caption2).lineLimit(1).truncationMode(.middle)
-                                Text(L("related." + r.reason)).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
-                            }
-                            .frame(width: 76)
-                            .contentShape(Rectangle())
+            // A grid that wraps to the pane's width (0.1.39, the review: a
+            // sideways strip cut the third one off).
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 76, maximum: 110), spacing: 8, alignment: .top)],
+                      alignment: .leading, spacing: 8) {
+                ForEach(items) { r in
+                    Button { model.show(r.hit) } label: {
+                        VStack(spacing: 2) {
+                            FileIcon(path: r.hit.path, size: 64, thumbnail: r.hit.kind == "image" || r.hit.kind == "video" || r.hit.kind == "document")
+                            Text(r.hit.name).font(.caption2).lineLimit(1).truncationMode(.middle)
+                            Text(L("related." + r.reason)).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
                         }
-                        .buttonStyle(.plain)
-                        .help(r.hit.name)
+                        .frame(maxWidth: .infinity)
+                        .contentShape(Rectangle())
                     }
+                    .buttonStyle(.plain)
+                    .help(r.hit.name)
                 }
             }
         }

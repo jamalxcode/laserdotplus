@@ -36,18 +36,17 @@ public enum NameSense {
         "untitled", "new", "copy", "screenshot", "screen", "shot", "capture", "at", "pm", "am", "edited", "final", "of",
     ]
 
-    /// A name built from what the file holds: its date (when the photo was
-    /// taken, else when the file changed), its title or the camera, the
-    /// video's resolution and length. "2023-08-14 iPhone 12 Pro 1080p 0m42s.mp4".
-    public static func suggest(name: String, modified: Int64, kind: String, rows: [String: String]) -> String {
+    /// A name built from what the file holds: when the photo was taken, its
+    /// title, or the camera, or the artist and album, then a video's
+    /// resolution and length. "2023-08-14 iPhone 12 Pro 1080p 0m42s.mp4".
+    /// Only real details count (0.1.39, the review): the date the file changed
+    /// says nothing about it ("2026-12-12.png" was offered for a copied
+    /// picture), and resolution and length alone are no name ("SD 0m4s").
+    /// Nothing real: the name stays (no suggestion).
+    public static func suggest(name: String, kind: String, rows: [String: String]) -> String {
         var parts: [String] = []
         if let taken = rows["photo.taken"], taken.count >= 10 {
             parts.append(String(taken.prefix(10)))
-        } else if modified > 0 {
-            let f = DateFormatter()
-            f.locale = Locale(identifier: "en_US_POSIX")
-            f.dateFormat = "yyyy-MM-dd"
-            parts.append(f.string(from: Date(timeIntervalSince1970: TimeInterval(modified))))
         }
         if let title = rows["tags.title"], !title.isEmpty {
             parts.append(title)
@@ -55,7 +54,11 @@ public enum NameSense {
             parts.append(cam)
         } else if let artist = rows["tags.artist"], !artist.isEmpty {
             parts.append(artist)
+            if let album = rows["tags.album"], !album.isEmpty { parts.append("- " + album) }
+        } else if let album = rows["tags.album"], !album.isEmpty {
+            parts.append(album)
         }
+        if parts.isEmpty { return name }
         if kind == "video", let res = rows["video.resolution"], let h = res.split(separator: "×").last.flatMap({ Int($0.trimmingCharacters(in: .whitespaces)) }) {
             parts.append(h >= 2000 ? "4K" : h >= 1000 ? "1080p" : h >= 700 ? "720p" : "SD")
         }
@@ -64,7 +67,6 @@ public enum NameSense {
         }
         var stem = parts.joined(separator: " ")
         stem = stem.replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: ":", with: "-")
-        if stem.isEmpty { return name }
         let ext = (name as NSString).pathExtension
         return ext.isEmpty ? stem : stem + "." + ext
     }

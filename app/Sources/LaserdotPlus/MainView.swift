@@ -76,16 +76,6 @@ struct MainToolbar: ToolbarContent {
 
     var body: some ToolbarContent {
         ToolbarItemGroup(placement: .primaryAction) {
-            // Check the files on disk again (deleted elsewhere, or the engine busy).
-            Button { model.refresh() } label: {
-                if model.refreshing {
-                    ProgressView().controlSize(.small)
-                } else {
-                    Label(L("refresh"), systemImage: "arrow.clockwise")
-                }
-            }
-            .help(L("refresh.help"))
-            .disabled(model.refreshing)
             Picker(L("menu.view"), selection: $model.viewMode) {
                 Label(L("view.list"), systemImage: "list.bullet").tag(ViewMode.list)
                 Label(L("view.grid"), systemImage: "square.grid.2x2").tag(ViewMode.grid)
@@ -122,24 +112,17 @@ struct MainToolbar: ToolbarContent {
             // Range sliders over the choices (size, length, date, height).
             Toggle(isOn: $model.showRanges) { Label(L("ranges.toggle"), systemImage: "chart.bar.xaxis") }
                 .toggleStyle(.button)
+                .labelStyle(.titleAndIcon) // the review: an icon alone did not say what it was
                 .help(L("ranges.toggle.help"))
-            Menu {
-                Button { model.startSweep() } label: { Label(L("sweep.menu"), systemImage: "questionmark.square.dashed") }
-                    .disabled(model.results.isEmpty)
-                Button { model.startReview() } label: { Label(L("review.start"), systemImage: "rectangle.stack.badge.play") }
-                    .disabled(model.results.isEmpty)
-                Divider()
-                Button { model.openCleanup(.duplicates) } label: { Label(L("dupes.menu"), systemImage: "square.on.square") }
-                Button { model.openCleanup(.junk) } label: { Label(L("cleanup.junk.menu"), systemImage: "trash.slash") }
-                Button { model.openCleanup(.bigOld) } label: { Label(L("cleanup.bigOld.menu"), systemImage: "externaldrive.badge.timemachine") }
-                Button { model.openCleanup(.space) } label: { Label(L("space.menu"), systemImage: "chart.bar.xaxis") }
-                Button { model.openCleanup(.odd) } label: { Label(L("odd.menu"), systemImage: "puzzlepiece") }
-                Divider()
-                Button { model.showCompare = true } label: { Label(L("compare.menu"), systemImage: "rectangle.split.2x1") }
+            // Clean Up: one button (its three tabs are inside); What Is This?
+            // and Compare are in the Tools menu (the review: the same tools
+            // were in the sidebar, a toolbar menu and the menu bar).
+            Button {
+                if model.showDupes { model.showDupes = false } else { model.openCleanup(model.cleanupTab) }
             } label: {
-                Label(L("tools.title"), systemImage: "wand.and.stars")
+                Label(L("cleanup.title"), systemImage: "wand.and.stars")
             }
-            .help(L("tools.help"))
+            .help(L("cleanup.help"))
             // The quick way through a drive: one file at a time, K keeps,
             // T trashes, Space plays (⌘R).
             Button { model.startReview() } label: { Label(L("review.start"), systemImage: "rectangle.stack.badge.play") }
@@ -171,17 +154,21 @@ struct TopArea: View {
                     .padding(.horizontal, 10)
                     .padding(.bottom, 6)
             }
-            ScrollView(.vertical) {
-                ChoicesArea(model: model)
-                    .background(GeometryReader { g in
-                        Color.clear.preference(key: ChoicesHeightKey.self, value: g.size.height)
-                    })
-            }
-            .frame(height: min(choicesHeight, 260))
-            .onPreferenceChange(ChoicesHeightKey.self) { choicesHeight = $0 }
-            if model.showRanges {
-                Divider().padding(.horizontal, 10)
-                RangesBar(model: model)
+            // Review shows one file at a time: no choices or ranges over it
+            // (the review: they took a third of the window for nothing).
+            if model.reviewIndex == nil {
+                ScrollView(.vertical) {
+                    ChoicesArea(model: model)
+                        .background(GeometryReader { g in
+                            Color.clear.preference(key: ChoicesHeightKey.self, value: g.size.height)
+                        })
+                }
+                .frame(height: min(choicesHeight, 260))
+                .onPreferenceChange(ChoicesHeightKey.self) { choicesHeight = $0 }
+                if model.showRanges {
+                    Divider().padding(.horizontal, 10)
+                    RangesBar(model: model)
+                }
             }
         }
         .background(Color(nsColor: .windowBackgroundColor))

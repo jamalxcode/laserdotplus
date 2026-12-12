@@ -529,8 +529,14 @@ func (ld *Laserdot) Related(path string) ([]RelatedHit, error) {
 		}
 	}
 	// Pictures that look alike in its own folder (quick: a few files read).
+	// On a drive nothing is read (0.1.39, the review: a slow drive must not
+	// stall the side panel): only the fingerprints already saved count.
 	if kind := media.Classify(media.Extension(fold.Fold(filepath.Base(path))), false, 1); kind == media.Image {
-		if l, err := ld.lookAlike(path, "kind:image in:"+quoteValue(filepath.Dir(path)), 1500*time.Millisecond, 60, true); err == nil {
+		ld.mu.RLock()
+		p, _, ok := ld.locate(path)
+		onDrive := ok && p.vol != nil
+		ld.mu.RUnlock()
+		if l, err := ld.lookAlike(path, "kind:image in:"+quoteValue(filepath.Dir(path)), 1500*time.Millisecond, 60, true, onDrive); err == nil {
 			hits := make([]Hit, len(l.Hits))
 			for i, h := range l.Hits {
 				hits[i] = h.Hit
@@ -668,16 +674,21 @@ func (ld *Laserdot) LooksLike(path, place string) (*Looks, error) {
 	case place != "":
 		scope += " volume:" + quoteValue(fold.Fold(place))
 	}
-	return ld.lookAlike(path, scope, LooksBudget, MaxLooks, false)
+	return ld.lookAlike(path, scope, LooksBudget, MaxLooks, false, false)
 }
 
-func (ld *Laserdot) lookAlike(path, scope string, budget time.Duration, limit int, quick bool) (*Looks, error) {
-	ext := media.Extension(fold.Fold(filepath.Base(path)))
-	g, ok := media.ImageGray(path, ext)
-	if !ok {
-		return nil, fmt.Errorf("%s cannot be read as a picture", filepath.Base(path))
+// savedOnly reads no file at all: the picture's own fingerprint and the
+// others' must already be saved (Related on a drive); without its own, none.
+func (ld *Laserdot) lookAlike(path, scope string, budget time.Duration, limit int, quick, savedOnly bool) (*Looks, error) {
+	var target uint64
+	if !savedOnly {
+		ext := media.Extension(fold.Fold(filepath.Base(path)))
+		g, ok := media.ImageGray(path, ext)
+		if !ok {
+			return nil, fmt.Errorf("%s cannot be read as a picture", filepath.Base(path))
+		}
+		target = media.PHash(&g)
 	}
-	target := media.PHash(&g)
 	cands, err := ld.dupeCandidates(DupeOptions{Scope: scope, MinSize: 1})
 	if err != nil {
 		return nil, err
@@ -688,9 +699,17 @@ func (ld *Laserdot) lookAlike(path, scope string, budget time.Duration, limit in
 		return nil, err
 	}
 	fps := store.fps
+	if savedOnly {
+		i := slices.IndexFunc(cands, func(c cand) bool { return c.path == path })
+		if i < 0 || fps[i].Image == nil {
+			_, _ = store.close()
+			return &Looks{Hits: []LooksHit{}, Total: uint64(len(cands))}, nil
+		}
+		target = *fps[i].Image
+	}
 	var need []int
 	for i := range cands {
-		if fps[i].Image == nil && fps[i].Flags&index.FPImageFailed == 0 {
+		if !savedOnly && fps[i].Image == nil && fps[i].Flags&index.FPImageFailed == 0 {
 			need = append(need, i)
 		}
 	}

@@ -27,6 +27,9 @@ struct ChoiceBands: View, Equatable {
     static func == (a: ChoiceBands, b: ChoiceBands) -> Bool { a.allChoices == b.allChoices && a.open == b.open }
     /// Groups whose quiet values (no results now) are unfolded.
     @State private var revealed: Set<String> = []
+    /// Bands opened to all their lines (each starts as one line — the review:
+    /// the choices took a third of the window before any file showed).
+    @State private var unfolded: Set<String> = []
 
     static func isLive(_ o: RefineOption) -> Bool { o.count > 0 || o.isWaitingDrive }
     static func hasLive(_ g: RefineGroup) -> Bool { g.options.contains(where: isLive) }
@@ -41,14 +44,30 @@ struct ChoiceBands: View, Equatable {
                 let quietBands = all.filter { !$0.groups.contains(where: Self.hasLive) }
                 VStack(alignment: .leading, spacing: 4) {
                     ForEach(liveBands, id: \.family) { band in
+                        let isOpen = unfolded.contains(band.family) || allChoices
                         HStack(alignment: .top, spacing: 6) {
                             Capsule().fill(Self.color(band.family)).frame(width: 4)
-                            Image(systemName: Self.icon(band.family))
-                                .font(.caption2.weight(.semibold))
-                                .foregroundStyle(Self.color(band.family))
-                                .frame(width: 14, height: 18)
-                                .accessibilityHidden(true)
-                            FlowLayout(spacing: 4, lineSpacing: 5) {
+                            // The band's icon folds and unfolds it.
+                            Button {
+                                if unfolded.contains(band.family) { unfolded.remove(band.family) } else { unfolded.insert(band.family) }
+                            } label: {
+                                HStack(spacing: 1) {
+                                    Image(systemName: isOpen ? "chevron.down" : "chevron.right")
+                                        .font(.system(size: 7, weight: .bold))
+                                        .foregroundStyle(.tertiary)
+                                    Image(systemName: Self.icon(band.family))
+                                        .font(.caption2.weight(.semibold))
+                                        .foregroundStyle(Self.color(band.family))
+                                }
+                                .frame(width: 22, height: 18)
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .help(String(format: L(isOpen ? "choices.fold" : "choices.unfold"),
+                                         band.groups.map { Self.groupTitle($0.id) }.joined(separator: ", ")))
+                            .accessibilityLabel(Text(String(format: L(isOpen ? "choices.fold" : "choices.unfold"),
+                                                            band.groups.map { Self.groupTitle($0.id) }.joined(separator: ", "))))
+                            FlowLayout(spacing: 4, lineSpacing: 5, maxLines: isOpen ? 0 : 1) {
                                 ForEach(Array(band.groups.enumerated()), id: \.element.id) { gi, g in
                                     Text(Self.groupTitle(g.id))
                                         .font(.caption.weight(.medium))

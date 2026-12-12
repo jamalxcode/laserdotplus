@@ -508,3 +508,28 @@ self-test now photographs a sheet open over the window (it had photographed the 
 in Common). Lesson: look at the screenshots, not only the checks. Released as 0.1.38.
 
 The owner: "update repo convo design ideas readme".
+
+## 56. A review of the whole app (0.1.39)
+
+The owner: "review the app and critique it". From the 0.1.38 screenshots, the critique found eight things: Clean Up
+had seven tabs for three ideas, and the same tools were in the sidebar, a toolbar menu and the menu bar; the choice
+bands took a third of the window, also during Review; the list's columns were wider than the window; the side panel
+with nothing selected repeated the choice bands; suggested names were made from the date a file changed ("Rename to
+2026-12-12.png") or from size and length alone ("2026-12-12 SD 0m4s.mp4"); details that were links looked like plain
+text, and Find Similar and What These Have in Common were only in the right-click menu; small rough edges ("Move 0
+files to Trash (Zero KB)", a Refresh button, a related strip cut off at the third file); and nothing at 40,000 files
+checked the new browsing features, while related files could read pictures on a slow drive.
+
+The owner: "do all of them as 0.1.39". Done: Clean Up has Duplicates, Space and Worth a Look (one row of reasons with
+what each found, and Look at All); the sidebar lists places only and the toolbar has one Clean Up button; the bands
+fold to one line and hide during Review; the list fits (Created and Last Opened start hidden); the side panel shows
+the space each clean-up could free here; names are suggested only from the date taken, a title, the camera, or the
+artist and album; links are in the link colour, Find Similar ▸ and What These Have in Common are buttons in the side
+panel, Ranges has its name; the trash button says "Move to Trash" when nothing is ticked, Refresh is a menu item, and
+related files wrap in a grid. The 40,000-file self-test now times range bars, groups and related files under the stall
+watch, and related files on a drive use only fingerprints already saved there (an engine test proves no picture is
+read). The 1,500-line `LibraryModel.swift` is split by feature.
+
+Privacy holds: the reasons' counts and the space to free are counted in memory and shown only in the window; which
+columns show is not remembered.
+

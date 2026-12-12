@@ -47,12 +47,13 @@ struct LaserdotPlusApp: App {
                 Button(L("review.start")) { delegate.model.startReview() }.keyboardShortcut("r")
                 Divider()
                 Button(L("dupes.menu")) { delegate.model.openCleanup(.duplicates) }.keyboardShortcut("d", modifiers: [.command, .shift])
-                Button(L("cleanup.junk.menu")) { delegate.model.openCleanup(.junk) }.keyboardShortcut("j", modifiers: [.command, .shift])
-                Button(L("cleanup.bigOld.menu")) { delegate.model.openCleanup(.bigOld) }.keyboardShortcut("b", modifiers: [.command, .shift])
                 Button(L("space.menu")) { delegate.model.openCleanup(.space) }.keyboardShortcut("s", modifiers: [.command, .shift])
-                Button(L("broken.title")) { delegate.model.openCleanup(.broken) }
-                Button(L("unwanted.title")) { delegate.model.openCleanup(.unwanted) }
-                Button(L("odd.title")) { delegate.model.openCleanup(.odd) }
+                Menu(L("worth.menu")) {
+                    ForEach(WorthReason.allCases, id: \.self) { r in
+                        Button(r.title) { delegate.model.openWorth(r) }
+                    }
+                }
+                Button(L("worth.open")) { delegate.model.openCleanup(.worth) }.keyboardShortcut("j", modifiers: [.command, .shift])
                 Divider()
                 Button(L("compare.menu")) { delegate.model.showCompare = true }
             }

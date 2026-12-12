@@ -76,7 +76,9 @@ struct DetailsView: View {
                 .font(.headline)
             actions(hits)
             if hits.filter({ !$0.isDir }).count > 1 {
-                Button(L("action.common")) { model.showCommon(hits) }.controlSize(.small)
+                Button { model.showCommon(hits) } label: { Label(L("action.common"), systemImage: "point.3.filled.connected.trianglepath.dotted") }
+                    .controlSize(.small)
+                    .help(L("action.common.help"))
             }
             Spacer()
         }
@@ -85,11 +87,26 @@ struct DetailsView: View {
     }
 
     private func actions(_ hits: [Hit]) -> some View {
-        HStack {
-            Button(L("action.open")) { model.open(hits) }
-            Button(L("action.reveal")) { model.reveal(hits) }
-            Button(role: .destructive) { model.trash(hits, undo: undo) } label: { Image(systemName: "trash") }
-                .help(L("action.trash"))
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Button(L("action.open")) { model.open(hits) }
+                Button(L("action.reveal")) { model.reveal(hits) }
+                Button(role: .destructive) { model.trash(hits, undo: undo) } label: { Image(systemName: "trash") }
+                    .help(L("action.trash"))
+            }
+            // Find Similar ▸ by… for one file (0.1.39, the review: it was
+            // only in the right-click menu).
+            if hits.count == 1, let h = hits.first, !h.isDir {
+                Menu {
+                    ForEach(LibraryModel.similarWays(h), id: \.self) { way in
+                        Button(L("similar.by." + way)) { model.findSimilar(h, by: way) }
+                    }
+                } label: {
+                    Label(L("action.similar"), systemImage: "square.stack.3d.down.right")
+                }
+                .fixedSize()
+                .help(L("similar.help"))
+            }
         }
         .controlSize(.small)
     }
@@ -157,7 +174,9 @@ struct DetailsView: View {
     private func value(_ v: String) -> String { v == "yes" ? L("details.yes") : v }
 }
 
-/// A detail that finds more files like it: underlined when the pointer is on it.
+/// A detail that finds more files like it: in the link colour, so it shows
+/// it can be clicked (0.1.39, the review: grey until the pointer was on it),
+/// underlined under the pointer.
 struct DetailLink: View {
     let text: String
     let action: () -> Void
@@ -165,7 +184,7 @@ struct DetailLink: View {
 
     var body: some View {
         Button(action: action) {
-            Text(text).font(.callout).foregroundStyle(hover ? Color.accentColor : Color.secondary)
+            Text(text).font(.callout).foregroundStyle(Color(nsColor: .linkColor))
                 .underline(hover).lineLimit(3).multilineTextAlignment(.leading)
         }
         .buttonStyle(.plain)
@@ -209,9 +228,9 @@ struct Storyboard: View {
     }
 }
 
-/// Nothing selected: what this place holds (the pane was an empty "select a
-/// file"): how many files, how big, what kinds, the biggest folders, and the
-/// duplicates found — from the engine's counts, nothing read from disk.
+/// Nothing selected: the place in a line, then the space each clean-up could
+/// free here, with a button to look (0.1.39, the review: the kinds and biggest
+/// folders bars repeated the choice bands above the files).
 struct PlaceSummary: View {
     @ObservedObject var model: LibraryModel
     @ObservedObject var dupes: DupesModel
@@ -227,18 +246,8 @@ struct PlaceSummary: View {
                             .font(.caption).foregroundStyle(.secondary)
                     }
                 }
-                if let kinds = model.groups.first(where: { $0.id == "kind" }), !kinds.options.isEmpty {
-                    bars(L("summary.kinds"), kinds.options)
-                }
-                if let folders = model.groups.first(where: { $0.id == "folder" }), !folders.options.isEmpty {
-                    bars(L("summary.folders"), Array(folders.options.sorted { $0.count > $1.count }.prefix(5)))
-                }
-                if dupes.phase == .done, !dupes.groups.isEmpty {
-                    Text(String(format: L("summary.dupes"), countText(dupes.groups.count, "group"), bytesText(dupes.bytesToFree)))
-                        .font(.caption)
-                }
-                Button(L("summary.findDupes")) { model.openCleanup(.duplicates) }
-                    .controlSize(.small)
+                FreeSpaceList(model: model, dupes: dupes, junk: model.junk, big: model.bigOld,
+                              broken: model.broken, unwanted: model.unwanted, odd: model.odd)
                 if case let .drive(name) = model.place {
                     DriveTrashLine(mount: Place.mount(of: name)).id(name)
                 }
@@ -247,31 +256,62 @@ struct PlaceSummary: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
+}
 
-    /// Okabe–Ito: distinct for colour-blind eyes.
-    static let palette: [Color] = [
-        Color(red: 0, green: 114 / 255, blue: 178 / 255), Color(red: 230 / 255, green: 159 / 255, blue: 0),
-        Color(red: 0, green: 158 / 255, blue: 115 / 255), Color(red: 204 / 255, green: 121 / 255, blue: 167 / 255),
-        Color(red: 86 / 255, green: 180 / 255, blue: 233 / 255), Color(red: 213 / 255, green: 94 / 255, blue: 0),
-    ]
+/// The space each clean-up could free in this place: duplicates, then each
+/// Worth a Look reason, with Show to open its list. Only what was looked for
+/// here counts; Look shows what each would free.
+struct FreeSpaceList: View {
+    @ObservedObject var model: LibraryModel
+    @ObservedObject var dupes: DupesModel
+    @ObservedObject var junk: JunkModel
+    @ObservedObject var big: BigOldModel
+    @ObservedObject var broken: BrokenModel
+    @ObservedObject var unwanted: UnwantedModel
+    @ObservedObject var odd: OddModel
 
-    /// Counts as short bars, biggest first.
-    private func bars(_ title: String, _ options: [RefineOption]) -> some View {
-        let top = max(1, options.map(\.count).max() ?? 1)
-        return VStack(alignment: .leading, spacing: 4) {
-            Text(title).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
-            ForEach(Array(options.filter { $0.count > 0 }.prefix(6).enumerated()), id: \.element.token) { i, o in
-                HStack(spacing: 6) {
-                    Text(ChoiceBands.label(o)).font(.caption).lineLimit(1).frame(width: 90, alignment: .leading)
-                    GeometryReader { g in
-                        RoundedRectangle(cornerRadius: 2)
-                            .fill(Self.palette[i % Self.palette.count].opacity(0.6))
-                            .frame(width: max(2, g.size.width * CGFloat(o.count) / CGFloat(top)))
-                    }
-                    .frame(height: 8)
-                    Text("\(o.count)").font(.caption2).foregroundStyle(.secondary).monospacedDigit()
-                }
+    var body: some View {
+        let here = model.worthLookedAt == model.place
+        VStack(alignment: .leading, spacing: 6) {
+            Text(L("free.title")).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+            line(symbol: "square.on.square", title: L("cleanup.duplicates"),
+                 found: dupes.phase == .done ? (dupes.toRemove.count, dupes.bytesToFree) : nil,
+                 busy: dupes.phase == .scanning) { model.openCleanup(.duplicates) }
+            ForEach(WorthReason.allCases, id: \.self) { r in
+                line(symbol: r.symbol, title: r.title, found: here ? r.found(in: model) : nil,
+                     busy: here && r.busy(in: model)) { model.openWorth(r) }
             }
+            if !here || dupes.phase == .idle {
+                Button(L("free.look")) {
+                    if dupes.phase == .idle { dupes.scan(scope: dupes.scope(place: model.dupesScope)) }
+                    model.lookForAll()
+                }
+                .controlSize(.small)
+                .help(L("free.look.help"))
+            }
+        }
+    }
+
+    /// One clean-up: its icon and name, what it found (or "—"), and Show.
+    private func line(symbol: String, title: String, found: (count: Int, bytes: UInt64)?, busy: Bool,
+                      show: @escaping () -> Void) -> some View {
+        HStack(spacing: 6) {
+            Image(systemName: symbol).foregroundStyle(.secondary).frame(width: 16)
+            Text(title).font(.caption).lineLimit(1)
+            Spacer(minLength: 4)
+            if let found {
+                Text(found.count == 0 ? L("free.none") : bytesText(found.bytes))
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(found.count == 0 ? Color.secondary : Color.primary)
+                    .help(countText(found.count, "file"))
+            } else if busy {
+                ProgressView().controlSize(.mini)
+            } else {
+                Text("—").font(.caption).foregroundStyle(.tertiary)
+            }
+            Button(L("free.show"), action: show)
+                .buttonStyle(.link)
+                .font(.caption)
         }
     }
 }

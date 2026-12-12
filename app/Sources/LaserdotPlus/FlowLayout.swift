@@ -6,13 +6,18 @@ import SwiftUI
 struct FlowLayout: Layout {
     var spacing: CGFloat = 6
     var lineSpacing: CGFloat = 6
+    /// At most this many lines (0: no limit); the views after them are put
+    /// far outside the window (a folded choice band shows one line).
+    var maxLines = 0
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let width = proposal.width ?? .infinity
-        var x: CGFloat = 0, y: CGFloat = 0, line: CGFloat = 0, widest: CGFloat = 0
+        var x: CGFloat = 0, y: CGFloat = 0, line: CGFloat = 0, widest: CGFloat = 0, lines = 1
         for v in subviews {
             let s = v.sizeThatFits(.unspecified)
             if x > 0 && x + s.width > width {
+                if maxLines > 0 && lines >= maxLines { break }
+                lines += 1
                 y += line + lineSpacing
                 x = 0
                 line = 0
@@ -25,10 +30,20 @@ struct FlowLayout: Layout {
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        var x = bounds.minX, y = bounds.minY, line: CGFloat = 0
+        var x = bounds.minX, y = bounds.minY, line: CGFloat = 0, lines = 1, hidden = false
         for v in subviews {
             let s = v.sizeThatFits(.unspecified)
+            if hidden {
+                v.place(at: CGPoint(x: -100_000, y: -100_000), proposal: ProposedViewSize(s))
+                continue
+            }
             if x > bounds.minX && x + s.width > bounds.maxX {
+                if maxLines > 0 && lines >= maxLines {
+                    hidden = true
+                    v.place(at: CGPoint(x: -100_000, y: -100_000), proposal: ProposedViewSize(s))
+                    continue
+                }
+                lines += 1
                 y += line + lineSpacing
                 x = bounds.minX
                 line = 0

@@ -22,11 +22,12 @@ plugged in. See what a file is when its name doesn't say, clear out junk, and re
 - **Review, one file at a time:** K keeps it, T moves it to the Trash at once (Edit ▸ Undo brings it back), Space
   plays a video right in the window, M marks it to move later, ← → step back and forth.
 - **What Is This?** goes through the files whose names say nothing (`IMG_1234`, `Untitled`…) and suggests a name from
-  what is inside; R renames.
-- **Clean Up:** duplicates (exact copies, similar pictures, re-encoded videos — only the big files if you like, shown
-  as they are found), junk, big and old files, broken files, probably-unwanted ones and odd ones out (a video among
-  photos, an SD video among 4K ones). Nothing moves until you
-  confirm after a preview; files go to the Trash, and Undo puts them back.
+  what is inside — when a photo was taken, its title, the camera, the artist or album; R renames.
+- **Clean Up**, in three tabs: **Duplicates** (exact copies, similar pictures, re-encoded videos — only the big files
+  if you like, shown as they are found), **Space** (where it goes), and **Worth a Look** — junk, big and old files,
+  broken files, probably-unwanted ones and odd ones out (a video among photos, an SD video among 4K ones), with Look at
+  All. With nothing selected, the side panel shows how much each could free. Nothing moves until you confirm after a
+  preview; files go to the Trash, and Undo puts them back.
 - **A search that helps:** plain words find names and what is inside files (an artist, an album, a camera…), the
   letters that matched in bold and a note saying why a file is there; size and length in words ("over 1 gb", "longer
   than 2 hours"); word completion as you type (the rest of the word in grey — Tab or → fills it in) and suggestions

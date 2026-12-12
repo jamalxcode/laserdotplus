@@ -86,6 +86,21 @@
   words without the extension, numbers other than years, `v2`-style versions and words such as copy, final, edit),
   type (the 0.1.36 guess). The menu offers the ways that fit the file's kind; one that doesn't apply (a text file's
   place) gives a note saying why.
+- **0.1.39 (the review's fixes):** Clean Up's tabs are `CleanupTab` duplicates, space, worth; Worth a Look
+  (`WorthBar` + the old views) chooses a `WorthReason` (junk, bigOld, broken, unwanted, odd), each chip showing what its
+  model found; `lookForAll()` (`LibraryModel+Cleanup.swift`) runs all five for the place and records it in
+  `worthLookedAt`. The sidebar has places and saved views only (Clean Up open: no row chosen); the toolbar has view,
+  size, sort, Ranges (titled), Clean Up, Review and the inspector; Tools in the menu bar has What Is This?, Review,
+  Duplicates ⇧⌘D, Space ⇧⌘S, Worth a Look ⇧⌘J (and a submenu per reason), Compare. Choice bands start folded to one
+  line (`FlowLayout(maxLines: 1)` puts the rest outside the window); the band's icon unfolds it. `TopArea` hides the
+  choices and ranges while `reviewIndex` is set. The list's columns are customizable (`TableColumnCustomization`,
+  not remembered); Created and Last Opened start hidden and show when sorted by. Nothing selected: `PlaceSummary` =
+  the place line + `FreeSpaceList` (duplicates and each reason, counts only for the place last looked through) + the
+  drive's Trash. `NameSense.suggest` needs the date taken, a title, the camera, or artist/album; resolution and length
+  are only added to those, and the modified date is never used. `DetailLink` is in the link colour. Related on a
+  drive file passes `savedOnly` to `lookAlike`: no picture is read; the target's own saved fingerprint and the saved
+  ones in its folder decide (none saved: no look-alikes). `LibraryModel` is split: `+Actions` (open, rename, Trash,
+  move, tray, review), `+Browse`, `+Cleanup`, `+Explore`, `+Sweep`.
 - **Odd Ones Out** (`odd`, Clean Up tab `OddView`): per folder of at least 6 files — a picture, video, song, archive or
   app among a folder where 85% are another kind; a video whose resolution differs from the one 80% of 5 or more
   videos share; a file over 100 KB twenty times bigger or smaller than the folder's middle size. Sorted by folder.
