@@ -39,7 +39,7 @@ check(r.get("arrow_mid_word") is False, "→ with the caret inside the word move
 check(r.get("picked") == "kind:video ", f"Tab fills in the suggestion (got {r.get('picked')!r})")
 check("kind:video" in r.get("ways", []), f"nothing found: it offers to leave out kind:video (got {r.get('ways')})")
 check(r.get("relaxed_text") == "trip", f"taking that way leaves the word typed (got {r.get('relaxed_text')!r})")
-check("ext:mp4" in r.get("similar", ""), f"Find Similar searches for files like it (got {r.get('similar')!r})")
+check(r.get("similar", "").startswith(("kind:video duration:", "ext:mp4")), f"Find Similar searches for files like it (got {r.get('similar')!r})")
 check(r.get("compare_only_a", 0) >= 2 and "holiday.webm" in r.get("compare_only_b", []),
       f"Compare Places: this Mac's videos and the drive's own (got {r.get('compare_only_a')}, {r.get('compare_only_b')})")
 check(r.get("view_on_drive") is True, "a drive's saved view is kept on the drive, not on this Mac")

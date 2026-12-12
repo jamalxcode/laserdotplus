@@ -6,6 +6,7 @@ package core
 
 import (
 	"fmt"
+	"math"
 	"slices"
 	"sort"
 	"strings"
@@ -135,7 +136,9 @@ func (ld *Laserdot) Similar(path string) (string, error) {
 		case media.Video, media.Audio:
 			if m := s.MediaSummary(id); m != nil && m.DurationMS != nil && *m.DurationMS >= 1000 {
 				d := float64(*m.DurationMS) / 1000
-				lo, hi := d*0.98, d*1.02
+				// ±2%, at least a second either side (a 4 s clip: 3..5).
+				spread := math.Max(d*0.02, 1)
+				lo, hi := math.Max(d-spread, 0), d+spread
 				return fmt.Sprintf("kind:%s duration:%s..%s", kind, secs(lo), secs(hi)), nil
 			}
 		case media.Image:
