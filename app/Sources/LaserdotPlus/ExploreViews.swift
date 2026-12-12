@@ -29,7 +29,7 @@ struct HistogramView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
             HStack(spacing: 4) {
-                Text(L("ranges." + field)).font(.caption.weight(.semibold))
+                Text(L("ranges." + field)).font(.caption.weight(.semibold)).lineLimit(1)
                 Spacer(minLength: 2)
                 if token != nil {
                     Button { model.setRange(field, token: nil, label: "") } label: {
@@ -38,7 +38,12 @@ struct HistogramView: View {
                     .buttonStyle(.plain).foregroundStyle(.secondary).help(L("ranges.clear"))
                 }
             }
-            if let h = histogram, !h.bins.isEmpty {
+            if let h = histogram, h.bins.count == 1 {
+                // Every file the same: one line, not one big bar.
+                Capsule().fill(Color.secondary.opacity(0.3)).frame(height: 3).frame(height: 34, alignment: .bottom)
+                Text(String(format: L("ranges.all"), countText(Int(h.total), "file"), h.bins[0].loText + "–" + h.bins[0].hiText))
+                    .font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+            } else if let h = histogram, !h.bins.isEmpty {
                 bars(h)
                 Text(caption(h)).font(.caption2).foregroundStyle(.secondary).lineLimit(1).monospacedDigit()
             } else {
@@ -46,7 +51,8 @@ struct HistogramView: View {
                 Text(histogram == nil ? " " : L("ranges.none")).font(.caption2).foregroundStyle(.tertiary)
             }
         }
-        .frame(minWidth: 120, maxWidth: .infinity)
+        // Never wider than the window gives (four side by side).
+        .frame(minWidth: 0, maxWidth: .infinity)
     }
 
     /// The bars chosen now: the drag, else the range in the search.

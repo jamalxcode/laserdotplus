@@ -637,3 +637,4 @@
 "similar.by.name" = "By Name";
 "similar.by.type" = "By Type, Size and Date";
 "similar.cannot" = "Can't find files like “%@”: %@.";
+"ranges.all" = "All %@: %@";

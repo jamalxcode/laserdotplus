@@ -645,7 +645,9 @@ final class SelfTestRunner {
     }
 
     private func shot(_ name: String) {
-        guard let w = NSApp.windows.filter({ $0.isVisible }).max(by: { $0.frame.width < $1.frame.width }) else { return }
+        guard let main = NSApp.windows.filter({ $0.isVisible }).max(by: { $0.frame.width < $1.frame.width }) else { return }
+        // A sheet open over the window is what there is to see.
+        let w = main.attachedSheet ?? main
         // As the window server draws it (the sidebar's and the inspector's
         // translucent materials too); an app may capture its own windows.
         var png: Data?
