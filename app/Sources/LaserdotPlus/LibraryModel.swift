@@ -132,9 +132,26 @@ final class LibraryModel: ObservableObject {
         var problem: String?
     }
     @Published private(set) var looks: LooksState?
+    /// Range sliders (0.1.38): shown or not (not remembered), and each
+    /// measure's bars for the search without its own range.
+    @Published var showRanges = false { didSet { if showRanges && !oldValue { loadHistograms() } } }
+    @Published var histograms: [String: Histogram] = [:]
+    var histogramsGen = 0
+    let rangesQueue = DispatchQueue(label: "laserdot.ranges", qos: .userInitiated)
+    /// What These Have in Common: the facts the selected files share.
+    struct CommonState {
+        let files: Int
+        var facts: [SharedFact] = []
+        var chosen: Set<String> = []
+        var count: UInt64?
+        var loading = true
+        var problem: String?
+    }
+    @Published var common: CommonState?
+    var commonGen = 0
     /// A file to select once the search shows it (a related file followed).
     private var pendingSelect: String?
-    private let browseQueue = DispatchQueue(label: "laserdot.browse", qos: .userInitiated)
+    let browseQueue = DispatchQueue(label: "laserdot.browse", qos: .userInitiated)
     private let infoQueue = DispatchQueue(label: "laserdot.info", qos: .userInitiated)
     @Published var tileSize: Double = UserDefaults.standard.object(forKey: "tileSize") as? Double ?? 160 {
         didSet { UserDefaults.standard.set(tileSize, forKey: "tileSize") }
@@ -422,13 +439,17 @@ final class LibraryModel: ObservableObject {
     /// What is sent: the words typed, the place, then each group's ticked
     /// values (any of them: OR binds tighter than the space). With nothing
     /// typed or ticked: every file.
-    var effectiveQuery: String {
+    var effectiveQuery: String { effectiveQuery(without: nil) }
+
+    /// The search without one group's choice (a range slider's bars are
+    /// counted without its own range, so it can be dragged again).
+    func effectiveQuery(without skip: String?) -> String {
         var parts: [String] = []
         let typed = text.trimmingCharacters(in: .whitespaces)
         if !typed.isEmpty { parts.append(typed) }
         if let t = place.token { parts.append(t) }
         for g in groups.map(\.id) + filters.keys.filter({ id in !groups.contains { $0.id == id } }).sorted() {
-            if let toks = filters[g], !toks.isEmpty { parts.append(toks.joined(separator: " OR ")) }
+            if g != skip, let toks = filters[g], !toks.isEmpty { parts.append(toks.joined(separator: " OR ")) }
         }
         parts += excluded.map { "-" + $0 }
         if typed.isEmpty { parts.append("-kind:folder") }
@@ -445,6 +466,21 @@ final class LibraryModel: ObservableObject {
         filters[group] = toks.isEmpty ? nil : toks
         schedule(now: true)
     }
+
+    /// A range slider's bars chosen: one choice per measure, a pill like the
+    /// others ("Size 100 MB–1 GB"); nil clears it.
+    func setRange(_ field: String, token: String?, label: String) {
+        activeView = nil
+        if let token {
+            labels[token] = label
+            filters["range." + field] = [token]
+        } else {
+            filters["range." + field] = nil
+        }
+        schedule(now: true)
+    }
+
+    func rangeToken(_ field: String) -> String? { filters["range." + field]?.first }
 
     func exclude(_ group: String, _ token: String, label: String) {
         activeView = nil
@@ -798,6 +834,7 @@ final class LibraryModel: ObservableObject {
                 }
                 self.loadGroups(q, gen: gen)
                 if self.viewMode == .groups { self.loadHitGroups() }
+                if self.showRanges { self.loadHistograms() }
             }
         }
     }

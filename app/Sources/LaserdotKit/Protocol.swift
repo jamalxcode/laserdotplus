@@ -71,6 +71,12 @@ public enum DaemonRequest: Encodable, Sendable {
     case odd(place: String)
     case related(path: String)
     case looksLike(path: String, place: String)
+    /// Exploring (0.1.38): how `query`'s files spread over `field` (fsize,
+    /// duration, modified, height); what several files share; files like
+    /// one in one way (place, shoot, length, size, name, type).
+    case histogram(query: String, field: String)
+    case common(paths: [String])
+    case similarBy(path: String, by: String)
 
     /// The `op` tag.
     public var op: String {
@@ -118,6 +124,9 @@ public enum DaemonRequest: Encodable, Sendable {
         case .odd: return "odd"
         case .related: return "related"
         case .looksLike: return "looks_like"
+        case .histogram: return "histogram"
+        case .common: return "common"
+        case .similarBy: return "similar"
         }
     }
 
@@ -146,6 +155,14 @@ public enum DaemonRequest: Encodable, Sendable {
             try c.encode(per, forKey: .limit)
         case let .odd(place):
             try c.encode(place, forKey: .place)
+        case let .histogram(query, field):
+            try c.encode(query, forKey: .query)
+            try c.encode(field, forKey: .by)
+        case let .common(paths):
+            try c.encode(paths, forKey: .paths)
+        case let .similarBy(path, by):
+            try c.encode(path, forKey: .path)
+            try c.encode(by, forKey: .by)
         case let .looksLike(path, place):
             try c.encode(path, forKey: .path)
             try c.encode(place, forKey: .place)

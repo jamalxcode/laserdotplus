@@ -16,6 +16,9 @@ plugged in. See what a file is when its name doesn't say, clear out junk, and re
 - **Browse by what files share:** click any detail in the side panel (a camera, an album, a codec, a date, a place) to
   see every file like it; select a folder to see what's in it; related files under the preview (the same shoot, the
   same album, pictures that look alike); and **Looks Like This** for any picture.
+- **Explore what's there:** range sliders over size, length, date and picture height (drag across the bars to keep
+  only those files); **What These Have in Common** for several files; and **Find Similar ▸** by look, shoot, place,
+  length, size or name.
 - **Review, one file at a time:** K keeps it, T moves it to the Trash at once (Edit ▸ Undo brings it back), Space
   plays a video right in the window, M marks it to move later, ← → step back and forth.
 - **What Is This?** goes through the files whose names say nothing (`IMG_1234`, `Untitled`…) and suggests a name from

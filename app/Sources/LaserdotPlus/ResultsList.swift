@@ -96,10 +96,15 @@ struct FileMenu: View {
         Button(L("action.getInfo")) { model.getInfo(hits) }
         if n == 1, let h = hits.first {
             Button(L("action.rename")) { model.renamePrompt(h, undo: undo) }
-            Button(L("action.similar")) { model.findSimilar(h) }
-            if h.kind == "image" {
-                Button(L("action.looksLike")) { model.looksLike(h) }
+            // Similar by… (the owner chose it): one way at a time.
+            Menu(L("action.similar")) {
+                ForEach(LibraryModel.similarWays(h), id: \.self) { way in
+                    Button(L("similar.by." + way)) { model.findSimilar(h, by: way) }
+                }
             }
+        }
+        if hits.filter({ !$0.isDir }).count > 1 {
+            Button(L("action.common")) { model.showCommon(hits) }
         }
         Button(L("action.quickLook")) { model.quickLook(hits) }
         Divider()

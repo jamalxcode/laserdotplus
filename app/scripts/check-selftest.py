@@ -87,7 +87,15 @@ looks = r.get("looks", [])
 check("IMG_0002.png" in looks and "IMG_0001.png" not in looks and "MOV_0001.mp4" not in looks,
       f"Looks Like This finds the same picture at other sizes (got {looks}, compared {r.get('looks_checked')})")
 check("MOV_0001.mp4 kind" in r.get("odd", []), f"Odd Ones Out finds the video among the photos (got {r.get('odd')})")
-for s in ("list", "filtered", "grid", "sheet", "groups", "link", "folder", "related", "looks", "odd", "details", "review", "tray", "place", "marquee", "duplicates", "sweep", "dark", "junk", "space", "highlight", "suggest", "relax", "compare"):
+check(set(r.get("range_fields", [])) >= {"fsize", "modified", "duration", "height"}, f"the range sliders show size, date, length and height (got {r.get('range_fields')})")
+check(r.get("range_token", "").startswith("fsize:") and r.get("range_found", 0) >= r.get("range_bar", 1) > 0,
+      f"a bar chosen keeps its files (got {r.get('range_token')!r}: {r.get('range_found')} found, {r.get('range_bar')} in the bar)")
+check({"kind", "ext", "folder"} <= set(r.get("common_fields", [])) and r.get("common_count", 0) >= 3,
+      f"What These Have in Common: three pictures share kind, type and folder (got {r.get('common_fields')}, finds {r.get('common_count')})")
+check(r.get("common_applied") is True, "Show Files finds the files that share it")
+check(r.get("similar_name") == "img", f"Find Similar ▸ By Name finds the IMG_ family (got {r.get('similar_name')!r})")
+check("rome trip.txt" in r.get("similar_cannot", ""), f"a file that can't be compared that way says why (got {r.get('similar_cannot')!r})")
+for s in ("list", "filtered", "grid", "sheet", "groups", "link", "folder", "related", "looks", "odd", "ranges", "common", "details", "review", "tray", "place", "marquee", "duplicates", "sweep", "dark", "junk", "space", "highlight", "suggest", "relax", "compare"):
     check(s in r.get("screenshots", []), f"screenshot {s} taken")
 
 # Privacy, checked on the real Mac: the drive's index is on the drive, and

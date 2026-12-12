@@ -142,6 +142,17 @@ func TestProtocol(t *testing.T) {
 	if err := c.Call(&ipc.Request{Op: ipc.OpLooksLike, Path: res.Hits[0].Path}, nil); err == nil {
 		t.Error("looks like: a pdf is not a picture")
 	}
+	// 0.1.38: exploring.
+	var hist core.Histogram
+	if err := c.Call(&ipc.Request{Op: ipc.OpHistogram, Query: "", By: "fsize"}, &hist); err != nil || hist.Total != 1 || len(hist.Bins) == 0 {
+		t.Errorf("histogram: %+v %v", hist, err)
+	}
+	if err := c.Call(&ipc.Request{Op: ipc.OpCommon, Paths: []string{res.Hits[0].Path}}, nil); err == nil {
+		t.Error("common: one file has nothing in common")
+	}
+	if err := c.Call(&ipc.Request{Op: ipc.OpSimilar, Path: res.Hits[0].Path, By: "name"}, &similar); err != nil || similar == "" {
+		t.Errorf("similar by name: %q %v", similar, err)
+	}
 	err = c.Call(&ipc.Request{Op: ipc.OpDriveAttach, Mount: dir}, nil)
 	if _, ok := err.(*ipc.RemoteError); !ok {
 		t.Errorf("attaching a folder with no index: %v", err)

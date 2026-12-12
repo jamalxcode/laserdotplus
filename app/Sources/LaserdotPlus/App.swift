@@ -34,6 +34,7 @@ struct LaserdotPlusApp: App {
                 Button(L("view.grid")) { delegate.model.viewMode = .grid }.keyboardShortcut("2")
                 Button(L("view.sheet")) { delegate.model.viewMode = .sheet }.keyboardShortcut("3")
                 Button(L("view.groups")) { delegate.model.viewMode = .groups }.keyboardShortcut("4")
+                Button(L("ranges.menu")) { delegate.model.showRanges.toggle() }.keyboardShortcut("5")
                 Divider()
                 Button(L("inspector.toggle")) { delegate.model.showInspector.toggle() }
                     .keyboardShortcut("i", modifiers: [.command, .option])

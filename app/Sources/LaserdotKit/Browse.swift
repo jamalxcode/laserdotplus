@@ -191,3 +191,63 @@ extension Engine {
         return LooksResult(hits: l.hits.map(TaggedHit.init), checked: l.checked, total: l.total, done: l.done)
     }
 }
+
+// MARK: exploring (0.1.38)
+
+/// One bar of a range slider: the files from `lo` to `hi`, as the field's
+/// filter takes them (bars i…j are `field:bins[i].lo..bins[j].hi`).
+public struct HistogramBin: Decodable, Sendable, Hashable {
+    public var lo: String
+    public var hi: String
+    public var loText: String
+    public var hiText: String
+    public var count: UInt64
+
+    enum CodingKeys: String, CodingKey {
+        case lo, hi, count
+        case loText = "lo_text"
+        case hiText = "hi_text"
+    }
+}
+
+public struct Histogram: Decodable, Sendable, Hashable {
+    public var field: String
+    public var bins: [HistogramBin]
+    public var total: UInt64
+
+    enum CodingKeys: String, CodingKey { case field, bins, total }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        field = try c.decode(String.self, forKey: .field)
+        bins = try c.decodeIfPresent([HistogramBin].self, forKey: .bins) ?? []
+        total = try c.decodeIfPresent(UInt64.self, forKey: .total) ?? 0
+    }
+}
+
+/// One thing several files have in common, as a search word.
+public struct SharedFact: Decodable, Sendable, Hashable, Identifiable {
+    public var id: String { token }
+    public var field: String
+    public var value: String
+    public var token: String
+}
+
+extension Engine {
+    /// How the files `query` finds spread over `field`; nil when the engine
+    /// cannot say. A connection of its own (never behind the suggestions).
+    public func histogram(query: String, field: String) -> Histogram? {
+        try? longCall(longJobConnection(), .histogram(query: query, field: field), as: Histogram.self)
+    }
+
+    /// What every file at `paths` shares, the most telling first.
+    public func common(paths: [String]) throws -> [SharedFact] {
+        try longCall(longJobConnection(), .common(paths: paths), as: [SharedFact]?.self) ?? []
+    }
+
+    /// A search for files like the one at `path`, compared by `by`; throws
+    /// the engine's reason when the file does not say (no place, no length…).
+    public func similar(path: String, by: String) throws -> String {
+        try longCall(longJobConnection(), .similarBy(path: path, by: by), as: String.self)
+    }
+}

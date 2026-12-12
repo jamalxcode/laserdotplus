@@ -487,3 +487,15 @@ waited — on the connection the typing suggestions share, which could have stal
 now take that lock only when it is free (fresh fingerprints otherwise; a drive's are still saved on the drive), and
 they and the folder summary use a connection of their own. A test holds the lock and checks related files still come.
 Released as 0.1.37. The fourteen ideas not chosen are listed in `design-ideas.md`.
+
+## 55. Exploring (0.1.38)
+
+The owner: "do range sliders, what these have in common, similar by" — the three named the strongest of the ideas
+left from the browsing list. Done: range sliders (size, length, date and picture height as bars; drag across them to
+keep only those files, a pill like any choice); What These Have in Common (several files' shared facts as ticks, with
+how many files they find, then Show Files); and Find Similar as a submenu — by look, shoot, place, length, size, name,
+or the old one guess by type, size and date. By Look is Looks Like This, which had its own menu item; it now lives
+here, so the menu has one place for every kind of similar.
+
+Privacy holds: the bars, the shared facts and the searches are counted from the indexes in memory and only shown in
+the window. Whether the ranges are shown is not remembered (app settings hold only view mode, sort and tile size).

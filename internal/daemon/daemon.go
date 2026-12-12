@@ -406,7 +406,11 @@ func (s *Server) handle(req *ipc.Request) ipc.Response {
 	case ipc.OpRelax:
 		return ok(s.ld.RelaxQuery(req.Query, req.Paths))
 	case ipc.OpSimilar:
-		return result(s.ld.Similar(req.Path))
+		return result(s.ld.SimilarBy(req.Path, req.By))
+	case ipc.OpHistogram:
+		return result(s.ld.Histogram(req.Query, req.By))
+	case ipc.OpCommon:
+		return result(s.ld.Common(req.Paths))
 	case ipc.OpSuggest:
 		return ok(s.ld.Suggest(req.Query, req.Cursor, req.Place))
 	case ipc.OpGroups:

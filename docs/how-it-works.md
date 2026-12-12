@@ -70,6 +70,22 @@
   pictures not yet known for 8 s, then answers with how many of how many were compared; Keep Looking calls again.
   Fingerprints are kept exactly as Find Duplicates keeps them (`fpStore`): this Mac's in this Mac's index, a drive's
   in its signed file on the drive. The results replace the search's until ✕ (any new typing or place also ends it).
+- **Range sliders** (0.1.38, `RangesBar`, toolbar Ranges / ⌘5, not remembered): the engine's `histogram` call spreads
+  the search's files over `fsize`, `duration`, `modified` or `height`, each without its own range (so it can be
+  dragged again). Bars have round edges (1-2-5 sizes; 5 s…24 h lengths; days for two months, months for three years,
+  years — five-year steps beyond forty; 240p…8K heights); files bunched into fewer than four bars get eight even ones
+  instead (exact bytes for sizes). Bars are drawn by √count so a few files show beside thousands. Dragging across bars
+  `i…j` sets the choice `field:bins[i].lo..bins[j].hi` in group `range.<field>` — a pill — and every bar clears it.
+- **What These Have in Common** (`common`, `CommonView`): what every selected file shares, the most telling first —
+  kind, type, folder, video resolution, camera, lens, artist, album, genre, author, video and audio codec, software,
+  the day/month/year taken (else changed), lengths within 10 % (searched ±2 %), sizes within twice (searched −20 %/+25 %),
+  positions within about a kilometre. Each is a tick; the count of files the ticked words find in the place comes
+  live; Show Files puts them in the search box.
+- **Find Similar ▸ by…** (`similar` with `by`): look (Looks Like This), shoot (`camera:"…" taken:<day>`), place
+  (±0.003° lat, ±0.004° lon), length (±2 %, at least 1 s), size (`kind:` and ±10 %), name (`nameFamily`: the name's
+  words without the extension, numbers other than years, `v2`-style versions and words such as copy, final, edit),
+  type (the 0.1.36 guess). The menu offers the ways that fit the file's kind; one that doesn't apply (a text file's
+  place) gives a note saying why.
 - **Odd Ones Out** (`odd`, Clean Up tab `OddView`): per folder of at least 6 files — a picture, video, song, archive or
   app among a folder where 85% are another kind; a video whose resolution differs from the one 80% of 5 or more
   videos share; a file over 100 KB twenty times bigger or smaller than the folder's middle size. Sorted by folder.
@@ -94,7 +110,8 @@
   cookies or cache; nothing about the user or their files is sent. CI checks that no other code uses the network, that
   the helper names no host but github.com, and runs a real download-and-swap against the latest release.
 - **Self-test** (CI): indexes fixtures and a mounted test drive, then search, a filter, each view, details, a detail
-  link, a folder's summary, related files, Looks Like This, Odd Ones Out, Trash and Undo, review mode and the tray,
+  link, a folder's summary, related files, Looks Like This, Odd Ones Out, a range slider, What These Have in
+  Common, Find Similar by name (and by a place a text file can't have), Trash and Undo, review mode and the tray,
   with screenshots; it also checks the drive's index is on the drive and that nothing
   in this Mac's data folder names the drive's file.
 

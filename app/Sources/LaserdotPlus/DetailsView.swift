@@ -75,6 +75,9 @@ struct DetailsView: View {
             Text(String(format: L("results.selected"), hits.count, bytesText(hits.reduce(0) { $0 + $1.size })))
                 .font(.headline)
             actions(hits)
+            if hits.filter({ !$0.isDir }).count > 1 {
+                Button(L("action.common")) { model.showCommon(hits) }.controlSize(.small)
+            }
             Spacer()
         }
         .padding(14)

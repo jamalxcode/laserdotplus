@@ -87,6 +87,10 @@ final class EngineTests: XCTestCase {
         XCTAssertEqual(try wire(.odd(place: "local")), #"{"op":"odd","place":"local"}"#)
         XCTAssertEqual(try wire(.related(path: "/a")), #"{"op":"related","path":"/a"}"#)
         XCTAssertEqual(try wire(.looksLike(path: "/a", place: "")), #"{"op":"looks_like","path":"/a","place":""}"#)
+        // Exploring (0.1.38).
+        XCTAssertEqual(try wire(.histogram(query: "kind:video", field: "fsize")), #"{"by":"fsize","op":"histogram","query":"kind:video"}"#)
+        XCTAssertEqual(try wire(.common(paths: ["/a", "/b"])), #"{"op":"common","paths":["/a","/b"]}"#)
+        XCTAssertEqual(try wire(.similarBy(path: "/a", by: "name")), #"{"by":"name","op":"similar","path":"/a"}"#)
     }
 
     /// Results in the Rust shapes decode (serde's tagged enums included).
@@ -127,6 +131,12 @@ final class EngineTests: XCTestCase {
         // A detail that finds files like it.
         let row = try d.decode(DetailRow.self, from: Data(#"{"key":"video.codec","value":"H.264","filter":"codec:h264"}"#.utf8))
         XCTAssertEqual(row.filter, "codec:h264")
+        // A range slider's bars.
+        let h = try d.decode(Histogram.self, from: Data("""
+            {"field":"fsize","total":3,"bins":[{"lo":"1mb","hi":"2mb","lo_text":"1 MB","hi_text":"2 MB","count":3}]}
+            """.utf8))
+        XCTAssertEqual(h.bins.first?.loText, "1 MB")
+        XCTAssertEqual(h.total, 3)
     }
 
     func testWithoutADaemonTheEngineReportsUnavailable() throws {
@@ -201,6 +211,12 @@ final class EngineTests: XCTestCase {
         XCTAssertEqual(engine.folderSummary(path: folder)?.files, 2)
         XCTAssertNotNil(try engine.oddOnesOut(place: ""))
         _ = engine.related(path: pdf)
+        // Exploring: bars, what files share, Similar by name.
+        XCTAssertEqual(engine.histogram(query: "", field: "fsize")?.total, 2)
+        let shared = try engine.common(paths: try engine.search(query: "kind:document", limit: 10).hits.map(\.path))
+        XCTAssertTrue(shared.contains { $0.field == "kind" && $0.value == "document" })
+        XCTAssertEqual(try engine.similar(path: pdf, by: "name"), "invoice march")
+        XCTAssertThrowsError(try engine.similar(path: pdf, by: "length"))
         // Sorting is the daemon's.
         let byName = try engine.search(query: "kind:document", limit: 10, sort: .name)
         XCTAssertEqual(byName.hits.map(\.name), ["invoice-march.pdf", "فاتورة ٢٠٢٤.txt"])

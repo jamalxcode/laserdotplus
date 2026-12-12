@@ -2,6 +2,21 @@
 
 What's new in each version, in plain words. A new `## x.y.z` section is released when CI passes on main.
 
+## 0.1.38
+
+- **Range sliders** (the Ranges button in the toolbar, or ⌘5): size, length, date and picture height as bars of how
+  many files fall where. Drag across the bars to keep only those files — "the cluster of 40–50 minute videos", "last
+  spring", "everything over 1 GB" — or click one bar. The range becomes a pill in the search box, like any choice.
+  Point at a bar to see what it holds.
+- **What These Have in Common** (right-click several files, or the button in the side panel): everything they share —
+  kind, type, folder, camera, lens, artist, album, codec, resolution, the day or month they were taken, about the same
+  length or size, the same place — each with a tick and the number of files it finds here. Untick what doesn't
+  matter, then Show Files.
+- **Find Similar ▸ by…:** choose how — By Look (pictures that look alike), From the Same Shoot (same camera, same
+  day), Taken at the Same Place, By Length, By Size (within 10 %), By Name (the same name without copy numbers,
+  versions and words like "final": "holiday 2019 (1)" finds "Holiday 2019 final"), or By Type, Size and Date as
+  before. A file that can't be compared that way says why.
+
 ## 0.1.37
 
 - **Click a detail to see more like it.** In the side panel, a file's camera, lens, artist, album, codec, resolution,

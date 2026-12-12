@@ -323,7 +323,69 @@ final class SelfTestRunner {
                 self.shot("odd")
                 self.model.showDupes = false
                 self.model.text = ""
-                self.waitFor(10, { !self.model.searching && self.model.results.count >= 8 }) { _ in self.trash() }
+                self.waitFor(10, { !self.model.searching && self.model.results.count >= 8 }) { _ in self.ranges() }
+            }
+        }
+    }
+
+    /// Exploring (0.1.38): a range slider, what files have in common, Find
+    /// Similar by name and by a place a text file can't have.
+    private func ranges() {
+        model.showRanges = true
+        waitFor(15, { self.model.histograms.count == 4 }) { _ in
+            self.report["range_fields"] = self.model.histograms.filter { !$0.value.bins.isEmpty }.keys.sorted()
+            guard let h = self.model.histograms["fsize"], let i = h.bins.firstIndex(where: { $0.count > 0 }) else { return self.common() }
+            self.model.chooseRange("fsize", h, from: i, to: i)
+            self.waitFor(10, { self.model.rangeToken("fsize") != nil && !self.model.searching }) { _ in
+                self.after(1) {
+                    self.report["range_token"] = self.model.rangeToken("fsize") ?? ""
+                    self.report["range_bar"] = Int(h.bins[i].count)
+                    self.report["range_found"] = Int(self.model.total)
+                    self.shot("ranges")
+                    self.model.setRange("fsize", token: nil, label: "")
+                    self.model.showRanges = false
+                    self.common()
+                }
+            }
+        }
+    }
+
+    private func common() {
+        model.text = "IMG_000"
+        waitFor(10, { !self.model.searching && self.model.results.filter { $0.name.hasPrefix("IMG_000") }.count >= 3 }) { _ in
+            let imgs = Array(self.model.results.filter { $0.name.hasPrefix("IMG_000") }.prefix(3))
+            self.model.showCommon(imgs)
+            self.waitFor(15, { self.model.common?.loading == false && self.model.common?.count != nil }) { _ in
+                self.report["common_fields"] = self.model.common?.facts.map(\.field) ?? []
+                self.report["common_count"] = Int(self.model.common?.count ?? 0)
+                self.after(1) {
+                    self.shot("common")
+                    self.model.applyCommon()
+                    self.waitFor(10, { !self.model.searching && self.model.results.contains { $0.name == "IMG_0002.png" } }) { ok in
+                        self.report["common_applied"] = ok
+                        self.similarBy(imgs.first)
+                    }
+                }
+            }
+        }
+    }
+
+    private func similarBy(_ img: Hit?) {
+        guard let img else { return trash() }
+        model.findSimilar(img, by: "name")
+        waitFor(10, { self.model.text == "img" && !self.model.searching && self.model.results.contains { $0.name == "IMG_0005.png" } }) { ok in
+            self.report["similar_name"] = ok ? self.model.text : ""
+            // A text file says no place: a note says so, the search stays.
+            self.model.text = "rome trip"
+            self.waitFor(10, { !self.model.searching && self.model.results.contains { $0.name == "rome trip.txt" } }) { _ in
+                guard let txt = self.model.results.first(where: { $0.name == "rome trip.txt" }) else { return self.trash() }
+                self.model.notice = nil
+                self.model.findSimilar(txt, by: "place")
+                self.waitFor(10, { self.model.notice != nil }) { _ in
+                    self.report["similar_cannot"] = self.model.notice ?? ""
+                    self.model.text = ""
+                    self.waitFor(10, { !self.model.searching && self.model.results.count >= 8 }) { _ in self.trash() }
+                }
             }
         }
     }

@@ -102,6 +102,12 @@ const (
 	OpOdd           = "odd"
 	OpRelated       = "related"
 	OpLooksLike     = "looks_like"
+	// Exploring (0.1.38): OpHistogram spreads Query's files over By (fsize,
+	// duration, modified, height); OpCommon is what Paths share
+	// ([]core.Shared). OpSimilar takes By (place, shoot, length, size, name,
+	// type) too.
+	OpHistogram = "histogram"
+	OpCommon    = "common"
 )
 
 // CompareRequest: places A and B ("local" or a drive's name), the files

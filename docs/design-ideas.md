@@ -85,6 +85,9 @@ The ideas offered while designing Laserdot+, the owner's answers, and where each
 49. **Browsing and discovering: details as links, groups, what's in this folder, odd ones out, related files, looks
     like this** [chosen: "do 1 4 8 11 14 15" of twenty, after the owner asked for the list to be critiqued]. *Done
     0.1.37.* Groups replaced the timeline (grouping by month is one of its choices).
+50. **Range sliders with a histogram, What These Have in Common, Similar by…** [chosen: "do range sliders, what
+    these have in common, similar by", the three named the strongest of the rest]. *Done 0.1.38.* Similar by… took in
+    Looks Like This (By Look) and the same-place idea (Taken at the Same Place).
 
 ## Browsing, discovering, finding similar (twenty, after a critique)
 
@@ -100,20 +103,20 @@ The owner chose 1, 4, 8, 11, 14 and 15 (item 49 above, *Done 0.1.37*). Not chose
 - **Albums for music:** artist → album → tracks in track order.
 - **Shows for TV:** show → season → episode, missing episodes marked.
 - **Stacks:** numbered series and RAW + JPEG pairs as one tile with a count.
-- **Range sliders with a histogram:** size, length, date and resolution as bars of how many files fall where; drag
-  across to narrow ("the cluster of 40–50 minute videos").
+- ~~Range sliders with a histogram~~ — *done 0.1.38* (item 50).
 - **Calendar:** a month grid shaded by how much was made each day, with On This Day.
-- **What these have in common:** select several files; it searches by everything they share, as choices to loosen.
+- ~~What these have in common~~ — *done 0.1.38* (item 50).
 - **New since you last looked:** a saved view's count of new files since the last visit (the date kept on the drive).
 - **Contains part of this video:** trailers, clips and re-edits — the costliest: fingerprints all through each video,
   a slow first pass per drive, kept on the drive.
-- **Similar by…:** Find Similar as a submenu — by look, place, shoot, length, size or name.
-- **Taken at the same place:** GPS positions within a few hundred metres, on this Mac, no map service. (Partly done:
-  "Same place" in the related strip, 0.1.37.)
+- ~~Similar by…~~ — *done 0.1.38* (item 50).
+- ~~Taken at the same place~~ — *done*: "Same place" in the related strip (0.1.37), Find Similar ▸ Taken at the Same
+  Place (0.1.38).
 - **Same song, other files:** the same title and artist at nearly the same length, another format or quality.
 - **Name family:** "holiday 2019", "holiday_2019 (1)", "Holiday 2019 final".
 
-The strongest of these, for what they cost: range sliders, what these have in common and Similar by….
+The strongest of these, for what they cost, were range sliders, what these have in common and Similar by… —
+chosen next and done in 0.1.38.
 
 ## To do later
 

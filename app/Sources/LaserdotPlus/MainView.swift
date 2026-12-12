@@ -59,6 +59,7 @@ struct MainView: View {
         .navigationSubtitle(subtitle)
         .sheet(item: $drives.info) { s in DriveInfoView(drive: s.drive, drives: drives, model: model) }
         .sheet(isPresented: $model.showCompare) { ComparePlacesView(model: model, drives: drives) }
+        .sheet(isPresented: Binding(get: { model.common != nil }, set: { if !$0 { model.common = nil } })) { CommonView(model: model) }
     }
 
     /// Where you are and how much is there, under the title (as in Finder).
@@ -118,6 +119,10 @@ struct MainToolbar: ToolbarContent {
                 Label(model.openedOrder != nil ? L("sort.opened") : L("sort.by"), systemImage: "arrow.up.arrow.down")
             }
             .help(L("sort.by"))
+            // Range sliders over the choices (size, length, date, height).
+            Toggle(isOn: $model.showRanges) { Label(L("ranges.toggle"), systemImage: "chart.bar.xaxis") }
+                .toggleStyle(.button)
+                .help(L("ranges.toggle.help"))
             Menu {
                 Button { model.startSweep() } label: { Label(L("sweep.menu"), systemImage: "questionmark.square.dashed") }
                     .disabled(model.results.isEmpty)
@@ -174,6 +179,10 @@ struct TopArea: View {
             }
             .frame(height: min(choicesHeight, 260))
             .onPreferenceChange(ChoicesHeightKey.self) { choicesHeight = $0 }
+            if model.showRanges {
+                Divider().padding(.horizontal, 10)
+                RangesBar(model: model)
+            }
         }
         .background(Color(nsColor: .windowBackgroundColor))
     }
