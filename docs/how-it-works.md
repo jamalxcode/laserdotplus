@@ -49,7 +49,30 @@
   captures). Review mode covers the files area and a toolbar with the place's name, the view picker, Review, the size
   slider, sort and a search box.
 - **Views:** list (`Table`, the engine sorts), thumbnails (`LazyVGrid`; videos scrub), contact sheet (eight frames per
-  video, `FrameStrip`), timeline (the loaded results by month of their modified date). ⌘1–⌘4.
+  video, `FrameStrip`), groups (`GroupsView`: the engine's `groups` call puts the whole search, not just the loaded
+  page, under headings — month, year, folder, kind, resolution, artist, album, camera, genre or file type — with
+  count and size and the first 24 files of each; a heading folds; Show All adds the group's word to the search and
+  switches to the list; selection and arrows follow the open groups' files, `LibraryModel.shownHits`). ⌘1–⌘4. A
+  saved "timeline" view opens as groups.
+- **Detail links** (0.1.37): the engine's `details` rows carry a `filter` (`codec:h264`, `res:4k`,
+  `duration:118..122`, `width:… height:…`, `camera:"…"`, `taken:2024-03-02`, `lat:… lon:…`, `created:…`,
+  `column:"…"`…); the side panel draws those values as links (`DetailLink`): a click searches for that alone, ⌘-click
+  adds it to the search. The Where row links to `in:"<folder>"`. A test checks every link finds its own file.
+- **Folder summary** (`folder_summary`): a folder selected, the side panel shows its files and folders, size, kinds,
+  date range, main cameras/artists/albums/authors/genres (two files or more, four at most) and five biggest files —
+  counted from the index in memory (`Store.Within`), nothing read from disk or written.
+- **Related files** (`related`, `RelatedStrip`): up to 8, at most 3 per reason, in this order: pictures in the same
+  folder that look alike (picture fingerprints, 1.5 s at most), the same camera within 3 hours, the same place
+  (±0.003° lat, ±0.004° lon), the same album, the same artist, videos of a minute or more within 2% of its length,
+  then the files beside it by name. Clicking one shows its folder with it selected.
+- **Looks Like This** (`looks_like`, right-click a picture; `LooksBanner`): the place's pictures within a picture
+  fingerprint distance of 16 (Find Duplicates uses 7), closest first, at most 500. Each call fingerprints the
+  pictures not yet known for 8 s, then answers with how many of how many were compared; Keep Looking calls again.
+  Fingerprints are kept exactly as Find Duplicates keeps them (`fpStore`): this Mac's in this Mac's index, a drive's
+  in its signed file on the drive. The results replace the search's until ✕ (any new typing or place also ends it).
+- **Odd Ones Out** (`odd`, Clean Up tab `OddView`): per folder of at least 6 files — a picture, video, song, archive or
+  app among a folder where 85% are another kind; a video whose resolution differs from the one 80% of 5 or more
+  videos share; a file over 100 KB twenty times bigger or smaller than the folder's middle size. Sorted by folder.
 - **Review mode** (⌘R, `ReviewView`): the results one at a time from the selection; ← → move, Space Quick Look,
   K keep (out of the tray), T trash, M move (into the tray), Esc closes.
 - **Clean-up tray** (`LibraryModel.tray`): files marked from review mode or the right-click menu, by action; the bar
@@ -70,11 +93,12 @@
   the app quits, the helper puts the old copy in the Trash, moves the new one in and opens it. Ephemeral session, no
   cookies or cache; nothing about the user or their files is sent. CI checks that no other code uses the network, that
   the helper names no host but github.com, and runs a real download-and-swap against the latest release.
-- **Self-test** (CI): indexes fixtures and a mounted test drive, then search, a filter, each view, details, Trash and
-  Undo, review mode and the tray, with screenshots; it also checks the drive's index is on the drive and that nothing
+- **Self-test** (CI): indexes fixtures and a mounted test drive, then search, a filter, each view, details, a detail
+  link, a folder's summary, related files, Looks Like This, Odd Ones Out, Trash and Undo, review mode and the tray,
+  with screenshots; it also checks the drive's index is on the drive and that nothing
   in this Mac's data folder names the drive's file.
 
-- **Drag to select** (`Marquee.swift`): in the grid, contact sheet and timeline a box drawn over the tiles selects
+- **Drag to select** (`Marquee.swift`): in the grid, contact sheet and groups a box drawn over the tiles selects
   what it touches, live (⌘/⇧ add); a drag that starts on a selected file drags it out instead.
 
 - **A drive not ready yet** (`DrivesModel.isWaiting`: its index opening, first indexing, or busy) shows an hourglass

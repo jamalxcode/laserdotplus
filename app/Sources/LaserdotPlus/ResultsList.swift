@@ -97,6 +97,9 @@ struct FileMenu: View {
         if n == 1, let h = hits.first {
             Button(L("action.rename")) { model.renamePrompt(h, undo: undo) }
             Button(L("action.similar")) { model.findSimilar(h) }
+            if h.kind == "image" {
+                Button(L("action.looksLike")) { model.looksLike(h) }
+            }
         }
         Button(L("action.quickLook")) { model.quickLook(hits) }
         Divider()

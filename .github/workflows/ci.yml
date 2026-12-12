@@ -173,9 +173,11 @@ jobs:
         run: |
           fx="$(mktemp -d)/fixtures"
           mkdir -p "$fx/Trips/2023" "$fx/Trips/2024" "$fx/Photos" "$fx/Films" "$fx/Docs"
-          for i in 1 2 3 4; do sips -z $((200 + i * 40)) $((300 + i * 40)) app/Resources/AppIcon.png --out "$fx/Photos/IMG_000$i.png" >/dev/null; done
+          for i in 1 2 3 4 5; do sips -z $((200 + i * 40)) $((300 + i * 40)) app/Resources/AppIcon.png --out "$fx/Photos/IMG_000$i.png" >/dev/null; done
           sips -s format jpeg -z 256 256 app/Resources/AppIcon.png --out "$fx/Photos/beach trip.jpg" >/dev/null
           cp internal/media/testdata/dupes/clip.mp4 "$fx/Films/VID_2034.mp4"
+          # A video among the photos: Clean Up ▸ Odd Ones Out finds it.
+          cp internal/media/testdata/av1.mp4 "$fx/Photos/MOV_0001.mp4"
           cp internal/media/testdata/pal.mkv "$fx/Films/reel.mkv"
           echo rome > "$fx/Trips/2023/rome trip.txt"
           echo paris > "$fx/Trips/2024/paris trip.txt"
@@ -199,7 +201,7 @@ jobs:
           LASERDOT_SELFTEST="$out" LASERDOT_SELFTEST_FOLDER="$fx" "app/build/Laserdot+.app/Contents/MacOS/LaserdotPlus" > app.log 2>&1 &
           app=$!
           # A run that hangs is sampled (where every thread is stuck), then stopped.
-          for i in $(seq 1 340); do kill -0 "$app" 2>/dev/null || break; sleep 1; done
+          for i in $(seq 1 400); do kill -0 "$app" 2>/dev/null || break; sleep 1; done
           if kill -0 "$app" 2>/dev/null; then
             echo "::error::Laserdot+ hung — where its threads are:"
             sample "$app" 3 2>/dev/null | head -400 || true

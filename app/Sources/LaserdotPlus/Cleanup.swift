@@ -24,7 +24,7 @@ func moreRows(_ total: Int) -> some View {
     }
 }
 
-enum CleanupTab: String, CaseIterable { case duplicates, junk, bigOld, space, broken, unwanted }
+enum CleanupTab: String, CaseIterable { case duplicates, junk, bigOld, space, broken, unwanted, odd }
 
 /// Junk: found by the engine walking the place's folders (junk is never
 /// indexed, so no search finds it).
@@ -221,10 +221,11 @@ struct CleanupView: View {
                 Text(L("space.title")).tag(CleanupTab.space)
                 Text(L("broken.short")).tag(CleanupTab.broken)
                 Text(L("unwanted.short")).tag(CleanupTab.unwanted)
+                Text(L("odd.short")).tag(CleanupTab.odd)
             }
             .pickerStyle(.segmented)
             .labelsHidden()
-            .frame(maxWidth: 680)
+            .frame(maxWidth: 760)
             .padding(.top, 10)
             switch model.cleanupTab {
             case .duplicates: DuplicatesView(model: model, dupes: model.dupes)
@@ -237,6 +238,8 @@ struct CleanupView: View {
             case .unwanted:
                 UnwantedView(model: model, unwanted: model.unwanted, row: { p, s, n, c, t in AnyView(row(path: p, size: s, note: n, chosen: c, isDir: false, toggle: t)) },
                              footer: { c, b, t in AnyView(footer(count: c, bytes: b, trash: t)) })
+            case .odd:
+                OddView(model: model, odd: model.odd, footer: { c, b, t in AnyView(footer(count: c, bytes: b, trash: t)) })
             }
         }
         .background(Color(nsColor: .windowBackgroundColor))

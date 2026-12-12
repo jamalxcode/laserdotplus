@@ -192,8 +192,6 @@
 "refine.size.huge" = "أكثر من ١ غ.ب";
 "refine.remove" = "إزالة %@ من البحث";
 "view.sheet" = "ورقة لقطات";
-"view.timeline" = "خط زمني";
-"timeline.month" = "%d ملفات · %@";
 "review.start" = "مراجعة";
 "review.position" = "%d من %llu";
 "review.done" = "تم";

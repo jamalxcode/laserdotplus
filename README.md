@@ -11,13 +11,18 @@ plugged in. See what a file is when its name doesn't say, clear out junk, and re
   video, its tracks, languages and subtitles, a photo's camera and place, a document's author, a spreadsheet's
   columns, every date the file carries — and a bottom bar with its full path. Drag the edges to resize.
 - **Four ways to look:** a list with sortable columns, big thumbnails (videos flip through under the pointer), a
-  contact sheet (a strip of frames per video, to tell films apart at a glance) and a timeline by month.
+  contact sheet (a strip of frames per video, to tell films apart at a glance) and groups — by month, folder, kind,
+  resolution, camera, artist, album… each with how many files and how much space, folded with a click.
+- **Browse by what files share:** click any detail in the side panel (a camera, an album, a codec, a date, a place) to
+  see every file like it; select a folder to see what's in it; related files under the preview (the same shoot, the
+  same album, pictures that look alike); and **Looks Like This** for any picture.
 - **Review, one file at a time:** K keeps it, T moves it to the Trash at once (Edit ▸ Undo brings it back), Space
   plays a video right in the window, M marks it to move later, ← → step back and forth.
 - **What Is This?** goes through the files whose names say nothing (`IMG_1234`, `Untitled`…) and suggests a name from
   what is inside; R renames.
 - **Clean Up:** duplicates (exact copies, similar pictures, re-encoded videos — only the big files if you like, shown
-  as they are found), junk, big and old files, broken files and probably-unwanted ones. Nothing moves until you
+  as they are found), junk, big and old files, broken files, probably-unwanted ones and odd ones out (a video among
+  photos, an SD video among 4K ones). Nothing moves until you
   confirm after a preview; files go to the Trash, and Undo puts them back.
 - **A search that helps:** plain words find names and what is inside files (an artist, an album, a camera…), the
   letters that matched in bold and a note saying why a file is there; size and length in words ("over 1 gb", "longer

@@ -56,6 +56,12 @@ struct DetailsView: View {
                 if h.kind == "video" {
                     Storyboard(path: h.path)
                 }
+                if h.isDir, let s = model.folderSummary, s.path == h.path {
+                    FolderSummaryView(model: model, summary: s)
+                }
+                if !h.isDir, !model.related.isEmpty {
+                    RelatedStrip(model: model, items: model.related)
+                }
                 if let d = model.details, d.path == h.path {
                     // The dates are in the facts above (the owner: they must show).
                     ForEach(d.sections.filter { $0.id != "dates" }, id: \.id) { s in section(s) }
@@ -94,13 +100,16 @@ struct DetailsView: View {
         let loaded = model.details.flatMap { $0.path == h.path ? $0 : nil }
         let dates = loaded?.sections.first { $0.id == "dates" }?.rows ?? []
         let date = { (key: String) in dates.first { $0.key == key }?.value }
+        let link = { (key: String) in dates.first { $0.key == key }?.filter }
         return Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 5) {
             row(L("details.kind"), kindText(h.kind))
             if !h.isDir { row(L("details.size"), bytesText(h.size)) }
-            row(L("details.where"), whereText(h.path))
+            row(L("details.where"), whereText(h.path), filter: LibraryModel.inFolder((h.path as NSString).deletingLastPathComponent))
             Divider().gridCellColumns(2)
-            row(L("details.key.dates.created"), date("dates.created") ?? (h.created > 0 ? dateText(h.created) : L("details.notRecorded")))
-            row(L("details.key.dates.modified"), date("dates.modified") ?? (h.modified > 0 ? dateText(h.modified) : "…"))
+            row(L("details.key.dates.created"), date("dates.created") ?? (h.created > 0 ? dateText(h.created) : L("details.notRecorded")),
+                filter: link("dates.created"))
+            row(L("details.key.dates.modified"), date("dates.modified") ?? (h.modified > 0 ? dateText(h.modified) : "…"),
+                filter: link("dates.modified"))
             if loaded != nil {
                 row(L("details.key.dates.opened"), date("dates.opened") ?? L("details.notRecorded"))
                 row(L("details.key.dates.added"), date("dates.added") ?? L("details.notRecorded"))
@@ -114,18 +123,26 @@ struct DetailsView: View {
             Text(title("details.section." + s.id, s.id)).font(.headline)
             Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 4) {
                 ForEach(Array(s.rows.enumerated()), id: \.offset) { _, r in
-                    row(title("details.key." + r.key, r.key), value(r.value))
+                    row(title("details.key." + r.key, r.key), value(r.value), filter: r.filter)
                 }
             }
         }
         .padding(.top, 4)
     }
 
-    private func row(_ label: String, _ value: String) -> some View {
+    private func row(_ label: String, _ value: String, filter: String? = nil) -> some View {
         GridRow {
             // Titles bigger and bolder, so they show (the owner).
             Text(label).font(.callout.weight(.semibold)).foregroundStyle(.primary).gridColumnAlignment(.trailing)
-            Text(value).font(.callout).foregroundStyle(.secondary).textSelection(.enabled).lineLimit(3)
+            if let filter, !filter.isEmpty {
+                // A detail is a link: the files that share it (⌘-click adds it
+                // to the search instead).
+                DetailLink(text: value) {
+                    model.follow(filter, adding: NSEvent.modifierFlags.contains(.command))
+                }
+            } else {
+                Text(value).font(.callout).foregroundStyle(.secondary).textSelection(.enabled).lineLimit(3)
+            }
         }
     }
 
@@ -135,6 +152,23 @@ struct DetailsView: View {
     }
 
     private func value(_ v: String) -> String { v == "yes" ? L("details.yes") : v }
+}
+
+/// A detail that finds more files like it: underlined when the pointer is on it.
+struct DetailLink: View {
+    let text: String
+    let action: () -> Void
+    @State private var hover = false
+
+    var body: some View {
+        Button(action: action) {
+            Text(text).font(.callout).foregroundStyle(hover ? Color.accentColor : Color.secondary)
+                .underline(hover).lineLimit(3).multilineTextAlignment(.leading)
+        }
+        .buttonStyle(.plain)
+        .onHover { hover = $0 }
+        .help(L("details.link.help"))
+    }
 }
 
 /// Twelve frames across a video, to tell what it is at a glance (frames are

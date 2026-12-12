@@ -82,6 +82,9 @@ The ideas offered while designing Laserdot+, the owner's answers, and where each
     *Done 0.1.36.*
 48. **Word completion: the rest of the word in grey, Tab or → fills it in** [asked for: "i especailly like word
     completing…"]. *Done 0.1.36.*
+49. **Browsing and discovering: details as links, groups, what's in this folder, odd ones out, related files, looks
+    like this** [chosen: "do 1 4 8 11 14 15" of twenty, after the owner asked for the list to be critiqued]. *Done
+    0.1.37.* Groups replaced the timeline (grouping by month is one of its choices).
 
 ## To do later
 

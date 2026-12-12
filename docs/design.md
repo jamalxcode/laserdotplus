@@ -52,13 +52,14 @@ Tools ▸ Compare Places (only on A, only on B, on both). Click, ⌘-click, ⇧-
 
 - 0.1.0: Phase 1 complete; from Phase 2 the contact sheet, timeline, review mode and the clean-up tray (brought
   forward from Phase 3, since review mode feeds it).
+- 0.1.37: browsing — details as links, groups, a folder's summary, related files, Looks Like This, Odd Ones Out.
 - Next: folder covers, tabs, places (GPS groups), saved views (on their drive); then Phase 3.
 
 ## Phases
 
 1. **The window** (0.1): sidebar with places, drives and filters; list and thumbnails; details panel with storyboard;
    Open, Show in Finder, Copy Path, Quick Look, Move to Trash with Undo; drives indexed by themselves; the privacy rules.
-2. **Review:** contact sheet, timeline, places (GPS groups), folder covers, review mode (← → with keep/trash/move
+2. **Review:** contact sheet, groups (by month, folder, kind, camera… — replaced the timeline in 0.1.37), places (GPS groups), folder covers, review mode (← → with keep/trash/move
    keys into a tray), saved views and tabs (stored on their drive).
 3. **Clean-up:** junk finder, names that say nothing + suggested names from the file's details, smarter duplicates
    (whole folders, the same film in several qualities, photo bursts, songs), the clean-up tray (dry run, one

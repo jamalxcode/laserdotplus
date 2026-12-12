@@ -81,6 +81,12 @@ final class EngineTests: XCTestCase {
         XCTAssertEqual(
             try wire(.compare(request: Wire.CompareRequest(a: "local", b: "Archive", scope: "", mode: "only_a", limit: 9))),
             #"{"op":"compare","request":{"a":"local","b":"Archive","limit":9,"mode":"only_a","scope":""}}"#)
+        // Browsing (0.1.37).
+        XCTAssertEqual(try wire(.groups(query: "kind:video", by: "month", per: 24)), #"{"by":"month","limit":24,"op":"groups","query":"kind:video"}"#)
+        XCTAssertEqual(try wire(.folderSummary(path: "/a")), #"{"op":"folder_summary","path":"/a"}"#)
+        XCTAssertEqual(try wire(.odd(place: "local")), #"{"op":"odd","place":"local"}"#)
+        XCTAssertEqual(try wire(.related(path: "/a")), #"{"op":"related","path":"/a"}"#)
+        XCTAssertEqual(try wire(.looksLike(path: "/a", place: "")), #"{"op":"looks_like","path":"/a","place":""}"#)
     }
 
     /// Results in the Rust shapes decode (serde's tagged enums included).
@@ -110,6 +116,17 @@ final class EngineTests: XCTestCase {
         XCTAssertEqual(hit.match, [0 ..< 4])
         XCTAssertEqual(hit.whyField, "artist")
         XCTAssertEqual(hit.whyValue, "fairouz")
+        // An odd one out: the file, and why.
+        let odd = try d.decode(Wire.Tagged.self, from: Data("""
+            {"path":"/p/clip.mp4","name":"clip.mp4","kind":"video","size":1,"modified":0,"is_dir":false,"score":0,
+             "typo":false,"reason":"kind","detail":"image","own":"video"}
+            """.utf8))
+        XCTAssertEqual(odd.hit.name, "clip.mp4")
+        XCTAssertEqual(odd.reason, "kind")
+        XCTAssertEqual(odd.detail, "image")
+        // A detail that finds files like it.
+        let row = try d.decode(DetailRow.self, from: Data(#"{"key":"video.codec","value":"H.264","filter":"codec:h264"}"#.utf8))
+        XCTAssertEqual(row.filter, "codec:h264")
     }
 
     func testWithoutADaemonTheEngineReportsUnavailable() throws {
@@ -176,6 +193,14 @@ final class EngineTests: XCTestCase {
         // The path as the engine spells it (/var is /private/var on macOS).
         let pdf = try XCTUnwrap(try engine.search(query: "invoice", limit: 1).hits.first?.path)
         XCTAssertNotNil(engine.similar(path: pdf))
+        // Browsing: groups, a folder's summary, related files, odd ones out.
+        let groups = try engine.groups(query: "kind:document", by: "ext", per: 5)
+        XCTAssertEqual(Set(groups.map(\.label)), ["pdf", "txt"])
+        XCTAssertEqual(groups.reduce(0) { $0 + $1.count }, 2)
+        let folder = (pdf as NSString).deletingLastPathComponent
+        XCTAssertEqual(engine.folderSummary(path: folder)?.files, 2)
+        XCTAssertNotNil(try engine.oddOnesOut(place: ""))
+        _ = engine.related(path: pdf)
         // Sorting is the daemon's.
         let byName = try engine.search(query: "kind:document", limit: 10, sort: .name)
         XCTAssertEqual(byName.hits.map(\.name), ["invoice-march.pdf", "فاتورة ٢٠٢٤.txt"])

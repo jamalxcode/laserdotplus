@@ -141,7 +141,7 @@ final class MouseCatcherView: NSView, NSDraggingSource {
                 drag = .none
                 lastClick = nil
                 model.selectOne(path)
-                model.open(model.results.filter { $0.path == path })
+                model.open(model.shownHits.filter { $0.path == path })
                 return
             }
         }
@@ -159,9 +159,9 @@ final class MouseCatcherView: NSView, NSDraggingSource {
             return
         }
         if flags.contains(.shift), let a = anchor,
-           let ai = model.results.firstIndex(where: { $0.path == a }),
-           let hi = model.results.firstIndex(where: { $0.path == hit }) {
-            model.selection = Set(model.results[min(ai, hi)...max(ai, hi)].map(\.path))
+           let ai = model.shownHits.firstIndex(where: { $0.path == a }),
+           let hi = model.shownHits.firstIndex(where: { $0.path == hit }) {
+            model.selection = Set(model.shownHits[min(ai, hi)...max(ai, hi)].map(\.path))
             drag = .marquee(model.selection)
             return
         }
@@ -276,8 +276,8 @@ final class MouseCatcherView: NSView, NSDraggingSource {
     /// The arrows move the selection, as in Finder's icon view: ← → to the
     /// file before or after, ↑ ↓ to the one above or below.
     func move(_ key: UInt16) {
-        guard let model, !model.results.isEmpty else { return }
-        let paths = model.results.map(\.path)
+        guard let model, !model.shownHits.isEmpty else { return }
+        let paths = model.shownHits.map(\.path)
         let current = anchor.flatMap { model.selection.contains($0) ? $0 : nil } ?? model.selection.first
         guard let cur = current, let i = paths.firstIndex(of: cur) else {
             select(paths[0])

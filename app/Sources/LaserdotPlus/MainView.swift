@@ -89,7 +89,7 @@ struct MainToolbar: ToolbarContent {
                 Label(L("view.list"), systemImage: "list.bullet").tag(ViewMode.list)
                 Label(L("view.grid"), systemImage: "square.grid.2x2").tag(ViewMode.grid)
                 Label(L("view.sheet"), systemImage: "film.stack").tag(ViewMode.sheet)
-                Label(L("view.timeline"), systemImage: "calendar").tag(ViewMode.timeline)
+                Label(L("view.groups"), systemImage: "rectangle.grid.1x2").tag(ViewMode.groups)
             }
             .pickerStyle(.segmented)
             .help(L("menu.view"))
@@ -128,6 +128,7 @@ struct MainToolbar: ToolbarContent {
                 Button { model.openCleanup(.junk) } label: { Label(L("cleanup.junk.menu"), systemImage: "trash.slash") }
                 Button { model.openCleanup(.bigOld) } label: { Label(L("cleanup.bigOld.menu"), systemImage: "externaldrive.badge.timemachine") }
                 Button { model.openCleanup(.space) } label: { Label(L("space.menu"), systemImage: "chart.bar.xaxis") }
+                Button { model.openCleanup(.odd) } label: { Label(L("odd.menu"), systemImage: "puzzlepiece") }
                 Divider()
                 Button { model.showCompare = true } label: { Label(L("compare.menu"), systemImage: "rectangle.split.2x1") }
             } label: {
@@ -227,15 +228,27 @@ struct SearchBox: View {
     }
 }
 
-/// The middle: the files as a list, thumbnails, contact sheet or timeline.
+/// The middle: the files as a list, thumbnails, contact sheet or groups.
 struct FilesArea: View {
     @ObservedObject var model: LibraryModel
     @ObservedObject var drives: DrivesModel
     @Environment(\.undoManager) private var undo
 
     var body: some View {
+        VStack(spacing: 0) {
+            LooksBanner(model: model)
+            files
+        }
+    }
+
+    @ViewBuilder private var files: some View {
         Group {
-            if model.results.isEmpty, case let .drive(name) = model.place, let wait = drives.waiting(named: name) {
+            if model.looks != nil, model.results.isEmpty {
+                // Looks Like This: still comparing, or nothing alike yet.
+                ContentUnavailableView {
+                    Label(model.looks?.running == true ? L("looks.comparing") : L("looks.none"), systemImage: "photo.on.rectangle.angled")
+                }
+            } else if model.results.isEmpty, case let .drive(name) = model.place, let wait = drives.waiting(named: name) {
                 // A chosen drive that is not ready yet: say what it waits for.
                 ContentUnavailableView {
                     Label(name, systemImage: "hourglass")
@@ -261,7 +274,9 @@ struct FilesArea: View {
                 case .list: ResultsList(model: model)
                 case .grid: ResultsGrid(model: model)
                 case .sheet: ContactSheet(model: model)
-                case .timeline: TimelineView(model: model)
+                case .groups:
+                    // Looks Like This shows its pictures as thumbnails.
+                    if model.looks != nil { ResultsGrid(model: model) } else { GroupsView(model: model) }
                 }
             }
         }

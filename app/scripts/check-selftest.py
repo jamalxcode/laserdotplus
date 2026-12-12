@@ -78,8 +78,16 @@ check(r.get("tray_count") == 1 and r.get("review_index") == 2, f"review mode: T 
 check(r.get("external_listed") is True and r.get("external_delete") is True,
       "a file deleted outside Laserdot+ (as in Finder) leaves the list by itself")
 check(r.get("select_all") is True, "Select All selects every file of the place")
-check(len(r.get("months", [])) >= 1, f"the timeline groups files by month (got {r.get('months')})")
-for s in ("list", "filtered", "grid", "sheet", "timeline", "details", "review", "tray", "place", "marquee", "duplicates", "sweep", "dark", "junk", "space", "highlight", "suggest", "relax", "compare"):
+check({"video", "image"} <= set(r.get("group_labels", [])), f"Groups puts the files under their kinds (got {r.get('group_labels')})")
+check(r.get("link_finds_file") is True, f"a detail clicked in the side panel finds files like it (link {r.get('detail_link')!r})")
+check(r.get("summary_files", 0) >= 7 and {"image", "video"} <= set(r.get("summary_kinds", [])),
+      f"a folder selected is summed up (got {r.get('summary_files')} files, kinds {r.get('summary_kinds')})")
+check(any(x.endswith(" looks") for x in r.get("related", [])), f"related files: the pictures beside it that look alike (got {r.get('related')})")
+looks = r.get("looks", [])
+check("IMG_0002.png" in looks and "IMG_0001.png" not in looks and "MOV_0001.mp4" not in looks,
+      f"Looks Like This finds the same picture at other sizes (got {looks}, compared {r.get('looks_checked')})")
+check("MOV_0001.mp4 kind" in r.get("odd", []), f"Odd Ones Out finds the video among the photos (got {r.get('odd')})")
+for s in ("list", "filtered", "grid", "sheet", "groups", "link", "folder", "related", "looks", "odd", "details", "review", "tray", "place", "marquee", "duplicates", "sweep", "dark", "junk", "space", "highlight", "suggest", "relax", "compare"):
     check(s in r.get("screenshots", []), f"screenshot {s} taken")
 
 # Privacy, checked on the real Mac: the drive's index is on the drive, and

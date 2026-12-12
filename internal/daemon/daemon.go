@@ -409,6 +409,16 @@ func (s *Server) handle(req *ipc.Request) ipc.Response {
 		return result(s.ld.Similar(req.Path))
 	case ipc.OpSuggest:
 		return ok(s.ld.Suggest(req.Query, req.Cursor, req.Place))
+	case ipc.OpGroups:
+		return result(s.ld.Groups(req.Query, req.By, req.LimitOr()))
+	case ipc.OpFolderSummary:
+		return result(s.ld.SummarizeFolder(req.Path))
+	case ipc.OpOdd:
+		return result(s.ld.OddOnesOut(req.Place))
+	case ipc.OpRelated:
+		return result(s.ld.Related(req.Path))
+	case ipc.OpLooksLike:
+		return result(s.ld.LooksLike(req.Path, req.Place))
 	case ipc.OpCompare:
 		var cr ipc.CompareRequest
 		if err := json.Unmarshal(req.Request, &cr); err != nil {

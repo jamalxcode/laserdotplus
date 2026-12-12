@@ -6,6 +6,8 @@ import Foundation
 public struct DetailRow: Decodable, Hashable, Sendable {
     public var key: String
     public var value: String
+    /// A search for the files that share this fact (0.1.37): the value is a link.
+    public var filter: String?
 }
 
 public struct DetailSection: Decodable, Hashable, Sendable {

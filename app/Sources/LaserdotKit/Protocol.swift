@@ -63,6 +63,14 @@ public enum DaemonRequest: Encodable, Sendable {
     case suggest(query: String, cursor: Int, place: String)
     /// Two places compared.
     case compare(request: Wire.CompareRequest)
+    /// Browsing (0.1.37): the results of `query` in groups by `by`, `per`
+    /// files in each; what a folder holds; the files of a place that don't
+    /// fit their folder; the files related to one; pictures that look alike.
+    case groups(query: String, by: String, per: Int)
+    case folderSummary(path: String)
+    case odd(place: String)
+    case related(path: String)
+    case looksLike(path: String, place: String)
 
     /// The `op` tag.
     public var op: String {
@@ -105,12 +113,17 @@ public enum DaemonRequest: Encodable, Sendable {
         case .similar: return "similar"
         case .suggest: return "suggest"
         case .compare: return "compare"
+        case .groups: return "groups"
+        case .folderSummary: return "folder_summary"
+        case .odd: return "odd"
+        case .related: return "related"
+        case .looksLike: return "looks_like"
         }
     }
 
     private enum Key: String, CodingKey {
         case op, query, sort, reverse, offset, limit, typo, path, paths, mount, passphrase, options, request, paused
-        case cursor, place
+        case cursor, place, by
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -125,8 +138,17 @@ public enum DaemonRequest: Encodable, Sendable {
             try c.encode(limit, forKey: .limit)
             try c.encode(typo, forKey: .typo)
         case let .index(path), let .details(path), let .junk(path), let .touched(path), let .junkIndexed(path),
-             let .similar(path):
+             let .similar(path), let .folderSummary(path), let .related(path):
             try c.encode(path, forKey: .path)
+        case let .groups(query, by, per):
+            try c.encode(query, forKey: .query)
+            try c.encode(by, forKey: .by)
+            try c.encode(per, forKey: .limit)
+        case let .odd(place):
+            try c.encode(place, forKey: .place)
+        case let .looksLike(path, place):
+            try c.encode(path, forKey: .path)
+            try c.encode(place, forKey: .place)
         case let .driveDelete(mount), let .driveEject(mount),
              let .checksumStatus(mount), let .checksumSave(mount), let .checksumCheck(mount):
             try c.encode(mount, forKey: .mount)

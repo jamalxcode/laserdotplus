@@ -2,7 +2,7 @@ import AppKit
 import LaserdotKit
 import SwiftUI
 
-enum ViewMode: String, CaseIterable { case list, grid, sheet, timeline }
+enum ViewMode: String, CaseIterable { case list, grid, sheet, groups }
 
 /// Where the window looks: everything plugged in, this Mac, or one drive.
 enum Place: Hashable {
@@ -27,7 +27,7 @@ enum Place: Hashable {
 final class LibraryModel: ObservableObject {
     let engine: Engine
 
-    @Published var text = "" { didSet { if text != oldValue { activeView = nil; schedule(); suggestSoon() } } }
+    @Published var text = "" { didSet { if text != oldValue { activeView = nil; looks = nil; schedule(); suggestSoon() } } }
     /// Ways out of a search that found nothing ("Without kind:video: 3").
     @Published private(set) var ways: [Wire.Relax] = []
     /// Suggestions for the word being typed, with counts.
@@ -49,6 +49,7 @@ final class LibraryModel: ObservableObject {
     lazy var space = SpaceModel(engine: engine)
     lazy var broken = BrokenModel(engine: engine)
     lazy var unwanted = UnwantedModel(engine: engine)
+    lazy var odd = OddModel(engine: engine)
     let views = SavedViews()
     /// Which clean-up the Clean Up screen shows.
     @Published var cleanupTab = CleanupTab.duplicates
@@ -75,7 +76,7 @@ final class LibraryModel: ObservableObject {
     /// drive's name is not kept on this Mac (privacy).
     @Published var place: Place = UserDefaults.standard.string(forKey: "place") == "thisMac" ? .thisMac : .everywhere {
         didSet {
-            if place != oldValue { filters = [:]; activeView = nil; schedule(now: true) }
+            if place != oldValue { filters = [:]; activeView = nil; looks = nil; schedule(now: true) }
             switch place {
             case .thisMac: UserDefaults.standard.set("thisMac", forKey: "place")
             default: UserDefaults.standard.set("everywhere", forKey: "place")
@@ -104,9 +105,37 @@ final class LibraryModel: ObservableObject {
     @Published var reverse = UserDefaults.standard.object(forKey: "reverse") as? Bool ?? true {
         didSet { UserDefaults.standard.set(reverse, forKey: "reverse"); if reverse != oldValue { schedule(now: true) } }
     }
-    @Published var viewMode = ViewMode(rawValue: UserDefaults.standard.string(forKey: "viewMode") ?? "") ?? .list {
-        didSet { UserDefaults.standard.set(viewMode.rawValue, forKey: "viewMode") }
+    // The timeline (0.1.36 and before) became Groups, by month among others.
+    @Published var viewMode = ViewMode(rawValue: UserDefaults.standard.string(forKey: "viewMode").map { $0 == "timeline" ? "groups" : $0 } ?? "") ?? .list {
+        didSet {
+            UserDefaults.standard.set(viewMode.rawValue, forKey: "viewMode")
+            if viewMode == .groups, oldValue != .groups { loadHitGroups() }
+        }
     }
+    /// Groups: what the files are grouped by (year, month, folder, kind, res,
+    /// artist…). Kept for this run only.
+    @Published var groupBy = "month" { didSet { if groupBy != oldValue { closedGroups = []; loadHitGroups() } } }
+    @Published private(set) var hitGroups: [HitGroup] = []
+    @Published private(set) var groupsLoading = false
+    /// Headings folded away (by their id).
+    @Published var closedGroups: Set<String> = []
+    private var hitGroupsGen = 0
+    /// The selected folder's summary; the selected file's related files.
+    @Published private(set) var folderSummary: FolderSummary?
+    @Published private(set) var related: [TaggedHit] = []
+    /// Looks Like This: the pictures shown instead of a search's results.
+    struct LooksState {
+        let path: String
+        let name: String
+        var result: LooksResult?
+        var running = true
+        var problem: String?
+    }
+    @Published private(set) var looks: LooksState?
+    /// A file to select once the search shows it (a related file followed).
+    private var pendingSelect: String?
+    private let browseQueue = DispatchQueue(label: "laserdot.browse", qos: .userInitiated)
+    private let infoQueue = DispatchQueue(label: "laserdot.info", qos: .userInitiated)
     @Published var tileSize: Double = UserDefaults.standard.object(forKey: "tileSize") as? Double ?? 160 {
         didSet { UserDefaults.standard.set(tileSize, forKey: "tileSize") }
     }
@@ -695,6 +724,11 @@ final class LibraryModel: ObservableObject {
     }
 
     private func runSearch(keepSelection: Bool) {
+        // Looks Like This shows its own pictures until it is closed.
+        if looks != nil {
+            searching = false
+            return
+        }
         generation += 1
         let gen = generation
         let q = effectiveQuery
@@ -758,7 +792,12 @@ final class LibraryModel: ObservableObject {
                     self.total = 0
                     self.problem = (e as? LaserdotError)?.message ?? e.localizedDescription
                 }
+                if let p = self.pendingSelect, self.results.contains(where: { $0.path == p }) {
+                    self.pendingSelect = nil
+                    self.selectOne(p)
+                }
                 self.loadGroups(q, gen: gen)
+                if self.viewMode == .groups { self.loadHitGroups() }
             }
         }
     }
@@ -859,29 +898,16 @@ final class LibraryModel: ObservableObject {
 
     // MARK: selection
 
-    /// The results by month of their date (modified), newest first.
-    var months: [MonthGroup] {
-        let f = DateFormatter()
-        f.setLocalizedDateFormatFromTemplate("MMMM yyyy")
-        var order: [String] = []
-        var groups: [String: [IndexedHit]] = [:]
-        let cal = Calendar.current
-        for (i, h) in results.enumerated() {
-            let d = Date(timeIntervalSince1970: TimeInterval(h.modified))
-            let c = cal.dateComponents([.year, .month], from: d)
-            let key = String(format: "%04d-%02d", c.year ?? 0, c.month ?? 0)
-            if groups[key] == nil { order.append(key) }
-            groups[key, default: []].append(IndexedHit(index: i, hit: h))
-        }
-        return order.sorted(by: >).map { key in
-            let items = groups[key] ?? []
-            let d = Date(timeIntervalSince1970: TimeInterval(items.first?.hit.modified ?? 0))
-            return MonthGroup(id: key, title: f.string(from: d), items: items, bytes: items.reduce(0) { $0 + $1.hit.size })
-        }
+    /// The files on screen, in their order: the results, or in Groups the
+    /// groups' files (open headings only).
+    var shownHits: [Hit] {
+        guard viewMode == .groups, looks == nil else { return results }
+        var seen = Set<String>()
+        return hitGroups.filter { !closedGroups.contains($0.id) }.flatMap(\.files).filter { seen.insert($0.path).inserted }
     }
 
     var selectedHits: [Hit] {
-        let hits = results.filter { selection.contains($0.path) }
+        let hits = shownHits.filter { selection.contains($0.path) }
         if hits.isEmpty, let x = extraSelected, selection == [x.path] { return [x] }
         return hits
     }
@@ -909,11 +935,24 @@ final class LibraryModel: ObservableObject {
     }
 
     private func selectionChanged() {
+        folderSummary = nil
+        related = []
         guard selection.count == 1, let path = selection.first else {
             details = nil
             return
         }
         let engine = self.engine
+        let isDir = selectedHits.first?.isDir ?? false
+        infoQueue.async { [weak self] in
+            guard DispatchQueue.main.sync(execute: { self?.selection == [path] }) else { return }
+            let summary = isDir ? engine.folderSummary(path: path) : nil
+            let related = isDir ? [] : engine.related(path: path)
+            DispatchQueue.main.async {
+                guard let self, self.selection == [path] else { return }
+                self.folderSummary = summary
+                self.related = related
+            }
+        }
         detailsQueue.async { [weak self] in
             // A connection that broke (the engine was busy, restarted…) is
             // remade on the next try: a hiccup must not leave the panel empty.
@@ -933,7 +972,7 @@ final class LibraryModel: ObservableObject {
     /// The files an action applies to: the selection, or the one clicked
     /// when it is not part of it (as in Finder).
     func targets(_ clicked: String?) -> [Hit] {
-        if let c = clicked, !selection.contains(c) { return results.filter { $0.path == c } }
+        if let c = clicked, !selection.contains(c) { return shownHits.filter { $0.path == c } }
         return selectedHits
     }
 
@@ -1301,4 +1340,117 @@ enum TrayAction: String { case trash, move }
 struct TrayItem {
     let hit: Hit
     let action: TrayAction
+}
+
+// MARK: browsing (0.1.37)
+
+extension LibraryModel {
+    /// The place as the engine names it: "" everywhere, "local", a drive.
+    var placeName: String {
+        switch place {
+        case .everywhere: return ""
+        case .thisMac: return "local"
+        case let .drive(name): return name
+        }
+    }
+
+    /// Groups: the results in headings, from the engine (24 files each).
+    func loadHitGroups() {
+        guard looks == nil else { return }
+        hitGroupsGen += 1
+        let gen = hitGroupsGen
+        let (q, by, engine) = (effectiveQuery, groupBy, self.engine)
+        groupsLoading = true
+        browseQueue.async { [weak self] in
+            let g = (try? engine.groups(query: q, by: by, per: 24)) ?? []
+            DispatchQueue.main.async {
+                guard let self, gen == self.hitGroupsGen else { return }
+                self.hitGroups = g
+                self.groupsLoading = false
+            }
+        }
+    }
+
+    /// Show All of a group: its files in the list.
+    func showAll(_ g: HitGroup) {
+        guard !g.token.isEmpty else { return }
+        text = (text.trimmingCharacters(in: .whitespaces) + " " + g.token).trimmingCharacters(in: .whitespaces)
+        closeSuggestions()
+        viewMode = .list
+    }
+
+    /// A detail clicked in the inspector: the files that share it (⌘-click:
+    /// added to the search instead).
+    func follow(_ filter: String, adding: Bool) {
+        if adding {
+            text = (text.trimmingCharacters(in: .whitespaces) + " " + filter).trimmingCharacters(in: .whitespaces)
+        } else {
+            activeView = nil
+            filters = [:]
+            excluded = []
+            text = filter
+        }
+        closeSuggestions()
+        schedule(now: true)
+    }
+
+    /// A search word for a folder: in:"<path>".
+    static func inFolder(_ path: String) -> String {
+        "in:\"" + path.replacingOccurrences(of: "\"", with: "\\\"") + "\""
+    }
+
+    /// A related file followed: its folder, with it selected.
+    func show(_ h: Hit) {
+        looks = nil
+        switch place {
+        case .thisMac where h.volume != nil: place = .everywhere
+        case let .drive(name) where h.volume != name: place = .everywhere
+        default: break
+        }
+        pendingSelect = h.path
+        follow(Self.inFolder((h.path as NSString).deletingLastPathComponent), adding: false)
+    }
+
+    /// Looks Like This: pictures that look like h, in the place.
+    func looksLike(_ h: Hit) {
+        looks = LooksState(path: h.path, name: h.name)
+        results = []
+        total = 0
+        selection = []
+        runLooks()
+    }
+
+    /// Read more pictures (each call compares more of them).
+    func keepLooking() {
+        guard looks?.running == false else { return }
+        looks?.running = true
+        looks?.problem = nil
+        runLooks()
+    }
+
+    func closeLooks() {
+        guard looks != nil else { return }
+        looks = nil
+        schedule(now: true)
+    }
+
+    private func runLooks() {
+        guard let l = looks else { return }
+        let (engine, path, place) = (self.engine, l.path, placeName)
+        browseQueue.async { [weak self] in
+            let r = Result { try engine.looksLike(path: path, place: place) }
+            DispatchQueue.main.async {
+                guard let self, self.looks?.path == path else { return }
+                switch r {
+                case let .success(res):
+                    self.looks?.result = res
+                    self.results = res.hits.map(\.hit)
+                    self.total = UInt64(res.hits.count)
+                case let .failure(e):
+                    self.looks?.problem = (e as? LaserdotError)?.message ?? e.localizedDescription
+                }
+                self.looks?.running = false
+            }
+        }
+    }
 }

@@ -36,7 +36,7 @@ final class SelfTestRunner {
     func run() {
         // A hard stop: a stuck step still writes the report (a run-loop
         // timer in the common modes, so it fires during mouse tracking too).
-        let stop = Timer(timeInterval: 280, repeats: false) { [weak self] _ in self?.finish("timed out") }
+        let stop = Timer(timeInterval: 340, repeats: false) { [weak self] _ in self?.finish("timed out") }
         RunLoop.main.add(stop, forMode: .common)
         waitFor(60, { self.model.status?.running == true }) { ok in
             guard ok else { return self.finish("the engine did not start") }
@@ -221,12 +221,17 @@ final class SelfTestRunner {
                     self.model.viewMode = .sheet
                     self.after(3) {
                         self.shot("sheet")
-                        self.model.viewMode = .timeline
-                        self.after(2) {
-                            self.shot("timeline")
-                            self.report["months"] = self.model.months.map(\.title)
-                            self.model.viewMode = .list
-                            self.details()
+                        // Groups (0.1.37): the files under headings, by kind.
+                        self.model.groupBy = "kind"
+                        self.model.viewMode = .groups
+                        self.waitFor(15, { !self.model.groupsLoading && !self.model.hitGroups.isEmpty }) { _ in
+                            self.after(2) {
+                                self.shot("groups")
+                                self.report["group_labels"] = self.model.hitGroups.map(\.label)
+                                self.model.viewMode = .list
+                                self.model.groupBy = "month"
+                                self.details()
+                            }
                         }
                     }
                     }
@@ -246,8 +251,68 @@ final class SelfTestRunner {
                 self.report["dates_keys"] = self.model.details?.sections.first { $0.id == "dates" }?.rows.map(\.key) ?? []
                 self.after(3) { // the storyboard's frames
                     self.shot("details")
-                    self.trash()
+                    self.browse(v)
                 }
+            }
+        }
+    }
+
+    /// Browsing (0.1.37): a detail followed, a folder summed up, the files
+    /// related to a picture, pictures that look like it, the odd ones out.
+    private func browse(_ video: Hit) {
+        let rows = model.details?.sections.filter { $0.id != "dates" }.flatMap(\.rows) ?? []
+        let link = rows.first { $0.key == "video.codec" }?.filter ?? rows.first { $0.filter != nil }?.filter ?? ""
+        report["detail_link"] = link
+        model.follow(link, adding: false)
+        waitFor(10, { self.model.text == link && !self.model.searching && self.model.results.contains { $0.path == video.path } }) { ok in
+            self.report["link_finds_file"] = ok && !link.isEmpty
+            self.shot("link")
+            self.model.text = ""
+            self.waitFor(10, { !self.model.searching && self.model.results.contains { $0.isDir && $0.name == "Photos" } }) { _ in
+                guard let photos = self.model.results.first(where: { $0.isDir && $0.name == "Photos" }) else { return self.trash() }
+                self.model.selectOne(photos.path)
+                self.waitFor(10, { self.model.folderSummary?.path == photos.path }) { _ in
+                    self.report["summary_files"] = Int(self.model.folderSummary?.files ?? 0)
+                    self.report["summary_kinds"] = self.model.folderSummary?.kinds.map(\.kind) ?? []
+                    self.after(1) {
+                        self.shot("folder")
+                        self.related()
+                    }
+                }
+            }
+        }
+    }
+
+    private func related() {
+        guard let img = model.results.first(where: { $0.name == "IMG_0001.png" }) else { return odd() }
+        model.selectOne(img.path)
+        waitFor(15, { !self.model.related.isEmpty }) { _ in
+            self.report["related"] = self.model.related.map { $0.hit.name + " " + $0.reason }
+            self.after(2) {
+                self.shot("related")
+                self.model.looksLike(img)
+                self.waitFor(30, { self.model.looks?.running == false }) { _ in
+                    self.report["looks"] = self.model.results.map(\.name)
+                    self.report["looks_checked"] = Int(self.model.looks?.result?.checked ?? 0)
+                    self.after(2) {
+                        self.shot("looks")
+                        self.model.closeLooks()
+                        self.odd()
+                    }
+                }
+            }
+        }
+    }
+
+    private func odd() {
+        model.openCleanup(.odd)
+        model.odd.scan(place: "")
+        waitFor(20, { self.model.odd.phase == .done }) { _ in
+            self.report["odd"] = self.model.odd.items.map { $0.hit.name + " " + $0.reason }
+            self.after(1) {
+                self.shot("odd")
+                self.model.showDupes = false
+                self.waitFor(10, { !self.model.searching && self.model.results.count >= 8 }) { _ in self.trash() }
             }
         }
     }

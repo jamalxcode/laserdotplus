@@ -33,7 +33,7 @@ struct LaserdotPlusApp: App {
                 Button(L("view.list")) { delegate.model.viewMode = .list }.keyboardShortcut("1")
                 Button(L("view.grid")) { delegate.model.viewMode = .grid }.keyboardShortcut("2")
                 Button(L("view.sheet")) { delegate.model.viewMode = .sheet }.keyboardShortcut("3")
-                Button(L("view.timeline")) { delegate.model.viewMode = .timeline }.keyboardShortcut("4")
+                Button(L("view.groups")) { delegate.model.viewMode = .groups }.keyboardShortcut("4")
                 Divider()
                 Button(L("inspector.toggle")) { delegate.model.showInspector.toggle() }
                     .keyboardShortcut("i", modifiers: [.command, .option])
@@ -51,6 +51,7 @@ struct LaserdotPlusApp: App {
                 Button(L("space.menu")) { delegate.model.openCleanup(.space) }.keyboardShortcut("s", modifiers: [.command, .shift])
                 Button(L("broken.title")) { delegate.model.openCleanup(.broken) }
                 Button(L("unwanted.title")) { delegate.model.openCleanup(.unwanted) }
+                Button(L("odd.title")) { delegate.model.openCleanup(.odd) }
                 Divider()
                 Button(L("compare.menu")) { delegate.model.showCompare = true }
             }

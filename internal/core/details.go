@@ -6,6 +6,7 @@ package core
 
 import (
 	"fmt"
+	"math"
 	"os"
 	"path/filepath"
 	"strings"
@@ -13,6 +14,7 @@ import (
 
 	"github.com/jamalxcode/laserdotplus/internal/fold"
 	"github.com/jamalxcode/laserdotplus/internal/media"
+	"github.com/jamalxcode/laserdotplus/internal/query"
 	"github.com/jamalxcode/laserdotplus/internal/scan"
 )
 
@@ -20,6 +22,9 @@ import (
 type DetailRow struct {
 	Key   string `json:"key"`
 	Value string `json:"value"`
+	// Filter: a search for the files that share this fact (camera:"sony
+	// a7 iii", duration:58..62…); the window makes the value a link (0.1.37).
+	Filter string `json:"filter,omitempty"`
 }
 
 // DetailSection groups facts: general, video, audio, subtitles, tags, photo, data.
@@ -56,6 +61,7 @@ func (ld *Laserdot) Details(path string) (*FileDetails, error) {
 	}
 	if st, rec := media.Probe(path, kind, ext, size); st == media.ProbeOK && rec != nil {
 		fd.Sections = detailSections(rec)
+		linkRows(fd.Sections, rec)
 	}
 	fd.Sections = append(datesSection(path), fd.Sections...)
 	return fd, nil
@@ -73,11 +79,18 @@ func datesSection(path string) []DetailSection {
 	var rows []DetailRow
 	add := func(key string, v int64) {
 		if v > 0 {
-			rows = append(rows, DetailRow{key, time.Unix(v, 0).Local().Format("2006-01-02 15:04")})
+			rows = append(rows, DetailRow{Key: key, Value: time.Unix(v, 0).Local().Format("2006-01-02 15:04")})
+		}
+	}
+	link := func(filter string, v int64) {
+		if v > 0 && len(rows) > 0 {
+			rows[len(rows)-1].Filter = filter + ":" + time.Unix(v, 0).Local().Format("2006-01-02")
 		}
 	}
 	add("dates.created", t.Created)
+	link("created", t.Created)
 	add("dates.modified", t.Modified)
+	link("modified", t.Modified)
 	add("dates.opened", t.Opened)
 	add("dates.added", t.Added)
 	if t.Changed != t.Modified {
@@ -98,7 +111,7 @@ func detailSections(r *media.Record) []DetailSection {
 	}
 	row := func(rows *[]DetailRow, key, value string) {
 		if v := strings.TrimSpace(value); v != "" && v != "0" {
-			*rows = append(*rows, DetailRow{key, v})
+			*rows = append(*rows, DetailRow{Key: key, Value: v})
 		}
 	}
 	var general []DetailRow
@@ -221,7 +234,8 @@ func detailSections(r *media.Record) []DetailSection {
 			if i < len(d.Types) {
 				t = d.Types[i]
 			}
-			rows = append(rows, DetailRow{"data.column", strings.TrimSpace(c + "  ·  " + t)})
+			rows = append(rows, DetailRow{Key: "data.column", Value: strings.TrimSpace(c + "  ·  " + t),
+				Filter: "column:" + quoteValue(fold.Fold(c))})
 		}
 		add("data", rows)
 	}
@@ -277,4 +291,92 @@ func hdrName(h, dv uint8) string {
 		parts = append(parts, "HLG")
 	}
 	return strings.Join(parts, ", ")
+}
+
+// linkRows gives the facts that other files can share a search for them
+// (the owner's "click any detail to see more like it"). Each is ordinary
+// query language; a test checks every one finds the file itself.
+func linkRows(sections []DetailSection, r *media.Record) {
+	text := func(key, v string) string {
+		if v = strings.TrimSpace(fold.Fold(v)); v == "" {
+			return ""
+		}
+		return key + ":" + quoteValue(v)
+	}
+	var video, audio *media.Track
+	if vs := r.TracksOf(media.TrackVideo); len(vs) > 0 {
+		video = vs[0]
+	}
+	if as := r.TracksOf(media.TrackAudio); len(as) > 0 {
+		audio = as[0]
+	}
+	for si := range sections {
+		for ri := range sections[si].Rows {
+			row := &sections[si].Rows[ri]
+			switch row.Key {
+			case "general.duration":
+				d := float64(r.DurationMS) / 1000
+				spread := math.Max(d*0.02, 1)
+				row.Filter = fmt.Sprintf("duration:%s..%s", secs(math.Max(d-spread, 0)), secs(d+spread))
+			case "general.dimensions":
+				row.Filter = fmt.Sprintf("width:%d height:%d", r.Width, r.Height)
+			case "video.codec":
+				if video != nil && si == firstSection(sections, "video") {
+					row.Filter = text("codec", video.Codec)
+				}
+			case "video.resolution":
+				if video != nil && si == firstSection(sections, "video") {
+					row.Filter = "res:" + resClass(video.Width, video.Height)
+				}
+			case "audio.codec":
+				if audio != nil && si == firstSection(sections, "audio") {
+					row.Filter = text("acodec", audio.Codec)
+				}
+			case "audio.language":
+				if audio != nil && si == firstSection(sections, "audio") {
+					row.Filter = text("lang", audio.Lang)
+				}
+			case "tags.title":
+				row.Filter = text("title", r.Tags.Title)
+			case "tags.artist":
+				row.Filter = text("artist", r.Tags.Artist)
+			case "tags.album":
+				row.Filter = text("album", r.Tags.Album)
+			case "tags.genre":
+				row.Filter = text("genre", r.Tags.Genre)
+			case "tags.author":
+				row.Filter = text("author", r.Tags.Author)
+			case "tags.software":
+				row.Filter = text("software", r.Tags.Software)
+			case "tags.year":
+				row.Filter = fmt.Sprintf("year:%d", r.Tags.Year)
+			case "photo.camera":
+				row.Filter = text("camera", r.Exif.Camera)
+			case "photo.lens":
+				row.Filter = text("lens", r.Exif.Lens)
+			case "photo.iso":
+				row.Filter = fmt.Sprintf("iso:%d", r.Exif.ISO)
+			case "photo.taken":
+				row.Filter = "taken:" + time.Unix(r.Exif.Taken, 0).UTC().Format("2006-01-02")
+			case "photo.location":
+				// About 300 m around it.
+				row.Filter = fmt.Sprintf("lat:%.4f..%.4f lon:%.4f..%.4f", r.Exif.Lat-0.003, r.Exif.Lat+0.003, r.Exif.Lon-0.004, r.Exif.Lon+0.004)
+			}
+		}
+	}
+}
+
+func firstSection(sections []DetailSection, id string) int {
+	for i, s := range sections {
+		if s.ID == id {
+			return i
+		}
+	}
+	return -1
+}
+
+// resClass: the res: value of a frame (as the index classes it).
+func resClass(w, h uint32) string {
+	b, _ := media.ResBucket(w, h)
+	return query.Res[b]
 }

@@ -461,3 +461,20 @@ engine's own spelling); and the self-test expected a search by type and size, wh
 4 s long, so Find Similar rightly searched by length — but `duration:4..4` was too narrow, so the range became at
 least a second either side. Released as 0.1.36.
 
+## 54. Browsing and discovering (0.1.37)
+
+The owner: "give me 10 more ways to make the app better", then: "i dont want to share anything or export anything,
+privacy is key, give me 20 ideas related to better browisng,. discovering content, finding silmilar, try again, do
+better". Twenty were offered; then: "review the list, critique the proposed features, if weak or redundant, replace
+it with a better one". Weak ones were replaced (some repeated what the choices or Find Similar already do, some only
+reshuffled the same list), and the owner chose: "do 1 4 8 11 14 15".
+
+Done: every detail in the side panel is a link to the files that share it (⌘-click adds it to the search); groups by
+month, year, folder, kind, resolution, artist, album, camera, genre or file type, foldable, each with count and size —
+the timeline became one of its choices rather than a view of its own; a folder's summary in the side panel; Odd Ones
+Out in Clean Up; a strip of related files under the preview, each with its reason; Looks Like This for pictures.
+
+Privacy holds, as the owner asked: nothing is exported or shared. Groups, summaries, odd ones and related files are
+counted from the indexes in memory and only shown in the window. Picture fingerprints for Looks Like This follow the
+duplicate finder's rule: a drive's are kept on the drive, never on this Mac. Nothing is moved unless chosen, and only
+to the Trash.

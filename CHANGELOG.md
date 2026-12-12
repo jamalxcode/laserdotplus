@@ -2,6 +2,25 @@
 
 What's new in each version, in plain words. A new `## x.y.z` section is released when CI passes on main.
 
+## 0.1.37
+
+- **Click a detail to see more like it.** In the side panel, a file's camera, lens, artist, album, codec, resolution,
+  length, size in pixels, dates, place on the map and folder are links: click one to see every file that shares it.
+  ⌘-click adds it to what you have already typed.
+- **Groups replace the timeline** (⌘4): the files under headings by month, year, folder, kind, resolution, artist,
+  album, camera, genre or file type, each with how many files and how much space. Click a heading to fold it; Show
+  All lists all of a group's files.
+- **What's in this folder:** select a folder and the side panel sums it up — how many files and folders, how big, the
+  kinds inside, the dates it spans, its main cameras or artists, and its biggest files. Each line is a link.
+- **Odd Ones Out** (Clean Up and the Tools menu): files that don't fit their folder — a video among photos, an SD
+  video among 4K ones, a file twenty times bigger or smaller than the ones beside it. Nothing is ticked; you choose.
+- **Related files** under the preview: pictures beside it that look alike, photos from the same shoot or place, songs
+  from the same album or artist, videos of the same length, and the files next to it — each saying why. Click one to
+  go to it.
+- **Looks Like This** (right-click a picture): pictures that look like it, wherever they are, closest first. It
+  compares for a few seconds at a time; **Keep Looking** compares more. Pictures already compared are remembered the
+  way Find Duplicates remembers them (a drive's on the drive).
+
 ## 0.1.36
 
 - **Plain words find what is inside files too.** Typing a singer, an album, a song's title, a camera, a lens or an

@@ -121,6 +121,27 @@ func TestProtocol(t *testing.T) {
 	if err := c.Call(&ipc.Request{Op: ipc.OpCompare, Request: json.RawMessage(`{"a":"local","b":"local","mode":"both"}`)}, &cmp); err != nil || cmp.Both != 1 || len(cmp.Files) != 1 {
 		t.Errorf("compare: %+v %v", cmp, err)
 	}
+	// 0.1.37: browsing.
+	var groups []core.Group
+	one := 1
+	if err := c.Call(&ipc.Request{Op: ipc.OpGroups, Query: "-kind:folder", By: "kind", Limit: &one}, &groups); err != nil || len(groups) != 1 || len(groups[0].Files) != 1 {
+		t.Errorf("groups: %+v %v", groups, err)
+	}
+	var sum core.FolderSummary
+	if err := c.Call(&ipc.Request{Op: ipc.OpFolderSummary, Path: filepath.Dir(res.Hits[0].Path)}, &sum); err != nil || sum.Files != 1 {
+		t.Errorf("folder summary: %+v %v", sum, err)
+	}
+	var odd []core.Odd
+	if err := c.Call(&ipc.Request{Op: ipc.OpOdd}, &odd); err != nil || odd == nil {
+		t.Errorf("odd: %+v %v", odd, err)
+	}
+	var related []core.RelatedHit
+	if err := c.Call(&ipc.Request{Op: ipc.OpRelated, Path: res.Hits[0].Path}, &related); err != nil || related == nil {
+		t.Errorf("related: %+v %v", related, err)
+	}
+	if err := c.Call(&ipc.Request{Op: ipc.OpLooksLike, Path: res.Hits[0].Path}, nil); err == nil {
+		t.Error("looks like: a pdf is not a picture")
+	}
 	err = c.Call(&ipc.Request{Op: ipc.OpDriveAttach, Mount: dir}, nil)
 	if _, ok := err.(*ipc.RemoteError); !ok {
 		t.Errorf("attaching a folder with no index: %v", err)

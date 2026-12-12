@@ -789,3 +789,52 @@ func (s *Store) Files() *roaring.Bitmap {
 	}
 	return b
 }
+
+// facetScope: the scope a filter's values are kept under (its first).
+func facetScope(f query.FilterID) query.Scope {
+	if def := query.ByID(f); len(def.Scopes) > 0 {
+		return def.Scopes[0]
+	}
+	return query.NoScope
+}
+
+// FacetBitmaps: each value of a text detail (artist, camera…) and the
+// entries that have it. Read only: the maps are the index's own.
+func (s *Store) FacetBitmaps(f query.FilterID) map[string]*roaring.Bitmap {
+	return s.media.facets[facetKey{f, facetScope(f)}]
+}
+
+// FacetOf: entry id's value of a text detail ("" when it has none).
+func (s *Store) FacetOf(id uint32, f query.FilterID) string {
+	if !s.media.has(id) {
+		return ""
+	}
+	best := ""
+	for k, bm := range s.FacetBitmaps(f) {
+		if k != "" && (best == "" || k < best) && bm.Contains(id) {
+			best = k
+		}
+	}
+	return best
+}
+
+// Position: where a photo or video was taken (degrees), when it says.
+func (s *Store) Position(id uint32) (lat, lon float64, ok bool) {
+	if !s.media.has(id) {
+		return 0, 0, false
+	}
+	r := s.media.row[id]
+	la, lo := s.media.lat[r], s.media.lon[r]
+	if la != la || lo != lo || (la == 0 && lo == 0) { // NaN: unknown
+		return 0, 0, false
+	}
+	return float64(la), float64(lo), true
+}
+
+// DurationMS: a video's or song's length, 0 when unknown.
+func (s *Store) DurationMS(id uint32) uint64 {
+	if !s.media.has(id) {
+		return 0
+	}
+	return uint64(s.media.durationMS[s.media.row[id]])
+}

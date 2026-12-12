@@ -93,6 +93,15 @@ const (
 	// OpSuggest (0.1.36): suggestions for the word at Cursor in Query, with
 	// counts in Place (a volume: word, or "" for everywhere).
 	OpSuggest = "suggest"
+	// Browsing (0.1.37): OpGroups splits Query's results by By (Limit files
+	// in each); OpFolderSummary describes the folder at Path; OpOdd lists the
+	// files of Place that don't fit their folder; OpRelated the files related
+	// to Path; OpLooksLike the pictures of Place that look like Path.
+	OpGroups        = "groups"
+	OpFolderSummary = "folder_summary"
+	OpOdd           = "odd"
+	OpRelated       = "related"
+	OpLooksLike     = "looks_like"
 )
 
 // CompareRequest: places A and B ("local" or a drive's name), the files
@@ -124,6 +133,8 @@ type Request struct {
 	// suggest
 	Cursor int    `json:"cursor,omitempty"`
 	Place  string `json:"place,omitempty"`
+	// groups
+	By string `json:"by,omitempty"`
 	// background
 	Paused *bool `json:"paused,omitempty"`
 	// drive ops

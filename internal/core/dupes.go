@@ -234,81 +234,13 @@ func (ld *Laserdot) FindDuplicates(opts DupeOptions) (*DupeReport, error) {
 		seen[k] = true
 		return dup // hard links are one file
 	})
-	wanted := make([]index.FingerprintKey, len(cands))
-	for i, c := range cands {
-		wanted[i] = index.FingerprintKey{Key: c.key, Size: c.size, Modified: c.mtime}
-	}
-	// Privacy (Laserdot+): fingerprints are kept only for this Mac's own
-	// files, in this Mac's index. A drive's files are fingerprinted afresh
-	// for each scan and kept in memory: nothing about a drive's files is
-	// written to this Mac.
-	wanted = slices.DeleteFunc(wanted, func(k index.FingerprintKey) bool { return !keepsFingerprint(k.Key) })
-	ld.wmu.Lock()
-	cached, err := ld.db.Fingerprints(wanted)
-	ld.wmu.Unlock()
+	store, err := ld.openFingerprints(cands)
 	if err != nil {
 		return nil, err
 	}
-	// A drive's own fingerprints, from its signed file (driveFPs).
-	onDrive := map[string]*driveFPs{}
-	for _, c := range cands {
-		if c.fpDir != "" && onDrive[c.fpDir] == nil {
-			onDrive[c.fpDir] = loadDriveFPs(c.fpDir, ld.fpKey())
-		}
-	}
-	fps := make([]index.Fingerprint, len(cands))
-	for i, c := range cands {
-		if f, ok := cached[c.key]; ok {
-			fps[i] = f
-		} else if d := onDrive[c.fpDir]; d != nil {
-			if f, ok := d.get(c.rel, c.size, c.mtime); ok {
-				fps[i] = f
-			} else {
-				fps[i] = index.Fingerprint{Size: c.size, Modified: c.mtime}
-			}
-		} else {
-			fps[i] = index.Fingerprint{Size: c.size, Modified: c.mtime}
-		}
-	}
-	before := slices.Clone(fps)
-	// Fingerprints are saved as they are read (every saveEvery), so a scan
-	// that is quit, updated over or crashes keeps what it read.
-	var saved uint64
-	var saveErr error
+	fps := store.fps
 	run := &dupeRun{prog: prog, stop: stop, current: func(p string) { ld.dupeCurrent.Store(&p) }, released: ld.released,
-		found: func(g []DupeGroup) { ld.dupeFound.Store(&g) }}
-	run.save = func(idx []int) {
-		var keys []string
-		var changed []index.Fingerprint
-		for _, i := range idx {
-			if !fps[i].Equal(before[i]) {
-				before[i] = fps[i]
-				if keepsFingerprint(cands[i].key) {
-					keys = append(keys, cands[i].key)
-					changed = append(changed, fps[i])
-				} else if d := onDrive[cands[i].fpDir]; d != nil {
-					d.put(cands[i].rel, fps[i])
-					saved++
-				}
-			}
-		}
-		for dir, d := range onDrive {
-			if !ld.released(dir) {
-				_ = d.saveIfDue() // a read-only drive keeps none; the scan goes on
-			}
-		}
-		if len(keys) == 0 {
-			return
-		}
-		ld.wmu.Lock()
-		err := ld.db.PutFingerprints(keys, changed)
-		ld.wmu.Unlock()
-		if err != nil {
-			saveErr = err
-			return
-		}
-		saved += uint64(len(keys))
-	}
+		found: func(g []DupeGroup) { ld.dupeFound.Store(&g) }, save: store.save}
 	rep := &DupeReport{Groups: []DupeGroup{}, Files: uint64(len(cands))}
 	if opts.Videos {
 		if b := media.VideoBackend(); b != "" {
@@ -344,36 +276,9 @@ func (ld *Laserdot) FindDuplicates(opts DupeOptions) (*DupeReport, error) {
 	}
 	rep.Stopped = stop()
 	prog("saving", 0, 0)
-	var keys []string
-	var changed []index.Fingerprint
-	var onDriveRead uint64
-	for i := range cands {
-		if fps[i].Equal(before[i]) {
-			continue
-		}
-		if keepsFingerprint(cands[i].key) {
-			keys = append(keys, cands[i].key)
-			changed = append(changed, fps[i])
-		} else if d := onDrive[cands[i].fpDir]; d != nil {
-			d.put(cands[i].rel, fps[i])
-			onDriveRead++
-		}
-	}
-	for dir, d := range onDrive {
-		if !ld.released(dir) {
-			_ = d.save()
-		}
-	}
-	ld.wmu.Lock()
-	err = ld.db.PutFingerprints(keys, changed)
-	ld.wmu.Unlock()
-	if err == nil {
-		err = saveErr
-	}
-	if err != nil {
+	if rep.Read, err = store.close(); err != nil {
 		return nil, err
 	}
-	rep.Read = saved + uint64(len(keys)) + onDriveRead
 	rep.Groups, rep.Reclaimable = groupsOf(cands, s, exactRoot, videoEdge)
 	rep.MS = uint64(time.Since(t).Milliseconds())
 	return rep, nil
@@ -1108,3 +1013,122 @@ func tie(a, b DupeMember) int {
 // keepsFingerprint: only this Mac's own files have their fingerprints kept
 // (in this Mac's index); a drive's ("drive:…") stay in memory for one scan.
 func keepsFingerprint(key string) bool { return !strings.HasPrefix(key, "drive:") }
+
+// fpStore: the fingerprints of a list of candidates, from where they are
+// kept — this Mac's own files in this Mac's index, a drive's files in the
+// drive's signed file (driveFPs), never a drive's on this Mac — saved there as
+// they are read (save, every saveEvery) and at the end (close).
+type fpStore struct {
+	ld      *Laserdot
+	cands   []cand
+	fps     []index.Fingerprint
+	before  []index.Fingerprint
+	onDrive map[string]*driveFPs
+	saved   uint64
+	err     error
+}
+
+func (ld *Laserdot) openFingerprints(cands []cand) (*fpStore, error) {
+	wanted := make([]index.FingerprintKey, len(cands))
+	for i, c := range cands {
+		wanted[i] = index.FingerprintKey{Key: c.key, Size: c.size, Modified: c.mtime}
+	}
+	// Privacy (Laserdot+): fingerprints are kept only for this Mac's own
+	// files, in this Mac's index. A drive's files keep theirs on the drive:
+	// nothing about a drive's files is written to this Mac.
+	wanted = slices.DeleteFunc(wanted, func(k index.FingerprintKey) bool { return !keepsFingerprint(k.Key) })
+	ld.wmu.Lock()
+	cached, err := ld.db.Fingerprints(wanted)
+	ld.wmu.Unlock()
+	if err != nil {
+		return nil, err
+	}
+	f := &fpStore{ld: ld, cands: cands, onDrive: map[string]*driveFPs{}}
+	for _, c := range cands {
+		if c.fpDir != "" && f.onDrive[c.fpDir] == nil {
+			f.onDrive[c.fpDir] = loadDriveFPs(c.fpDir, ld.fpKey())
+		}
+	}
+	f.fps = make([]index.Fingerprint, len(cands))
+	for i, c := range cands {
+		if fp, ok := cached[c.key]; ok {
+			f.fps[i] = fp
+		} else if d := f.onDrive[c.fpDir]; d != nil {
+			if fp, ok := d.get(c.rel, c.size, c.mtime); ok {
+				f.fps[i] = fp
+			} else {
+				f.fps[i] = index.Fingerprint{Size: c.size, Modified: c.mtime}
+			}
+		} else {
+			f.fps[i] = index.Fingerprint{Size: c.size, Modified: c.mtime}
+		}
+	}
+	f.before = slices.Clone(f.fps)
+	return f, nil
+}
+
+// save keeps the fingerprints of idx that changed (a scan that is quit,
+// updated over or crashes keeps what it read).
+func (f *fpStore) save(idx []int) {
+	var keys []string
+	var changed []index.Fingerprint
+	for _, i := range idx {
+		if !f.fps[i].Equal(f.before[i]) {
+			f.before[i] = f.fps[i]
+			if keepsFingerprint(f.cands[i].key) {
+				keys = append(keys, f.cands[i].key)
+				changed = append(changed, f.fps[i])
+			} else if d := f.onDrive[f.cands[i].fpDir]; d != nil {
+				d.put(f.cands[i].rel, f.fps[i])
+				f.saved++
+			}
+		}
+	}
+	for dir, d := range f.onDrive {
+		if !f.ld.released(dir) {
+			_ = d.saveIfDue() // a read-only drive keeps none; the scan goes on
+		}
+	}
+	if len(keys) == 0 {
+		return
+	}
+	f.ld.wmu.Lock()
+	err := f.ld.db.PutFingerprints(keys, changed)
+	f.ld.wmu.Unlock()
+	if err != nil {
+		f.err = err
+		return
+	}
+	f.saved += uint64(len(keys))
+}
+
+// close saves what is left; read: how many fingerprints were read and kept.
+func (f *fpStore) close() (uint64, error) {
+	var keys []string
+	var changed []index.Fingerprint
+	var onDriveRead uint64
+	for i := range f.cands {
+		if f.fps[i].Equal(f.before[i]) {
+			continue
+		}
+		if keepsFingerprint(f.cands[i].key) {
+			keys = append(keys, f.cands[i].key)
+			changed = append(changed, f.fps[i])
+		} else if d := f.onDrive[f.cands[i].fpDir]; d != nil {
+			d.put(f.cands[i].rel, f.fps[i])
+			onDriveRead++
+		}
+	}
+	for dir, d := range f.onDrive {
+		if !f.ld.released(dir) {
+			_ = d.save()
+		}
+	}
+	f.ld.wmu.Lock()
+	err := f.ld.db.PutFingerprints(keys, changed)
+	f.ld.wmu.Unlock()
+	if err == nil {
+		err = f.err
+	}
+	return f.saved + uint64(len(keys)) + onDriveRead, err
+}
