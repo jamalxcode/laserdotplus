@@ -268,8 +268,8 @@ final class SelfTestRunner {
             self.report["link_finds_file"] = ok && !link.isEmpty
             self.after(1) {
             self.shot("link")
-            // Folders show when a word finds them.
-            self.model.text = "Photos"
+            // The fixtures' folders ("photos" alone means pictures).
+            self.model.text = LibraryModel.inFolder(self.folder) + " kind:folder"
             self.waitFor(10, { !self.model.searching && self.model.results.contains { $0.isDir && $0.name == "Photos" } }) { _ in
                 guard let photos = self.model.results.first(where: { $0.isDir && $0.name == "Photos" }) else { return self.related() }
                 self.model.selectOne(photos.path)

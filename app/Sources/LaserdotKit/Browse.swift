@@ -165,7 +165,9 @@ extension Engine {
 
     /// What the folder at `path` holds; nil when the daemon cannot say.
     public func folderSummary(path: String) -> FolderSummary? {
-        guard let s = guide(.folderSummary(path: path), as: Wire.FolderSummary.self), let s else { return nil }
+        // A connection of its own: never held up behind (or holding up) the
+        // suggestions while typing.
+        guard let s = try? longCall(longJobConnection(), .folderSummary(path: path), as: Wire.FolderSummary.self) else { return nil }
         return FolderSummary(path: s.path, files: s.files, folders: s.folders, bytes: s.bytes, kinds: s.kinds,
                              oldest: s.oldest, newest: s.newest, top: s.top, biggest: s.biggest.map(Hit.init))
     }
@@ -178,8 +180,8 @@ extension Engine {
 
     /// Files related to the one at `path` (empty when the daemon cannot say).
     public func related(path: String) -> [TaggedHit] {
-        guard let r = guide(.related(path: path), as: [Wire.Tagged].self) else { return [] }
-        return (r ?? []).map(TaggedHit.init)
+        guard let r = try? longCall(longJobConnection(), .related(path: path), as: [Wire.Tagged].self) else { return [] }
+        return r.map(TaggedHit.init)
     }
 
     /// Pictures of `place` that look like the one at `path`; each call reads

@@ -8,6 +8,7 @@ import (
 	"reflect"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/jamalxcode/laserdotplus/internal/index"
 )
@@ -230,6 +231,27 @@ func TestLooksLikeThis(t *testing.T) {
 	if !l.Done || l.Checked != 4 || l.Total != 4 {
 		t.Errorf("checked %d of %d, done %v", l.Checked, l.Total, l.Done)
 	}
+	// Related: the look-alikes beside it come first.
+	rel, err := ld.Related(filepath.Join(lib, "pics", "mandel_small.jpg"))
+	if err != nil || len(rel) == 0 || rel[0].Reason != "looks" {
+		t.Errorf("related to a picture: %+v %v", rel, err)
+	}
+	// While the writer is busy (indexing), related files still come at once.
+	ld.wmu.Lock()
+	done := make(chan []RelatedHit)
+	go func() {
+		r, _ := ld.Related(filepath.Join(lib, "pics", "mandel.png"))
+		done <- r
+	}()
+	select {
+	case r := <-done:
+		if len(r) == 0 || r[0].Reason != "looks" {
+			t.Errorf("related while indexing: %+v", r)
+		}
+	case <-time.After(5 * time.Second):
+		t.Error("related waited for the writer")
+	}
+	ld.wmu.Unlock()
 	// The second time, from the kept fingerprints.
 	if l2, _ := ld.LooksLike(filepath.Join(lib, "pics", "mandel.png"), "local"); len(l2.Hits) != 2 {
 		t.Errorf("again: %+v", l2)

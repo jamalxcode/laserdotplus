@@ -1026,9 +1026,25 @@ type fpStore struct {
 	onDrive map[string]*driveFPs
 	saved   uint64
 	err     error
+	// quick: never wait for the writer (a quick answer while indexing runs):
+	// this Mac's cache is read and saved only when the writer is free.
+	quick bool
+}
+
+// lockW takes the writer lock; a quick store only when it is free.
+func (f *fpStore) lockW() bool {
+	if f.quick {
+		return f.ld.wmu.TryLock()
+	}
+	f.ld.wmu.Lock()
+	return true
 }
 
 func (ld *Laserdot) openFingerprints(cands []cand) (*fpStore, error) {
+	return ld.openFingerprintsAs(cands, false)
+}
+
+func (ld *Laserdot) openFingerprintsAs(cands []cand, quick bool) (*fpStore, error) {
 	wanted := make([]index.FingerprintKey, len(cands))
 	for i, c := range cands {
 		wanted[i] = index.FingerprintKey{Key: c.key, Size: c.size, Modified: c.mtime}
@@ -1037,13 +1053,16 @@ func (ld *Laserdot) openFingerprints(cands []cand) (*fpStore, error) {
 	// files, in this Mac's index. A drive's files keep theirs on the drive:
 	// nothing about a drive's files is written to this Mac.
 	wanted = slices.DeleteFunc(wanted, func(k index.FingerprintKey) bool { return !keepsFingerprint(k.Key) })
-	ld.wmu.Lock()
-	cached, err := ld.db.Fingerprints(wanted)
-	ld.wmu.Unlock()
-	if err != nil {
-		return nil, err
+	f := &fpStore{ld: ld, cands: cands, onDrive: map[string]*driveFPs{}, quick: quick}
+	cached := map[string]index.Fingerprint{}
+	if f.lockW() {
+		var err error
+		cached, err = ld.db.Fingerprints(wanted)
+		ld.wmu.Unlock()
+		if err != nil {
+			return nil, err
+		}
 	}
-	f := &fpStore{ld: ld, cands: cands, onDrive: map[string]*driveFPs{}}
 	for _, c := range cands {
 		if c.fpDir != "" && f.onDrive[c.fpDir] == nil {
 			f.onDrive[c.fpDir] = loadDriveFPs(c.fpDir, ld.fpKey())
@@ -1089,10 +1108,9 @@ func (f *fpStore) save(idx []int) {
 			_ = d.saveIfDue() // a read-only drive keeps none; the scan goes on
 		}
 	}
-	if len(keys) == 0 {
+	if len(keys) == 0 || !f.lockW() {
 		return
 	}
-	f.ld.wmu.Lock()
 	err := f.ld.db.PutFingerprints(keys, changed)
 	f.ld.wmu.Unlock()
 	if err != nil {
@@ -1124,7 +1142,9 @@ func (f *fpStore) close() (uint64, error) {
 			_ = d.save()
 		}
 	}
-	f.ld.wmu.Lock()
+	if len(keys) == 0 || !f.lockW() {
+		return f.saved + onDriveRead, f.err
+	}
 	err := f.ld.db.PutFingerprints(keys, changed)
 	f.ld.wmu.Unlock()
 	if err == nil {

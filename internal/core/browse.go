@@ -530,7 +530,7 @@ func (ld *Laserdot) Related(path string) ([]RelatedHit, error) {
 	}
 	// Pictures that look alike in its own folder (quick: a few files read).
 	if kind := media.Classify(media.Extension(fold.Fold(filepath.Base(path))), false, 1); kind == media.Image {
-		if l, err := ld.lookAlike(path, "kind:image in:"+quoteValue(filepath.Dir(path)), 1500*time.Millisecond, 60); err == nil {
+		if l, err := ld.lookAlike(path, "kind:image in:"+quoteValue(filepath.Dir(path)), 1500*time.Millisecond, 60, true); err == nil {
 			hits := make([]Hit, len(l.Hits))
 			for i, h := range l.Hits {
 				hits[i] = h.Hit
@@ -668,10 +668,10 @@ func (ld *Laserdot) LooksLike(path, place string) (*Looks, error) {
 	case place != "":
 		scope += " volume:" + quoteValue(fold.Fold(place))
 	}
-	return ld.lookAlike(path, scope, LooksBudget, MaxLooks)
+	return ld.lookAlike(path, scope, LooksBudget, MaxLooks, false)
 }
 
-func (ld *Laserdot) lookAlike(path, scope string, budget time.Duration, limit int) (*Looks, error) {
+func (ld *Laserdot) lookAlike(path, scope string, budget time.Duration, limit int, quick bool) (*Looks, error) {
 	ext := media.Extension(fold.Fold(filepath.Base(path)))
 	g, ok := media.ImageGray(path, ext)
 	if !ok {
@@ -683,7 +683,7 @@ func (ld *Laserdot) lookAlike(path, scope string, budget time.Duration, limit in
 		return nil, err
 	}
 	cands = slices.DeleteFunc(cands, func(c cand) bool { return c.kind != media.Image || !media.HashableImage(c.ext) })
-	store, err := ld.openFingerprints(cands)
+	store, err := ld.openFingerprintsAs(cands, quick)
 	if err != nil {
 		return nil, err
 	}
