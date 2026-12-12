@@ -113,10 +113,13 @@ The owner chose 1, 4, 8, 11, 14 and 15 (item 49 above, *Done 0.1.37*). Not chose
 - ~~Taken at the same place~~ — *done*: "Same place" in the related strip (0.1.37), Find Similar ▸ Taken at the Same
   Place (0.1.38).
 - **Same song, other files:** the same title and artist at nearly the same length, another format or quality.
-- **Name family:** "holiday 2019", "holiday_2019 (1)", "Holiday 2019 final".
+- ~~Name family~~ — *done 0.1.38*: Find Similar ▸ By Name.
 
 The strongest of these, for what they cost, were range sliders, what these have in common and Similar by… —
-chosen next and done in 0.1.38.
+chosen next and done in 0.1.38 (By Name took in the name family too). Of the nine left, the cheapest with the most
+effect: Back and Forward (in memory only, no engine change), Same Song, Other Files (title and artist are indexed
+already) and the calendar (the date bars of 0.1.38, by day). Side by side and Stacks change the window more;
+Contains Part of This Video is still the costliest.
 
 ## To do later
 

@@ -499,3 +499,12 @@ here, so the menu has one place for every kind of similar.
 
 Privacy holds: the bars, the shared facts and the searches are counted from the indexes in memory and only shown in
 the window. Whether the ranges are shown is not remembered (app settings hold only view mode, sort and tile size).
+
+The first CI run passed every check, but its screenshots showed two things the checks could not: a measure where
+every file had the same value (all the test dates were today) drew as one big grey block, and the four charts side by
+side asked for more width than the window had, so the sidebar was cut off and the toolbar overflowed. Fixed before
+release: one value shows as a line with "All 5 files: 12 Dec–13 Dec", and the charts take only the width given. The
+self-test now photographs a sheet open over the window (it had photographed the dimmed window behind What These Have
+in Common). Lesson: look at the screenshots, not only the checks. Released as 0.1.38.
+
+The owner: "update repo convo design ideas readme".
