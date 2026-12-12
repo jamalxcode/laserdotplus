@@ -649,6 +649,11 @@ final class SelfTestRunner {
     /// At 40,000 files: the range sliders, groups and a file's related ones
     /// (0.1.39), each timed, and the window's longest stall over all of it.
     private func scaleBrowse(_ dir: URL) {
+        // One file chosen, as someone browsing would (40,000 selected rows
+        // redrawn on every view switch is Select All's cost, checked above);
+        // each step is named so a stall says where it was.
+        if let first = model.results.first(where: { !$0.isDir }) { model.selectOne(first.path) }
+        FreezeWatch.mark("scale ranges")
         let t0 = Date()
         model.histograms = [:] // the ranges step's bars are not these
         model.showRanges = true
@@ -656,14 +661,16 @@ final class SelfTestRunner {
             self.report["scale_ranges"] = ok
             self.report["scale_ranges_s"] = (Date().timeIntervalSince(t0) * 10).rounded() / 10
             self.model.showRanges = false
+            FreezeWatch.mark("scale groups")
             let t1 = Date()
             self.model.viewMode = .groups
             self.waitFor(30, { !self.model.groupsLoading && !self.model.hitGroups.isEmpty }) { _ in
                 self.report["scale_groups"] = self.model.hitGroups.count
                 self.report["scale_groups_s"] = (Date().timeIntervalSince(t1) * 10).rounded() / 10
                 self.model.viewMode = .list
+                FreezeWatch.mark("scale related")
                 let t2 = Date()
-                if let first = self.model.results.first(where: { !$0.isDir }) { self.model.selectOne(first.path) }
+                if let other = self.model.results.dropFirst().first(where: { !$0.isDir }) { self.model.selectOne(other.path) }
                 self.waitFor(20, { !self.model.related.isEmpty }) { _ in
                     self.report["scale_related"] = self.model.related.count
                     self.report["scale_related_s"] = (Date().timeIntervalSince(t2) * 10).rounded() / 10
