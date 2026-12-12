@@ -74,6 +74,13 @@ final class EngineTests: XCTestCase {
         XCTAssertEqual(
             try wire(.dupes(options: Wire.DupeOptions(scope: "kind:video", images: false, videos: false))),
             #"{"op":"dupes","options":{"duration_tolerance_ms":2000,"exact":true,"image_distance":7,"images":false,"min_size":1,"scope":"kind:video","video_distance":12,"videos":false}}"#)
+        // Search help (0.1.36).
+        XCTAssertEqual(try wire(.relax(query: "a b", keep: ["-kind:folder"])), #"{"op":"relax","paths":["-kind:folder"],"query":"a b"}"#)
+        XCTAssertEqual(try wire(.suggest(query: "res:4", cursor: 5, place: "")), #"{"cursor":5,"op":"suggest","place":"","query":"res:4"}"#)
+        XCTAssertEqual(try wire(.similar(path: "/a")), #"{"op":"similar","path":"/a"}"#)
+        XCTAssertEqual(
+            try wire(.compare(request: Wire.CompareRequest(a: "local", b: "Archive", scope: "", mode: "only_a", limit: 9))),
+            #"{"op":"compare","request":{"a":"local","b":"Archive","limit":9,"mode":"only_a","scope":""}}"#)
     }
 
     /// Results in the Rust shapes decode (serde's tagged enums included).
@@ -95,6 +102,14 @@ final class EngineTests: XCTestCase {
             {"total":0,"hits":null,"typo_fallback":false,"warnings":null,"elapsed_us":12}
             """.utf8))
         XCTAssertTrue(results.hits.isEmpty)
+        // A hit says which letters matched and which detail found it.
+        let hit = Hit(try d.decode(Wire.Hit.self, from: Data("""
+            {"path":"/m/song.mp3","name":"song.mp3","kind":"audio","size":1,"modified":0,"is_dir":false,"score":0,
+             "typo":false,"match":[[0,4]],"why":{"field":"artist","value":"fairouz"}}
+            """.utf8)))
+        XCTAssertEqual(hit.match, [0 ..< 4])
+        XCTAssertEqual(hit.whyField, "artist")
+        XCTAssertEqual(hit.whyValue, "fairouz")
     }
 
     func testWithoutADaemonTheEngineReportsUnavailable() throws {
@@ -153,6 +168,12 @@ final class EngineTests: XCTestCase {
         XCTAssertTrue(engine.status().folders.contains { $0.hasSuffix("/lib") })
         XCTAssertEqual(try engine.search(query: "invoice march", limit: 10).hits.map(\.name), ["invoice-march.pdf"])
         XCTAssertEqual(try engine.search(query: "فاتوره 2024", limit: 10).total, 1)
+        // Search help: the matched letters, a way out of nothing found,
+        // suggestions while typing, files like this one.
+        XCTAssertEqual(try engine.search(query: "march", limit: 10).hits.first?.match, [8 ..< 13])
+        XCTAssertEqual(engine.relax(query: "invoice kind:video", keep: []).first?.removed, "kind:video")
+        XCTAssertTrue(engine.suggestions(query: "kind:doc", cursor: 8, place: "").contains { $0.insert == "kind:document" })
+        XCTAssertNotNil(engine.similar(path: lib.appendingPathComponent("invoice-march.pdf").path))
         // Sorting is the daemon's.
         let byName = try engine.search(query: "kind:document", limit: 10, sort: .name)
         XCTAssertEqual(byName.hits.map(\.name), ["invoice-march.pdf", "فاتورة ٢٠٢٤.txt"])

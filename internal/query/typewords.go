@@ -105,6 +105,7 @@ var filterWords = map[string]string{
 	"small": "fsize:<100kb", "tiny": "fsize:<10kb",
 	"4k": "res:4k", "8k": "res:8k", "1080p": "res:1080p", "720p": "res:720p",
 	"hdr": "hdr:true", "screenshot": "screenshot:true", "screenshots": "screenshot:true",
+	"vertical": "orientation:portrait", "horizontal": "orientation:landscape",
 	"اليوم": "modified:today", "امس": "modified:yesterday", "حديث": "since:7d",
 	"كبير": "fsize:>100mb", "كبيره": "fsize:>100mb", "صغير": "fsize:<100kb", "صغيره": "fsize:<100kb",
 	"لقطه": "screenshot:true", "لقطات": "screenshot:true",
@@ -123,6 +124,9 @@ func init() {
 // 0 when none.
 func PhraseAt(words []string, now int64) (string, int) {
 	if f, n := datePhrase(words, now); n > 0 {
+		return f, n
+	}
+	if f, n := amountPhrase(words); n > 0 {
 		return f, n
 	}
 	if len(words) >= 2 {
@@ -348,4 +352,95 @@ func (p *parser) wordFilter(text string, span Span) (*Filter, bool) {
 	}
 	f.Span = span
 	return f, true
+}
+
+// Sizes and lengths in words (0.1.36, the owner's "plain words for size
+// and length"): "over 1gb", "bigger than 500 mb", "longer than 2 hours",
+// "shorter than 10 seconds", "under 3 min". The unit says which: a size
+// unit gives fsize:, a time unit duration:. A number needs its unit ("game
+// over 2" stays a name).
+var (
+	moreWords = map[string]string{"over": "", "above": "", "more": "than", "bigger": "than", "larger": "than",
+		"greater": "than", "longer": "than", "least": ""}
+	lessWords = map[string]string{"under": "", "below": "", "less": "than", "smaller": "than", "shorter": "than",
+		"most": ""}
+	sizeUnits = map[string]float64{"b": 1, "byte": 1, "bytes": 1, "kb": 1e3, "kilobyte": 1e3, "kilobytes": 1e3,
+		"mb": 1e6, "megabyte": 1e6, "megabytes": 1e6, "gb": 1e9, "gig": 1e9, "gigs": 1e9, "gigabyte": 1e9,
+		"gigabytes": 1e9, "tb": 1e12, "terabyte": 1e12, "terabytes": 1e12}
+	timeUnits = map[string]float64{"s": 1, "sec": 1, "secs": 1, "second": 1, "seconds": 1, "min": 60, "mins": 60,
+		"minute": 60, "minutes": 60, "h": 3600, "hr": 3600, "hrs": 3600, "hour": 3600, "hours": 3600}
+)
+
+func amountPhrase(words []string) (string, int) {
+	w := make([]string, len(words))
+	for i, x := range words {
+		w[i] = strings.ToLower(x)
+	}
+	i, op := 0, ""
+	switch {
+	case w[0] == "at": // "at least" / "at most"
+		if len(w) < 2 || (w[1] != "least" && w[1] != "most") {
+			return "", 0
+		}
+		i = 1
+	case w[0] == "least" || w[0] == "most":
+		return "", 0
+	}
+	if next, ok := moreWords[w[i]]; ok {
+		op = ">"
+		if w[i] == "least" {
+			op = ">="
+		}
+		i++
+		if next != "" && i < len(w) && w[i] == next {
+			i++
+		}
+	} else if next, ok := lessWords[w[i]]; ok {
+		op = "<"
+		if w[i] == "most" {
+			op = "<="
+		}
+		i++
+		if next != "" && i < len(w) && w[i] == next {
+			i++
+		}
+	}
+	if op == "" || i >= len(w) {
+		return "", 0
+	}
+	num, unit := splitUnit(w[i])
+	used := i + 1
+	if w[i] == "a" || w[i] == "an" || w[i] == "one" {
+		num, unit = "1", ""
+	}
+	if num == "" || !isNumeric(num) || strings.Count(num, ".") > 1 || num[0] == '.' || num[len(num)-1] == '.' {
+		return "", 0
+	}
+	if unit == "" && used < len(w) {
+		unit = w[used]
+		used++
+	}
+	v, err := strconv.ParseFloat(num, 64)
+	if err != nil {
+		return "", 0
+	}
+	key := ""
+	mult, ok := sizeUnits[unit]
+	if ok {
+		key = "fsize"
+	} else if mult, ok = timeUnits[unit]; ok {
+		key = "duration"
+	} else {
+		return "", 0
+	}
+	// "longer than 2 gb" and "bigger than an hour" mean nothing.
+	word := w[i-1]
+	if word == "than" && i >= 2 {
+		word = w[i-2]
+	}
+	if key == "fsize" && (word == "longer" || word == "shorter") ||
+		key == "duration" && (word == "bigger" || word == "smaller" || word == "larger") {
+		return "", 0
+	}
+	return fmt.Sprintf("%s:%s%s", key, op, strconv.FormatFloat(v*mult, 'f', -1, 64)), used
 }

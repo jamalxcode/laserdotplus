@@ -46,14 +46,14 @@ struct ResultsGrid: View {
                 }
             }
             .shadow(color: .black.opacity(0.12), radius: 2, y: 1)
-            Text(h.name)
+            nameText(h)
                 .font(.caption)
                 .lineLimit(2)
                 .truncationMode(.middle)
                 .multilineTextAlignment(.center)
             // What it is at a glance: a video's length and resolution, a
             // picture's size, else the file's size.
-            Text((h.badges.prefix(2) + (h.isDir ? [] : [bytesText(h.size)])).joined(separator: " · "))
+            Text(whyText(h) ?? (h.badges.prefix(2) + (h.isDir ? [] : [bytesText(h.size)])).joined(separator: " · "))
                 .font(.caption2).foregroundStyle(.secondary).lineLimit(1)
         }
         .padding(6)

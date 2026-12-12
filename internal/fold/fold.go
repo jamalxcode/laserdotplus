@@ -14,6 +14,7 @@
 package fold
 
 import (
+	"sort"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -99,4 +100,60 @@ func Digit(r rune) rune {
 // words get full folding later, through Fold.
 func PrepareQuery(s string) string {
 	return strings.Map(Digit, s)
+}
+
+// Offsets folds s and says, for each byte of the folded text, which rune of
+// s it came from — so a match in folded text can be shown on the name as
+// typed (the "why it matched" highlight). Runes are folded one at a time;
+// when that does not give Fold(s) (a rare script whose folding joins
+// letters), offsets is nil.
+func Offsets(s string) (folded string, offsets []int) {
+	folded = Fold(s)
+	if isASCII(s) {
+		offsets = make([]int, len(s))
+		for i := range offsets {
+			offsets[i] = i
+		}
+		return folded, offsets
+	}
+	var b strings.Builder
+	n := 0
+	for _, r := range strings.ToValidUTF8(s, "�") {
+		piece := Fold(string(r))
+		b.WriteString(piece)
+		for range len(piece) {
+			offsets = append(offsets, n)
+		}
+		n++
+	}
+	if b.String() != folded {
+		return folded, nil
+	}
+	return folded, offsets
+}
+
+// RuneRanges turns byte ranges of the folded text into rune ranges of the
+// original, merged and in order; nil when offsets is nil.
+func RuneRanges(ranges [][2]int, offsets []int) [][2]int {
+	if offsets == nil {
+		return nil
+	}
+	var out [][2]int
+	for _, r := range ranges {
+		if r[0] < 0 || r[1] > len(offsets) || r[0] >= r[1] {
+			continue
+		}
+		a, b := offsets[r[0]], offsets[r[1]-1]+1
+		out = append(out, [2]int{a, b})
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i][0] < out[j][0] })
+	merged := out[:0]
+	for _, r := range out {
+		if k := len(merged); k > 0 && r[0] <= merged[k-1][1] {
+			merged[k-1][1] = max(merged[k-1][1], r[1])
+			continue
+		}
+		merged = append(merged, r)
+	}
+	return merged
 }

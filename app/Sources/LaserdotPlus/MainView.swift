@@ -58,6 +58,7 @@ struct MainView: View {
         .navigationTitle("Laserdot+")
         .navigationSubtitle(subtitle)
         .sheet(item: $drives.info) { s in DriveInfoView(drive: s.drive, drives: drives, model: model) }
+        .sheet(isPresented: $model.showCompare) { ComparePlacesView(model: model, drives: drives) }
     }
 
     /// Where you are and how much is there, under the title (as in Finder).
@@ -127,6 +128,8 @@ struct MainToolbar: ToolbarContent {
                 Button { model.openCleanup(.junk) } label: { Label(L("cleanup.junk.menu"), systemImage: "trash.slash") }
                 Button { model.openCleanup(.bigOld) } label: { Label(L("cleanup.bigOld.menu"), systemImage: "externaldrive.badge.timemachine") }
                 Button { model.openCleanup(.space) } label: { Label(L("space.menu"), systemImage: "chart.bar.xaxis") }
+                Divider()
+                Button { model.showCompare = true } label: { Label(L("compare.menu"), systemImage: "rectangle.split.2x1") }
             } label: {
                 Label(L("tools.title"), systemImage: "wand.and.stars")
             }
@@ -157,6 +160,11 @@ struct TopArea: View {
                 .frame(maxWidth: .infinity)
             .padding(.horizontal, 10)
             .padding(.vertical, 7)
+            if !model.suggestions.isEmpty {
+                SuggestionRow(model: model)
+                    .padding(.horizontal, 10)
+                    .padding(.bottom, 6)
+            }
             ScrollView(.vertical) {
                 ChoicesArea(model: model)
                     .background(GeometryReader { g in
@@ -184,6 +192,26 @@ struct SearchBox: View {
                 .textFieldStyle(.plain)
                 .focused($focused)
                 .onChange(of: model.focusSearch) { _, _ in focused = true }
+                // ↓/↑ go through the suggestions, Return takes one, Esc
+                // closes them.
+                .onKeyPress(.downArrow) {
+                    guard !model.suggestions.isEmpty else { return .ignored }
+                    model.suggestionPick = min((model.suggestionPick ?? -1) + 1, model.suggestions.count - 1)
+                    return .handled
+                }
+                .onKeyPress(.upArrow) {
+                    guard let i = model.suggestionPick else { return .ignored }
+                    model.suggestionPick = i > 0 ? i - 1 : nil
+                    return .handled
+                }
+                .onKeyPress(.escape) {
+                    guard !model.suggestions.isEmpty else { return .ignored }
+                    model.closeSuggestions()
+                    return .handled
+                }
+                .onSubmit {
+                    if let i = model.suggestionPick, model.suggestions.indices.contains(i) { model.pick(model.suggestions[i]) }
+                }
             if !model.text.isEmpty || model.hasFilters {
                 Button {
                     model.text = ""
@@ -222,7 +250,13 @@ struct FilesArea: View {
             } else if model.results.isEmpty && !model.searching {
                 ContentUnavailableView {
                     Label(model.problem ?? L("results.none"), systemImage: "magnifyingglass")
+                } description: {
+                    if !model.ways.isEmpty { Text(L("relax.help")) }
                 } actions: {
+                    // What to drop to find something, with how many it finds.
+                    ForEach(model.ways, id: \.self) { w in
+                        Button(String(format: L("relax.without"), w.removed, countText(Int(w.count), "file"))) { model.take(w) }
+                    }
                     if model.hasFilters {
                         Button(L("filters.clear")) { model.clearFilters() }
                     }

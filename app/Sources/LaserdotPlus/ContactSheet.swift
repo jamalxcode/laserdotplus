@@ -38,8 +38,8 @@ struct ContactSheet: View {
         let selected = model.selection.contains(h.path)
         return HStack(spacing: 8) {
             FileIcon(path: h.path, size: 24, thumbnail: false)
-            Text(h.name).lineLimit(1).truncationMode(.middle)
-            Text(h.badges.joined(separator: " · ")).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+            nameText(h).lineLimit(1).truncationMode(.middle)
+            Text(whyText(h) ?? h.badges.joined(separator: " · ")).font(.caption).foregroundStyle(.secondary).lineLimit(1)
             Spacer()
             Text(h.isDir ? "" : bytesText(h.size)).font(.caption).foregroundStyle(.secondary).monospacedDigit()
         }
@@ -55,8 +55,8 @@ struct ContactSheet: View {
         let selected = model.selection.contains(h.path)
         return VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 8) {
-                Text(h.name).font(.callout.weight(.medium)).lineLimit(1).truncationMode(.middle)
-                Text(h.badges.joined(separator: " · ")).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                nameText(h).font(.callout.weight(.medium)).lineLimit(1).truncationMode(.middle)
+                Text(whyText(h) ?? h.badges.joined(separator: " · ")).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                 Spacer()
                 Text(bytesText(h.size)).font(.caption).foregroundStyle(.secondary).monospacedDigit()
             }
@@ -161,7 +161,7 @@ struct TimelineView: View {
             } else {
                 FileIcon(path: h.path, size: size, thumbnail: h.kind == "image" || h.kind == "document")
             }
-            Text(h.name).font(.caption2).lineLimit(1).truncationMode(.middle)
+            nameText(h).font(.caption2).lineLimit(1).truncationMode(.middle)
                 .foregroundStyle(selected ? Color.white : Color.primary)
         }
         .padding(4)

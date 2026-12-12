@@ -199,7 +199,7 @@ jobs:
           LASERDOT_SELFTEST="$out" LASERDOT_SELFTEST_FOLDER="$fx" "app/build/Laserdot+.app/Contents/MacOS/LaserdotPlus" > app.log 2>&1 &
           app=$!
           # A run that hangs is sampled (where every thread is stuck), then stopped.
-          for i in $(seq 1 300); do kill -0 "$app" 2>/dev/null || break; sleep 1; done
+          for i in $(seq 1 340); do kill -0 "$app" 2>/dev/null || break; sleep 1; done
           if kill -0 "$app" 2>/dev/null; then
             echo "::error::Laserdot+ hung — where its threads are:"
             sample "$app" 3 2>/dev/null | head -400 || true

@@ -43,7 +43,10 @@ chosen ones — and the chosen drive — are pills in the search box) · the fil
 sortable columns, or thumbnails; videos flip under the pointer) · the details panel (a large preview, a 12-frame
 storyboard for videos, and everything read from the file: tracks, languages, subtitles, chapters, HDR, camera, GPS,
 author, the app that made it, a data file's columns). Search box in the toolbar (plain words or the engine's
-filters: `res:4k`, `kind:video since:30d`…). Click, ⌘-click, ⇧-click select; right-click acts on the selection.
+filters: `res:4k`, `kind:video since:30d`, or words: "over 1 gb", "longer than 2 hours"…); plain words also find a
+file's details (artist, camera…), matched letters show in bold with a note when a detail matched, suggestions with
+counts appear while typing, and a search that finds nothing offers what to leave out. Right-click ▸ Find Similar;
+Tools ▸ Compare Places (only on A, only on B, on both). Click, ⌘-click, ⇧-click select; right-click acts on the selection.
 
 ## Status
 

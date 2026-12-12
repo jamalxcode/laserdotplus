@@ -64,6 +64,10 @@ type NameMatcher struct {
 	// these pieces in order, the first at the start, the last at the end —
 	// matched without the regex engine. nil: not such a wildcard.
 	Star []string
+	// Tags: a plain word, which also finds files whose own details say it
+	// (artist, album, title, camera… — 0.1.36, the owner's "plain words
+	// also find the details inside files").
+	Tags bool
 }
 
 // starMatch: s is pieces[0] … pieces[n-1] in order, joined by anything,
@@ -95,6 +99,34 @@ func (m *NameMatcher) Match(s string) bool {
 		return starMatch(s, m.Star)
 	}
 	return m.Regex.MatchString(s)
+}
+
+// Ranges are where m matches s, as byte ranges of s (the matched letters,
+// to highlight); nil when it does not.
+func (m *NameMatcher) Ranges(s string) [][2]int {
+	var out [][2]int
+	if m.Literal != "" && !m.Typo {
+		for from := 0; ; {
+			i := strings.Index(s[from:], m.Literal)
+			if i < 0 {
+				return out
+			}
+			out = append(out, [2]int{from + i, from + i + len(m.Literal)})
+			from += i + len(m.Literal)
+		}
+	}
+	if m.Star != nil || m.Whole {
+		if m.Match(s) {
+			return [][2]int{{0, len(s)}}
+		}
+		return nil
+	}
+	for _, loc := range m.Regex.FindAllStringIndex(s, 8) {
+		if loc[1] > loc[0] {
+			out = append(out, [2]int{loc[0], loc[1]})
+		}
+	}
+	return out
 }
 
 // Quality of s, or NoMatch.
@@ -208,6 +240,7 @@ func Compile(q *Query, typo bool) (*Compiled, error) {
 				if err != nil {
 					return nil, err
 				}
+				m.Tags = !m.OnPath && !term.Text.Wildcards
 				ct.Kind, ct.Name = CName, m
 			case TermFilter:
 				f := term.Filter

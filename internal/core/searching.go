@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/jamalxcode/laserdotplus/internal/crash"
+	"github.com/jamalxcode/laserdotplus/internal/fold"
 
 	"github.com/RoaringBitmap/roaring/v2"
 
@@ -222,12 +223,48 @@ func searchStoreKeyed(s *index.Store, q string, opts SearchOptions) (*SearchResu
 		}
 	}
 	keys := make([]index.RankKey, 0, len(ranked))
+	var typoQ *query.Compiled
 	for _, r := range ranked {
-		res.Hits = append(res.Hits, hitOf(s, r.ID, typoIDs.Contains(r.ID)))
+		isTypo := typoIDs.Contains(r.ID)
+		h := hitOf(s, r.ID, isTypo)
+		cq := exact
+		if isTypo {
+			if typoQ == nil {
+				typoQ, _ = query.Compile(pq, true)
+			}
+			if typoQ != nil {
+				cq = typoQ
+			}
+		}
+		explain(s, r.ID, cq, &h)
+		res.Hits = append(res.Hits, h)
 		keys = append(keys, r.Key)
 	}
 	res.ElapsedUS = uint64(time.Since(t).Microseconds())
 	return res, keys, nil
+}
+
+// explain fills h.Match (the name's matched letters) and h.Why (the detail
+// a word was found by when the name does not have it) — the window's "why
+// it matched" (0.1.36).
+func explain(s *index.Store, id uint32, q *query.Compiled, h *Hit) {
+	folded, offsets := fold.Offsets(h.Name)
+	var ranges [][2]int
+	for _, c := range q.Clauses {
+		for _, t := range c.Terms {
+			if t.Negated || t.Kind != query.CName || t.Name.OnPath {
+				continue
+			}
+			r := t.Name.Ranges(folded)
+			ranges = append(ranges, r...)
+			if len(r) == 0 && t.Name.Tags && h.Why == nil {
+				if field, value, ok := s.TagMatch(id, t.Name); ok {
+					h.Why = &Why{Field: field, Value: value}
+				}
+			}
+		}
+	}
+	h.Match = fold.RuneRanges(ranges, offsets)
 }
 
 func hitOf(s *index.Store, id uint32, typo bool) Hit {

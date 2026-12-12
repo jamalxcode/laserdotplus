@@ -32,6 +32,14 @@ check("video" in r.get("details_sections", []) and "general" in r.get("details_s
 check(r.get("trashed") is True and r.get("trash_hidden") is True, "Move to Trash moves the file and drops it from the list")
 check(r.get("restored") is True, "Undo puts it back")
 check(r.get("clicks") == [True, True, True], f"a click selects one, ⌘-click adds one and takes it out again (got {r.get('clicks')})")
+check(r.get("highlighted", 0) >= 3, f"the letters typed are marked in the names found (got {r.get('highlighted')})")
+check("kind:video" in r.get("suggestions", []), f"typing kind:vi suggests kind:video (got {r.get('suggestions')})")
+check(r.get("picked") == "kind:video ", f"picking a suggestion puts it in the box (got {r.get('picked')!r})")
+check("kind:video" in r.get("ways", []), f"nothing found: it offers to leave out kind:video (got {r.get('ways')})")
+check(r.get("relaxed_text") == "trip", f"taking that way leaves the word typed (got {r.get('relaxed_text')!r})")
+check("ext:mp4" in r.get("similar", ""), f"Find Similar searches for files like it (got {r.get('similar')!r})")
+check(r.get("compare_only_a", 0) >= 2 and "holiday.webm" in r.get("compare_only_b", []),
+      f"Compare Places: this Mac's videos and the drive's own (got {r.get('compare_only_a')}, {r.get('compare_only_b')})")
 check(r.get("view_on_drive") is True, "a drive's saved view is kept on the drive, not on this Mac")
 check(r.get("space_items", 0) > 0, f"Clean Up ▸ Space lists the folders by size (got {r.get('space_items')})")
 check(r.get("scale_indexed") is True and r.get("scale_files", 0) >= 40000, f"40,000 files are indexed (got {r.get('scale_files')})")
@@ -69,7 +77,7 @@ check(r.get("external_listed") is True and r.get("external_delete") is True,
       "a file deleted outside Laserdot+ (as in Finder) leaves the list by itself")
 check(r.get("select_all") is True, "Select All selects every file of the place")
 check(len(r.get("months", [])) >= 1, f"the timeline groups files by month (got {r.get('months')})")
-for s in ("list", "filtered", "grid", "sheet", "timeline", "details", "review", "tray", "place", "marquee", "duplicates", "sweep", "dark", "junk", "space"):
+for s in ("list", "filtered", "grid", "sheet", "timeline", "details", "review", "tray", "place", "marquee", "duplicates", "sweep", "dark", "junk", "space", "highlight", "suggest", "relax", "compare"):
     check(s in r.get("screenshots", []), f"screenshot {s} taken")
 
 # Privacy, checked on the real Mac: the drive's index is on the drive, and

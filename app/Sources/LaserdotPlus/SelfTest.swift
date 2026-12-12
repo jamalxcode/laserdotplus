@@ -36,7 +36,7 @@ final class SelfTestRunner {
     func run() {
         // A hard stop: a stuck step still writes the report (a run-loop
         // timer in the common modes, so it fires during mouse tracking too).
-        let stop = Timer(timeInterval: 240, repeats: false) { [weak self] _ in self?.finish("timed out") }
+        let stop = Timer(timeInterval: 280, repeats: false) { [weak self] _ in self?.finish("timed out") }
         RunLoop.main.add(stop, forMode: .common)
         waitFor(60, { self.model.status?.running == true }) { ok in
             guard ok else { return self.finish("the engine did not start") }
@@ -73,8 +73,63 @@ final class SelfTestRunner {
             self.model.text = "trip"
             self.waitFor(10, { !self.model.results.isEmpty && self.model.results.allSatisfy { $0.name.lowercased().contains("trip") } }) { _ in
                 self.report["typed"] = self.model.results.map(\.name).sorted()
-                self.model.text = ""
-                self.filters()
+                self.searchHelp()
+            }
+        }
+    }
+
+    /// The search's help (0.1.36): matched letters in bold, suggestions
+    /// while typing, a way out of nothing found, Find Similar.
+    private func searchHelp() {
+        report["highlighted"] = model.results.filter { !$0.match.isEmpty }.count
+        after(1) {
+            self.shot("highlight")
+            self.model.text = "kind:vi"
+            self.waitFor(10, { !self.model.suggestions.isEmpty }) { _ in
+                self.report["suggestions"] = self.model.suggestions.map(\.insert)
+                self.shot("suggest")
+                if let s = self.model.suggestions.first { self.model.pick(s) }
+                self.report["picked"] = self.model.text
+                self.model.text = "trip kind:video"
+                self.waitFor(10, { !self.model.ways.isEmpty }) { _ in
+                    self.report["ways"] = self.model.ways.map(\.removed)
+                    self.after(0.5) {
+                        self.shot("relax")
+                        if let w = self.model.ways.first(where: { $0.removed == "kind:video" }) { self.model.take(w) }
+                        self.waitFor(10, { !self.model.searching && !self.model.results.isEmpty }) { _ in
+                            self.report["relaxed_text"] = self.model.text
+                            self.model.text = "VID_2034"
+                            self.waitFor(10, { self.model.results.contains { $0.name == "VID_2034.mp4" } }) { _ in
+                                if let v = self.model.results.first(where: { $0.name == "VID_2034.mp4" }) { self.model.findSimilar(v) }
+                                self.waitFor(10, { self.model.text != "VID_2034" && !self.model.searching && self.model.results.contains { $0.name == "VID_2034.mp4" } }) { ok in
+                                    self.report["similar"] = ok ? self.model.text : ""
+                                    self.model.text = ""
+                                    self.filters()
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /// Compare Places: this Mac's videos against the drive's.
+    private func comparePlaces() {
+        model.place = .everywhere
+        model.toggle("kind", "kind:video", label: "Videos")
+        let engine = model.engine
+        DispatchQueue.global(qos: .userInitiated).async {
+            let a = try? engine.compare(a: "local", b: "LDPlus", scope: "kind:video", mode: "only_b")
+            DispatchQueue.main.async {
+                self.report["compare_only_a"] = Int(a?.onlyA ?? 0)
+                self.report["compare_only_b"] = a?.files.map(\.name) ?? []
+                self.model.showCompare = true
+                self.after(4) {
+                    self.shot("compare")
+                    self.model.showCompare = false
+                    self.after(1) { self.scale() }
+                }
             }
         }
     }
@@ -374,7 +429,7 @@ final class SelfTestRunner {
                 self.report["checksums_on_drive"] = FileManager.default.fileExists(atPath: "/Volumes/LDPlus/.laserdot/checksums.bin")
                 self.waitFor(20, { self.model.broken.phase == .done }) { _ in
                     self.report["broken_ran"] = self.model.broken.phase == .done && self.model.broken.problem == nil
-                    self.scale()
+                    self.comparePlaces()
                 }
             }
         }

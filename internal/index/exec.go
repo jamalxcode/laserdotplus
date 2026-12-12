@@ -138,6 +138,9 @@ func (s *Store) Execute(q *query.Compiled) (*roaring.Bitmap, error) {
 					pool = roaring.And(p, cand)
 				}
 				m = s.matchNames(t.Name, pool)
+				if t.Name.Tags {
+					m.Or(s.tagHits(t.Name, cand))
+				}
 			case query.CFilterTerm:
 				var err error
 				if m, err = s.filter(&t.Filter, cand); err != nil {
@@ -425,6 +428,10 @@ func (s *Store) relevanceKey(clauses [][]*query.NameMatcher, penalty uint32, id 
 				}
 			} else {
 				mq = m.Quality(name)
+				if mq == query.NoMatch && m.Tags {
+					// Found by its details, not its name: after name matches.
+					mq = query.Typo
+				}
 			}
 			best = min(best, mq)
 		}

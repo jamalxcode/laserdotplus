@@ -104,6 +104,23 @@ func TestProtocol(t *testing.T) {
 	if err := c.Call(&ipc.Request{Op: ipc.OpRefine, Query: ""}, &refine); err != nil || refine == nil || len(refine) != 0 {
 		t.Errorf("refine on an empty query: %v %v", refine, err)
 	}
+	// 0.1.36: the search box's helpers.
+	var relax []core.Relax
+	if err := c.Call(&ipc.Request{Op: ipc.OpRelax, Query: "invoice kind:video"}, &relax); err != nil || len(relax) != 1 || relax[0].Removed != "kind:video" {
+		t.Errorf("relax: %+v %v", relax, err)
+	}
+	var similar string
+	if err := c.Call(&ipc.Request{Op: ipc.OpSimilar, Path: res.Hits[0].Path}, &similar); err != nil || !strings.HasPrefix(similar, "ext:pdf") {
+		t.Errorf("similar: %q %v", similar, err)
+	}
+	var sugg []core.Suggestion
+	if err := c.Call(&ipc.Request{Op: ipc.OpSuggest, Query: "kind:doc", Cursor: 8}, &sugg); err != nil || len(sugg) != 1 || sugg[0].Insert != "kind:document" {
+		t.Errorf("suggest: %+v %v", sugg, err)
+	}
+	var cmp core.Comparison
+	if err := c.Call(&ipc.Request{Op: ipc.OpCompare, Request: json.RawMessage(`{"a":"local","b":"local","mode":"both"}`)}, &cmp); err != nil || cmp.Both != 1 || len(cmp.Files) != 1 {
+		t.Errorf("compare: %+v %v", cmp, err)
+	}
 	err = c.Call(&ipc.Request{Op: ipc.OpDriveAttach, Mount: dir}, nil)
 	if _, ok := err.(*ipc.RemoteError); !ok {
 		t.Errorf("attaching a folder with no index: %v", err)

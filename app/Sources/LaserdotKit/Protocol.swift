@@ -53,6 +53,16 @@ public enum DaemonRequest: Encodable, Sendable {
     case storage(path: String, limit: Int)
     /// Pause or resume background work (battery, heat, Low Power Mode).
     case background(paused: Bool)
+    /// For a search that found nothing: the parts whose removal finds
+    /// something (never those in `keep`).
+    case relax(query: String, keep: [String])
+    /// A search for files like the one at `path`.
+    case similar(path: String)
+    /// Suggestions for the word at `cursor` (a Unicode-scalar offset), with
+    /// counts in `place` (a volume: word, or "" for everywhere).
+    case suggest(query: String, cursor: Int, place: String)
+    /// Two places compared.
+    case compare(request: Wire.CompareRequest)
 
     /// The `op` tag.
     public var op: String {
@@ -91,11 +101,16 @@ public enum DaemonRequest: Encodable, Sendable {
         case .cleanupPlan: return "cleanup_plan"
         case .refine: return "refine"
         case .touched: return "touched"
+        case .relax: return "relax"
+        case .similar: return "similar"
+        case .suggest: return "suggest"
+        case .compare: return "compare"
         }
     }
 
     private enum Key: String, CodingKey {
         case op, query, sort, reverse, offset, limit, typo, path, paths, mount, passphrase, options, request, paused
+        case cursor, place
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -109,7 +124,8 @@ public enum DaemonRequest: Encodable, Sendable {
             try c.encode(offset, forKey: .offset)
             try c.encode(limit, forKey: .limit)
             try c.encode(typo, forKey: .typo)
-        case let .index(path), let .details(path), let .junk(path), let .touched(path), let .junkIndexed(path):
+        case let .index(path), let .details(path), let .junk(path), let .touched(path), let .junkIndexed(path),
+             let .similar(path):
             try c.encode(path, forKey: .path)
         case let .driveDelete(mount), let .driveEject(mount),
              let .checksumStatus(mount), let .checksumSave(mount), let .checksumCheck(mount):
@@ -121,6 +137,15 @@ public enum DaemonRequest: Encodable, Sendable {
             try c.encode(options, forKey: .options)
         case let .cleanupPlan(request):
             try c.encode(request, forKey: .request)
+        case let .compare(request):
+            try c.encode(request, forKey: .request)
+        case let .relax(query, keep):
+            try c.encode(query, forKey: .query)
+            try c.encode(keep, forKey: .paths)
+        case let .suggest(query, cursor, place):
+            try c.encode(query, forKey: .query)
+            try c.encode(cursor, forKey: .cursor)
+            try c.encode(place, forKey: .place)
         case let .refine(query), let .broken(query):
             try c.encode(query, forKey: .query)
         case let .junkFound(from):
@@ -292,10 +317,15 @@ public enum Wire {
         public var volume: String?
         /// Last opened from Laserdot (Unix seconds; 0 never).
         public var opened: Int64
+        /// The letters of the name the search matched: [start, end) in
+        /// Unicode scalars.
+        public var match: [[Int]]
+        /// The detail it was found by, when its name does not say it.
+        public var why: Why?
 
         enum CodingKeys: String, CodingKey {
             case path, name, kind, isDir = "is_dir", size, modified, created, width, height, typo, media, volume
-            case opened
+            case opened, match, why
         }
 
         public init(from decoder: Decoder) throws {
@@ -313,6 +343,72 @@ public enum Wire {
             media = try c.decodeIfPresent(MediaSummary.self, forKey: .media)
             volume = try c.decodeIfPresent(String.self, forKey: .volume)
             opened = try c.value(.opened, or: 0)
+            match = try c.value(.match, or: [])
+            why = try c.decodeIfPresent(Why.self, forKey: .why)
+        }
+    }
+
+    /// The detail a result was found by: the field's filter key (artist,
+    /// camera…) and its value, lower-cased as the index keeps it.
+    public struct Why: Decodable, Sendable, Hashable {
+        public var field: String
+        public var value: String
+    }
+
+    /// One way out of a search that found nothing.
+    public struct Relax: Decodable, Sendable, Hashable {
+        public var removed: String
+        public var query: String
+        public var count: UInt64
+    }
+
+    /// Something to put in the search box: replace [start, end) (Unicode
+    /// scalars) of the query with `insert`.
+    public struct Suggestion: Decodable, Sendable, Hashable {
+        public var label: String
+        public var detail: String
+        public var insert: String
+        public var start: Int
+        public var end: Int
+        public var count: UInt64
+    }
+
+    /// `compare`: places a and b ("local" or a drive's name), the files
+    /// `scope` finds, which list (`only_a`, `only_b`, `both`) and how long.
+    public struct CompareRequest: Encodable, Sendable {
+        public var a: String
+        public var b: String
+        public var scope: String
+        public var mode: String
+        public var limit: Int
+        public init(a: String, b: String, scope: String, mode: String, limit: Int) {
+            self.a = a
+            self.b = b
+            self.scope = scope
+            self.mode = mode
+            self.limit = limit
+        }
+    }
+
+    /// Two places compared: counts and one side's files for the mode.
+    public struct Comparison: Decodable, Sendable {
+        public var onlyA: UInt64
+        public var onlyB: UInt64
+        public var both: UInt64
+        public var bytes: UInt64
+        public var files: [Hit]
+
+        enum CodingKeys: String, CodingKey {
+            case onlyA = "only_a", onlyB = "only_b", both, bytes, files
+        }
+
+        public init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            onlyA = try c.value(.onlyA, or: 0)
+            onlyB = try c.value(.onlyB, or: 0)
+            both = try c.value(.both, or: 0)
+            bytes = try c.value(.bytes, or: 0)
+            files = try c.value(.files, or: [])
         }
     }
 

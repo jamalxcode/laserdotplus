@@ -15,7 +15,10 @@ struct ResultsList: View {
             TableColumn(L("column.name"), value: \Hit.name) { h in
                 HStack(spacing: 6) {
                     FileIcon(path: h.path, size: 18, thumbnail: h.kind == "image" || h.kind == "video")
-                    Text(h.name).lineLimit(1).truncationMode(.middle)
+                    nameText(h).lineLimit(1).truncationMode(.middle)
+                    if let why = whyText(h) {
+                        Text(why).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    }
                 }
                 .onAppear { model.reached(h) }
             }
@@ -93,6 +96,7 @@ struct FileMenu: View {
         Button(L("action.getInfo")) { model.getInfo(hits) }
         if n == 1, let h = hits.first {
             Button(L("action.rename")) { model.renamePrompt(h, undo: undo) }
+            Button(L("action.similar")) { model.findSimilar(h) }
         }
         Button(L("action.quickLook")) { model.quickLook(hits) }
         Divider()

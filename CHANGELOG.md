@@ -2,6 +2,25 @@
 
 What's new in each version, in plain words. A new `## x.y.z` section is released when CI passes on main.
 
+## 0.1.36
+
+- **Plain words find what is inside files too.** Typing a singer, an album, a song's title, a camera, a lens or an
+  author finds the files that carry it, even when the name doesn't say it. Those come after the files whose names
+  match, with a note such as "Artist: Fairouz" saying why they are there.
+- **The letters you typed are in bold** in every name found, so you see at a glance why each file is in the list. A
+  file found by a close spelling says "Close spelling".
+- **Size and length in words:** "over 1 gb", "under 500 mb", "longer than 2 hours", "shorter than 30 seconds",
+  "vertical", "horizontal".
+- **Suggestions while typing**, with how many files each finds: start a word and the row under the search box offers
+  what it could be ("kind:vi" → video 2, "fair" → Artist: Fairouz 12). Click one, or ↓ then Return; Esc hides them.
+- **When nothing is found, it says what to leave out:** buttons such as "Without “kind:video” — 4 files" take that
+  part away in one click.
+- **Find Similar** (right-click a file): files like it — a video or song of about the same length, a photo from the
+  same day, otherwise the same type and a similar size from around the same time.
+- **Compare Places** (Tools menu): which files are only on this Mac, only on a drive, or on both (matched by name and
+  size), within what the search box finds — with the total size, to see what a backup is missing or what is safe to
+  remove.
+
 ## 0.1.35
 
 - **A smaller, simpler app.** Code left over from Laserdot (the ⌥Space search tool) that Laserdot+ never used is gone:

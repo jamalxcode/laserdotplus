@@ -23,6 +23,13 @@ public struct Hit: Hashable, Sendable {
     /// A video's or song's length from the index (ms), so a frame can be
     /// picked without asking the file first.
     public var durationMs: UInt64?
+    /// The letters of the name the search matched (Unicode-scalar ranges),
+    /// shown in bold.
+    public var match: [Range<Int>] = []
+    /// The detail it was found by when its name does not say it ("artist",
+    /// "the beatles").
+    public var whyField: String?
+    public var whyValue: String?
 
     /// A file known only by its path (a Clean Up list's row, shown in the
     /// inspector); its dates come with its details.
@@ -66,7 +73,21 @@ public struct Hit: Hashable, Sendable {
         typo = h.typo
         volume = h.volume
         durationMs = h.media?.durationMs
+        match = h.match.compactMap { r in r.count == 2 && r[0] < r[1] ? r[0]..<r[1] : nil }
+        whyField = h.why?.field
+        whyValue = h.why?.value
     }
+}
+
+/// Two places compared: how many files are only in A, only in B, in both,
+/// and one side's files for the list asked (biggest first).
+public struct Comparison: Sendable {
+    public var onlyA: UInt64
+    public var onlyB: UInt64
+    public var both: UInt64
+    /// The size of every file of the list asked (not only those sent).
+    public var bytes: UInt64
+    public var files: [Hit]
 }
 
 public struct Results: Sendable {

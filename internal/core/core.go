@@ -65,9 +65,22 @@ type Hit struct {
 	Media *index.MediaSummary `json:"media"`
 	// Volume: the removable drive it is on (nil = this Mac's index).
 	Volume *string `json:"volume"`
+	// Match: the letters of Name the search's words matched, as rune
+	// ranges [start, end) — highlighted in the window (0.1.36).
+	Match [][2]int `json:"match,omitempty"`
+	// Why: found by one of its details rather than its name (artist: the
+	// beatles); nil when the name says it.
+	Why *Why `json:"why,omitempty"`
 	// Opened: when it was last opened from Laserdot (Unix seconds; absent
 	// when never). The open history is this Mac's only.
 	Opened int64 `json:"opened,omitempty"`
+}
+
+// Why is the detail a result was found by: the filter key of the field
+// (artist, camera…) and its value, folded as the index keeps it.
+type Why struct {
+	Field string `json:"field"`
+	Value string `json:"value"`
 }
 
 // SearchResults is one page of results.

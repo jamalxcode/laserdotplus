@@ -27,7 +27,17 @@ enum Place: Hashable {
 final class LibraryModel: ObservableObject {
     let engine: Engine
 
-    @Published var text = "" { didSet { if text != oldValue { activeView = nil; schedule() } } }
+    @Published var text = "" { didSet { if text != oldValue { activeView = nil; schedule(); suggestSoon() } } }
+    /// Ways out of a search that found nothing ("Without kind:video: 3").
+    @Published private(set) var ways: [Wire.Relax] = []
+    /// Suggestions for the word being typed, with counts.
+    @Published private(set) var suggestions: [Wire.Suggestion] = []
+    /// The suggestion picked with ↓/↑ (Return takes it); nil: none.
+    @Published var suggestionPick: Int?
+    /// Compare Places is open.
+    @Published var showCompare = false
+    private var suggestGen = 0
+    private let helpQueue = DispatchQueue(label: "laserdot.searchhelp", qos: .userInitiated)
     /// The saved view now shown (highlighted in the sidebar) until the words
     /// or choices change.
     @Published var activeView: String?
@@ -420,6 +430,7 @@ final class LibraryModel: ObservableObject {
         filters = v.filters
         excluded = v.excluded
         text = v.text
+        closeSuggestions()
         schedule(now: true)
         activeView = v.name
     }
@@ -462,6 +473,111 @@ final class LibraryModel: ObservableObject {
         } else if let g = p.group {
             toggle(g, p.token)
         }
+    }
+
+    // MARK: help while searching
+
+    /// Nothing found: ask which part to drop (never the hidden -kind:folder).
+    private func loadWays(_ q: String, found: UInt64, gen: Int) {
+        guard found == 0 else { ways = []; return }
+        let engine = self.engine
+        helpQueue.async { [weak self] in
+            let w = engine.relax(query: q, keep: ["-kind:folder"])
+            DispatchQueue.main.async {
+                guard let self, gen == self.generation else { return }
+                self.ways = w
+            }
+        }
+    }
+
+    /// Take a way out: drop that part, wherever it came from (the place, a
+    /// choice, a left-out value or the words typed).
+    func take(_ w: Wire.Relax) {
+        ways = []
+        if let t = place.token, w.removed == t {
+            place = .everywhere
+            return
+        }
+        if w.removed.hasPrefix("-"), excluded.contains(String(w.removed.dropFirst())) {
+            excluded.removeAll { $0 == String(w.removed.dropFirst()) }
+            schedule(now: true)
+            return
+        }
+        if let g = filters.first(where: { $0.value.joined(separator: " OR ") == w.removed })?.key {
+            activeView = nil
+            filters[g] = nil
+            schedule(now: true)
+            return
+        }
+        if let r = text.range(of: w.removed) {
+            var t = text
+            t.removeSubrange(r)
+            text = t.split(separator: " ", omittingEmptySubsequences: true).joined(separator: " ")
+            closeSuggestions()
+        }
+    }
+
+    /// Files like this one (same kind and length, same day, similar size):
+    /// its search goes in the box, the choices cleared, the place kept.
+    func findSimilar(_ h: Hit) {
+        let engine = self.engine
+        helpQueue.async { [weak self] in
+            let q = engine.similar(path: h.path)
+            DispatchQueue.main.async {
+                guard let self else { return }
+                guard let q, !q.isEmpty else { NSSound.beep(); return }
+                self.activeView = nil
+                self.filters = [:]
+                self.excluded = []
+                self.text = q
+                self.closeSuggestions()
+                self.schedule(now: true)
+            }
+        }
+    }
+
+    /// Ask for suggestions for the last word typed, shortly after typing stops.
+    private func suggestSoon() {
+        suggestGen += 1
+        let gen = suggestGen
+        let (q, place, engine) = (text, self.place.token ?? "", self.engine)
+        suggestionPick = nil
+        if q.isEmpty || q.hasSuffix(" ") {
+            suggestions = []
+            return
+        }
+        helpQueue.asyncAfter(deadline: .now() + 0.12) { [weak self] in
+            guard let self else { return }
+            var stale = false
+            DispatchQueue.main.sync { stale = gen != self.suggestGen }
+            if stale { return }
+            let s = engine.suggestions(query: q, cursor: q.unicodeScalars.count, place: place)
+            DispatchQueue.main.async {
+                guard gen == self.suggestGen else { return }
+                self.suggestions = s
+            }
+        }
+    }
+
+    /// Put a suggestion in the box, in place of the word it was for.
+    func pick(_ s: Wire.Suggestion) {
+        let scalars = Array(text.unicodeScalars)
+        let lo = max(0, min(s.start, scalars.count)), hi = max(lo, min(s.end, scalars.count))
+        var out = String.UnicodeScalarView()
+        out.append(contentsOf: scalars[..<lo])
+        out.append(contentsOf: (s.insert + " ").unicodeScalars)
+        out.append(contentsOf: scalars[hi...])
+        text = String(out)
+        // The word is done: no suggestions until the next one.
+        suggestGen += 1
+        suggestions = []
+        suggestionPick = nil
+    }
+
+    func closeSuggestions() {
+        suggestGen += 1
+        suggestions = []
+        suggestionPick = nil
     }
 
     /// The choices still open: chosen values are pills, not chips.
@@ -559,6 +675,7 @@ final class LibraryModel: ObservableObject {
                     self.fillOpened(r.hits.map(\.path), gen: gen)
                     self.total = r.total
                     self.problem = r.notes.first
+                    self.loadWays(q, found: r.total, gen: gen)
                     if let i = self.reviewIndex, i < self.reviewItems.count {
                         // Reviewing (or What Is This?): the file on screen stays
                         // selected, so its details and suggested name still come.
@@ -575,6 +692,7 @@ final class LibraryModel: ObservableObject {
                     }
                 case let .failure(e):
                     self.results = []
+                    self.ways = []
                     self.total = 0
                     self.problem = (e as? LaserdotError)?.message ?? e.localizedDescription
                 }

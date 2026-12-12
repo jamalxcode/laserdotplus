@@ -507,3 +507,31 @@
 "cleanup.tick" = "Tick";
 "cleanup.untick" = "Untick";
 "cleanup.tick.help" = "Ticked files go to the Trash together (Space ticks the chosen row).";
+
+/* Search help (0.1.36): why a file matched, suggestions, ways out, Find Similar, Compare Places. */
+"why.detail" = "%@: %@";
+"why.typo" = "Close spelling";
+"why.title" = "Title";
+"why.artist" = "Artist";
+"why.album" = "Album";
+"why.author" = "Author";
+"why.camera" = "Camera";
+"why.lens" = "Lens";
+"why.genre" = "Genre";
+"why.description" = "Description";
+"suggest.title" = "Suggestions";
+"relax.help" = "Leave out one part to find files:";
+"relax.without" = "Without “%@” — %@";
+"action.similar" = "Find Similar";
+"compare.menu" = "Compare Places…";
+"compare.title" = "Compare Places";
+"compare.help" = "Which files are on one place and not the other, or on both. Files are matched by name and size. The words and choices in the search box narrow it.";
+"compare.a" = "Compare";
+"compare.b" = "with";
+"compare.run" = "Compare";
+"compare.scope" = "Only files that match: %@";
+"compare.onlyA" = "Only on %@ (%d)";
+"compare.onlyB" = "Only on %@ (%d)";
+"compare.both" = "On both (%d)";
+"compare.size" = "Together: %@";
+"compare.done" = "Done";

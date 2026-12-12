@@ -328,6 +328,48 @@ func (m *MediaIndex) facetUnion(id query.FilterID, scope query.Scope, v *query.C
 	return out
 }
 
+// TagFields are the details a plain word also finds (0.1.36), in the order
+// a "why it matched" note prefers: what people name a file by first.
+var TagFields = []query.FilterID{
+	query.FTitle, query.FArtist, query.FAlbum, query.FAuthor, query.FCamera, query.FLens, query.FGenre,
+	query.FDescription,
+}
+
+// tagHits: entries of cand whose details (TagFields) match m.
+func (s *Store) tagHits(m *query.NameMatcher, cand *roaring.Bitmap) *roaring.Bitmap {
+	out := roaring.New()
+	for _, id := range TagFields {
+		for key, bm := range s.media.facets[facetKey{id, query.NoScope}] {
+			if m.Match(key) {
+				out.Or(bm)
+			}
+		}
+	}
+	out.And(cand)
+	return out
+}
+
+// TagMatch: which of entry id's details m matches (the field's filter key
+// and the value, folded), for the "why it matched" note; ok is false when
+// none does.
+func (s *Store) TagMatch(id uint32, m *query.NameMatcher) (field, value string, ok bool) {
+	if !s.media.has(id) {
+		return "", "", false
+	}
+	for _, f := range TagFields {
+		best := ""
+		for key, bm := range s.media.facets[facetKey{f, query.NoScope}] {
+			if (best == "" || key < best) && bm.Contains(id) && m.Match(key) {
+				best = key
+			}
+		}
+		if best != "" {
+			return query.ByID(f).Key, best, true
+		}
+	}
+	return "", "", false
+}
+
 // FacetValue is a facet value with its entry count.
 type FacetValue struct {
 	Value string `json:"value"`
@@ -674,4 +716,76 @@ func (s *Store) FacetCountsIn(id query.FilterID, scope query.Scope, within *roar
 		out = out[:limit]
 	}
 	return out
+}
+
+// Taken is when a photo was taken (Unix seconds), when its header says.
+func (s *Store) Taken(id uint32) (int64, bool) {
+	if !s.media.has(id) {
+		return 0, false
+	}
+	t := s.media.taken[s.media.row[id]]
+	return t, t != math.MinInt64
+}
+
+// FacetHit is a detail value that holds some text, with how many entries
+// have it.
+type FacetHit struct {
+	Field string
+	Value string
+	Count uint64
+}
+
+// FacetSearch: values of the fields ids that contain text (folded) among
+// the entries in within, values that start with it first, then the most
+// common; at most limit (typing suggestions, 0.1.36).
+func (s *Store) FacetSearch(ids []query.FilterID, text string, within *roaring.Bitmap, limit int) []FacetHit {
+	type scored struct {
+		FacetHit
+		prefix bool
+	}
+	var out []scored
+	for _, id := range ids {
+		def := query.ByID(id)
+		scope := query.NoScope
+		if len(def.Scopes) > 0 {
+			scope = def.Scopes[0]
+		}
+		for k, bm := range s.media.facets[facetKey{id, scope}] {
+			if k == "" || !strings.Contains(k, text) {
+				continue
+			}
+			if n := bm.AndCardinality(within); n > 0 {
+				out = append(out, scored{FacetHit{def.Key, k, n}, strings.HasPrefix(k, text)})
+			}
+		}
+	}
+	slices.SortFunc(out, func(a, b scored) int {
+		switch {
+		case a.prefix != b.prefix:
+			if a.prefix {
+				return -1
+			}
+			return 1
+		case a.Count != b.Count:
+			if a.Count > b.Count {
+				return -1
+			}
+			return 1
+		}
+		return strings.Compare(a.Field+a.Value, b.Field+b.Value)
+	})
+	res := make([]FacetHit, 0, min(limit, len(out)))
+	for i := 0; i < len(out) && i < limit; i++ {
+		res = append(res, out[i].FacetHit)
+	}
+	return res
+}
+
+// Files is every live entry that is not a root folder.
+func (s *Store) Files() *roaring.Bitmap {
+	b := s.Live()
+	for _, r := range s.roots {
+		b.Remove(r)
+	}
+	return b
 }

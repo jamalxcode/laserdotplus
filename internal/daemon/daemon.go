@@ -403,6 +403,21 @@ func (s *Server) handle(req *ipc.Request) ipc.Response {
 		return ok(map[string]bool{"paused": s.paused.Load()})
 	case ipc.OpRefine:
 		return result(s.ld.Refinements(req.Query))
+	case ipc.OpRelax:
+		return ok(s.ld.RelaxQuery(req.Query, req.Paths))
+	case ipc.OpSimilar:
+		return result(s.ld.Similar(req.Path))
+	case ipc.OpSuggest:
+		return ok(s.ld.Suggest(req.Query, req.Cursor, req.Place))
+	case ipc.OpCompare:
+		var cr ipc.CompareRequest
+		if err := json.Unmarshal(req.Request, &cr); err != nil {
+			return fail(ipc.ErrorOf(fmt.Errorf("compare needs a request: %v", err)))
+		}
+		if cr.Limit <= 0 {
+			cr.Limit = 2000
+		}
+		return result(s.ld.Compare(cr.A, cr.B, cr.Scope, cr.Mode, cr.Limit))
 	case ipc.OpTouched:
 		if req.Path == "" {
 			return fail(ipc.ErrorOf(fmt.Errorf("touched needs a folder")))

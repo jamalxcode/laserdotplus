@@ -19,6 +19,10 @@ plugged in. See what a file is when its name doesn't say, clear out junk, and re
 - **Clean Up:** duplicates (exact copies, similar pictures, re-encoded videos — only the big files if you like, shown
   as they are found), junk, big and old files, broken files and probably-unwanted ones. Nothing moves until you
   confirm after a preview; files go to the Trash, and Undo puts them back.
+- **A search that helps:** plain words find names and what is inside files (an artist, an album, a camera…), the
+  letters that matched in bold and a note saying why a file is there; size and length in words ("over 1 gb", "longer
+  than 2 hours"); suggestions with counts while typing; when nothing is found, what to leave out; **Find Similar**
+  from any file; and **Compare Places** — which files are only on this Mac, only on a drive, or on both.
 - **Filters with counts:** every choice the files on screen have — kind, type, size, date, resolution, length, codec,
   camera, artist, author… Tick several; the counts follow.
 - **Protect a drive:** a checksum list on the drive notices files damaged by bit rot, and a short history says how

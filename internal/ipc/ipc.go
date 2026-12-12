@@ -83,7 +83,28 @@ const (
 	// OpBackground pauses or resumes background work (Paused): the app pauses
 	// it on battery, when the Mac is hot, or in Low Power Mode.
 	OpBackground = "background"
+	// OpRelax (0.1.36): for Query, which found nothing, the parts whose
+	// removal finds something ([]core.Relax); Paths are parts never offered.
+	OpRelax = "relax"
+	// OpSimilar (0.1.36): a search for files like the one at Path.
+	OpSimilar = "similar"
+	// OpCompare (0.1.36): two places compared (Request: CompareRequest).
+	OpCompare = "compare"
+	// OpSuggest (0.1.36): suggestions for the word at Cursor in Query, with
+	// counts in Place (a volume: word, or "" for everywhere).
+	OpSuggest = "suggest"
 )
+
+// CompareRequest: places A and B ("local" or a drive's name), the files
+// Scope finds ("" for all), the list wanted (Mode: only_a, only_b, both)
+// and its length.
+type CompareRequest struct {
+	A     string `json:"a"`
+	B     string `json:"b"`
+	Scope string `json:"scope"`
+	Mode  string `json:"mode"`
+	Limit int    `json:"limit"`
+}
 
 // Request is one call. Op selects it; the other fields are per op and
 // default as in the Rust protocol (limit 100, typo true).
@@ -98,14 +119,17 @@ type Request struct {
 	Typo    *bool  `json:"typo,omitempty"`
 	// index, details, junk, touched
 	Path string `json:"path,omitempty"`
-	// file_times
+	// file_times; relax: the parts never offered
 	Paths []string `json:"paths,omitempty"`
+	// suggest
+	Cursor int    `json:"cursor,omitempty"`
+	Place  string `json:"place,omitempty"`
 	// background
 	Paused *bool `json:"paused,omitempty"`
 	// drive ops
 	Mount      string  `json:"mount,omitempty"`
 	Passphrase *string `json:"passphrase,omitempty"`
-	// dupes: DupeOptions; cleanup_plan: CleanupRequest.
+	// dupes: DupeOptions; cleanup_plan: CleanupRequest; compare: CompareRequest.
 	Options json.RawMessage `json:"options,omitempty"`
 	Request json.RawMessage `json:"request,omitempty"`
 }

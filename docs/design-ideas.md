@@ -77,6 +77,9 @@ The ideas offered while designing Laserdot+, the owner's answers, and where each
 45. **Smooth lists at 100k rows; deletes never wait behind indexing** [chosen from a critique]. *Done 0.1.34.*
 46. **Less code: unused app code, engine features the window can't reach, the CLI** [asked for]. *Done 0.1.35*; the
     last small bits are under To do later.
+47. **Better search: details found by plain words, why a file matched, help when nothing is found, Find Similar,
+    size and length in words, Compare Places, suggestions while typing** [chosen: "do 1 2 4 5 6 9 10" of ten ideas].
+    *Done 0.1.36.*
 
 ## To do later
 

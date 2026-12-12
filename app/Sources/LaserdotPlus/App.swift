@@ -51,6 +51,8 @@ struct LaserdotPlusApp: App {
                 Button(L("space.menu")) { delegate.model.openCleanup(.space) }.keyboardShortcut("s", modifiers: [.command, .shift])
                 Button(L("broken.title")) { delegate.model.openCleanup(.broken) }
                 Button(L("unwanted.title")) { delegate.model.openCleanup(.unwanted) }
+                Divider()
+                Button(L("compare.menu")) { delegate.model.showCompare = true }
             }
             CommandGroup(replacing: .help) {
                 Button(L("shortcuts.title")) { WhatsNew.showShortcuts() }.keyboardShortcut("/", modifiers: .command)

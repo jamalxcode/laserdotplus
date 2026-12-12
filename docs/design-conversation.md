@@ -439,3 +439,14 @@ The owner: "review the app again, anything else to remove?". Little was left: ab
 (old wording, in English and Arabic), a few helpers only the tests call, and the unused `Engine.retire()`. Kept: the
 search language (the window's search field uses all of it), the Arabic file (the owner's earlier choice) and the
 self-test hooks. The owner: "add it as a todo for later" — it is under To do later in `design-ideas.md`.
+
+## 53. A better search (0.1.36)
+
+The owner: "give me 10 ways of making the search even better". Ten were offered; the owner: "do 1 2 4 5 6 9 10".
+Done: plain words also find a file's details (artist, album, title, camera, lens, author…), listed after the name
+matches with a note saying which detail matched; the letters that matched in bold; when nothing is found, the parts
+to leave out with how many files each brings back; Find Similar on the right-click menu; size and length in words
+("over 1 gb", "longer than 2 hours", "vertical"); Compare Places (only on A, only on B, on both — by name and size);
+and suggestions with counts while typing. 0.1.35 had removed Laserdot's own hints and "more like this", which the
+window never reached; these are new, built for this window. Privacy holds: suggestions, notes and comparisons are
+computed from the indexes in memory and only shown in the window; nothing is written.

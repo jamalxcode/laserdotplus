@@ -15,6 +15,17 @@
   selection where it still exists. A file deleted or moved out of the place in Finder leaves the list.
 - **Search:** the toolbar's words, plus the place (`volume:local` or `volume:"<drive>"`), plus each filter group's
   ticks joined with OR; with nothing typed, every file (`-kind:folder`). Results come 500 at a time; the engine sorts.
+- **Search help (0.1.36):** plain words also match the media facets `index.TagFields` (title, artist, album, author,
+  camera, lens, genre, description; `NameMatcher.Tags`), ranked after name matches; each hit carries `match` (the
+  name's matched letters as Unicode-scalar ranges, from `NameMatcher.Ranges` and `fold.Offsets`) and `why` (the
+  field and value when the name did not match). Size and length words (`query.amountPhrase`: "over 1 gb",
+  "longer than 2 hours") and "vertical"/"horizontal" become filters. The app shows matches in bold (`nameText`) and
+  the why line (`whyText`). Ops: `suggest` (the word at the cursor → filter names, values with counts, details
+  holding it; `SuggestionRow` under the search box, ↓/Return/Esc), `relax` (a search that found nothing: each part
+  left out in turn, with counts; buttons in the empty files area, `LibraryModel.take` removes the place, a choice, a
+  left-out value or the words), `similar` (Find Similar in the right-click menu: `core.Similar` builds a search),
+  `compare` (Tools ▸ Compare Places…: `core.Compare` matches two places' files by folded name + size, within the
+  search box's words; `ComparePlacesView`). Nothing is stored: all of it is answered from the indexes in memory.
 - **Filters:** the engine's `refine` answer for the current search, shown as Laserdot's compact choice bands above
   the files (`ChoiceBands`: one band per family, Okabe–Ito colour and icon; chips with counts in a `FlowLayout`; the
   calm view `RefineLogic.compact`, More choices for the rest). Click narrows (several in a group: OR), ⌥-click leaves

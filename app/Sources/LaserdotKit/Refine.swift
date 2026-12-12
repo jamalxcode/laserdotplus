@@ -67,6 +67,35 @@ extension Engine {
         return answer ?? []
     }
 
+    /// For a search that found nothing: what to drop to find something
+    /// (empty when the daemon cannot say). `keep`: parts never offered.
+    public func relax(query: String, keep: [String]) -> [Wire.Relax] {
+        guard let answer = guide(.relax(query: query, keep: keep), as: [Wire.Relax].self) else { return [] }
+        return answer ?? []
+    }
+
+    /// Suggestions for the word at `cursor` (Unicode scalars) of `query`,
+    /// counted in `place` (its volume: word, or "").
+    public func suggestions(query: String, cursor: Int, place: String) -> [Wire.Suggestion] {
+        guard let answer = guide(.suggest(query: query, cursor: cursor, place: place), as: [Wire.Suggestion].self) else { return [] }
+        return answer ?? []
+    }
+
+    /// A search for files like the one at `path`; nil when the daemon
+    /// cannot say.
+    public func similar(path: String) -> String? {
+        guard let answer = guide(.similar(path: path), as: String.self) else { return nil }
+        return answer
+    }
+
+    /// Two places compared ("local" or a drive's name), on a connection of
+    /// its own (a big drive takes a moment).
+    public func compare(a: String, b: String, scope: String, mode: String, limit: Int = 2000) throws -> Comparison {
+        let r = try longCall(longJobConnection(), .compare(request: Wire.CompareRequest(a: a, b: b, scope: scope, mode: mode, limit: limit)),
+                             as: Wire.Comparison.self)
+        return Comparison(onlyA: r.onlyA, onlyB: r.onlyB, both: r.both, bytes: r.bytes, files: r.files.map(Hit.init))
+    }
+
 }
 
 /// The choice row's rules, as plain functions (unit-tested in
