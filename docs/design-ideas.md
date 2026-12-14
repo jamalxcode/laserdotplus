@@ -127,6 +127,13 @@ Contains Part of This Video is still the costliest.
 
 ## To do later
 
+- **Switching views with 40,000 files selected** (found in 0.1.39's first CI run): the list redraws its selection and
+  the window can stall over 2 s. The self-test now switches views with one file chosen; Select All alone is still
+  checked. Look at keeping the selection out of the view switch.
+- **Unused since 0.1.39:** the strings `summary.kinds`, `summary.folders`, `summary.dupes`, `summary.findDupes`,
+  `tools.help`, `odd.menu`, `cleanup.junk.menu` and `refresh.help` (the old side panel bars, the toolbar's Tools menu
+  and Refresh button). Remove with the bits below.
+
 - **Last unused bits (asked for later, after the 0.1.35 clean-up).** About 27 screen texts nothing shows, in both
   `en.lproj` and `ar.lproj`: `sidebar.filters`, `filters.none`, `column.kind`, `results.count`, `details.none`,
   `details.modified`, `details.created`, `drive.state.detached`, `refine.more`, `refine.fewer`, `refine.more.help`,

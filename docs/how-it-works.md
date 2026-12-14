@@ -100,7 +100,8 @@
   are only added to those, and the modified date is never used. `DetailLink` is in the link colour. Related on a
   drive file passes `savedOnly` to `lookAlike`: no picture is read; the target's own saved fingerprint and the saved
   ones in its folder decide (none saved: no look-alikes). `LibraryModel` is split: `+Actions` (open, rename, Trash,
-  move, tray, review), `+Browse`, `+Cleanup`, `+Explore`, `+Sweep`.
+  move, tray, review), `+Browse`, `+Cleanup`, `+Explore`, `+Sweep`. The self-test's 40,000-file step times the range
+  bars, groups and related files with one file chosen, each a named `FreezeWatch.mark` step.
 - **Odd Ones Out** (`odd`, Clean Up tab `OddView`): per folder of at least 6 files — a picture, video, song, archive or
   app among a folder where 85% are another kind; a video whose resolution differs from the one 80% of 5 or more
   videos share; a file over 100 KB twenty times bigger or smaller than the folder's middle size. Sorted by folder.

@@ -6,9 +6,9 @@ plugged in. See what a file is when its name doesn't say, clear out junk, and re
 **[⬇ Download Laserdot+ (latest version)](https://github.com/jamalxcode/laserdotplus/releases/latest/download/LaserdotPlus.dmg)**
 — macOS 14 or later · [what's new and all versions](https://github.com/jamalxcode/laserdotplus/releases)
 
-- **One window, centred on the files:** search at the top (places and choice bands with counts, as in Laserdot), a
-  slim right pane with the preview and everything about the selected file — a storyboard of twelve frames for a
-  video, its tracks, languages and subtitles, a photo's camera and place, a document's author, a spreadsheet's
+- **One window, centred on the files:** search at the top (places and choice bands with counts, as in Laserdot, each
+  folded to one line until you open it), a slim right pane with the preview and everything about the selected file —
+  a storyboard of twelve frames for a video, its tracks, languages and subtitles, a photo's camera and place, a document's author, a spreadsheet's
   columns, every date the file carries — and a bottom bar with its full path. Drag the edges to resize.
 - **Four ways to look:** a list with sortable columns, big thumbnails (videos flip through under the pointer), a
   contact sheet (a strip of frames per video, to tell films apart at a glance) and groups — by month, folder, kind,
