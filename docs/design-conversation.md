@@ -579,3 +579,9 @@ were read.
 
 The owner: "do 1 2 3 4 ( ddmmyy 24 hours time) 5 6 7 8 9 10 11 12". All twelve were done; dates are "14/12/26 06:25"
 everywhere, "Today 06:25" for today (search words keep 2026-12-14, and suggested names keep a sortable 2023-08-14).
+
+Released as 0.1.41 on 14 December 2026 after CI passed on the branch (the screenshots checked: the folder pill and
+"7 files · 229 KB", Space with the drive's own row, the tray's "1 file for the Trash · 30 bytes" and "Move to Trash…",
+What Is This? saying why it has no name, a contact sheet of media only, the free-space list's one line before a look,
+the place screenshot showing the list; the longest stall in the 40,000-file run was 0.88 s). The owner then asked:
+"update repo convo design ideas readme".

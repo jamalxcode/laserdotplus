@@ -95,7 +95,8 @@ The ideas offered while designing Laserdot+, the owner's answers, and where each
 52. **The second review: 3, 4, 5, 7, 10, 11** [chosen: "do 3 4 5 7 10 11", after "review the app again and critique
     it"]. *Done 0.1.40.* Each fact said once, nothing cut off, choices that fit the files, named toolbar buttons,
     smaller tiles and one-value ranges as words, screenshots checked against what was found.
-53. **The third review: all twelve** [chosen: "do 1 2 3 4 ( ddmmyy 24 hours time) 5 6 7 8 9 10 11 12"]. *Done 0.1.41.*
+53. **The third review: all twelve** [chosen: "do 1 2 3 4 ( ddmmyy 24 hours time) 5 6 7 8 9 10 11 12"]. *Done 0.1.41
+    (released 14 December 2026).*
     One date style, folder pills, drives in Space, a plain tray and toolbar, What Is This? only with a suggestion,
     a free-space list that shows any look, media-only contact sheet, one Done for Clean Up, clearer empty screens.
 

@@ -9,24 +9,27 @@ plugged in. See what a file is when its name doesn't say, clear out junk, and re
 - **One window, centred on the files:** search at the top (places and choice bands with counts, as in Laserdot, each
   folded to one line until you open it), a slim right pane with the preview and everything about the selected file —
   a storyboard of twelve frames for a video, its tracks, languages and subtitles, a photo's camera and place, a document's author, a spreadsheet's
-  columns, every date the file carries — and a bottom bar with its full path. Drag the edges to resize.
+  columns, every date the file carries (all written one way: "14/12/26 06:25", or "Today 06:25") — and a bottom bar with its
+  full path. Drag the edges to resize.
 - **Four ways to look:** a list with sortable columns, big thumbnails (videos flip through under the pointer), a
-  contact sheet (a strip of frames per video, to tell films apart at a glance) and groups — by month, folder, kind,
+  contact sheet of the pictures and videos (a strip of frames per video, to tell films apart at a glance) and groups — by month, folder, kind,
   resolution, camera, artist, album… each with how many files and how much space, folded with a click.
 - **Browse by what files share:** click any detail in the side panel (a camera, an album, a codec, a date, a place) to
-  see every file like it; select a folder to see what's in it; related files under the preview (the same shoot, the
+  see every file like it (a folder becomes a pill like "In Photos" in the search box); select a folder to see what's in it; related files under the preview (the same shoot, the
   same album, pictures that look alike).
 - **Explore what's there:** range sliders over size, length, date and picture height (drag across the bars to keep
   only those files); **What These Have in Common** for several files; and **Find Similar ▸** by look (pictures that
   look alike, wherever they are), shoot, place, length, size or name.
 - **Review, one file at a time:** K keeps it, T moves it to the Trash at once (Edit ▸ Undo brings it back), Space
-  plays a video right in the window, M marks it to move later, ← → step back and forth.
+  plays a video right in the window, M marks it for the clean-up tray ("1 file for the Trash · 30 bytes"), ← → step
+  back and forth.
 - **What Is This?** goes through the files whose names say nothing (`IMG_1234`, `Untitled`…) and suggests a name from
-  what is inside — when a photo was taken, its title, the camera, the artist or album; R renames.
+  what is inside — when a photo was taken, its title, the camera, the artist or album; R renames. When there is
+  nothing to go on, it says so rather than make a name up.
 - **Clean Up**, in three tabs: **Duplicates** (exact copies, similar pictures, re-encoded videos — only the big files
-  if you like, shown as they are found), **Space** (where it goes), and **Worth a Look** — junk, big and old files,
+  if you like, shown as they are found), **Space** (where it goes, on this Mac and each drive plugged in), and **Worth a Look** — junk, big and old files,
   broken files, probably-unwanted ones and odd ones out (a video among photos, an SD video among 4K ones), with Look at
-  All. With nothing selected, the side panel shows how much each could free. Nothing moves until you confirm after a
+  All. With nothing selected, the side panel shows how much each could free (Look reads only the index). Nothing moves until you confirm after a
   preview; files go to the Trash, and Undo puts them back.
 - **A search that helps:** plain words find names and what is inside files (an artist, an album, a camera…), the
   letters that matched in bold and a note saying why a file is there; size and length in words ("over 1 gb", "longer
