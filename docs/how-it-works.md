@@ -33,7 +33,7 @@
   the files (`ChoiceBands`: one band per family, Okabe–Ito colour and icon; chips with counts in a `FlowLayout`; the
   calm view `RefineLogic.compact`, More choices for the rest). Click narrows (several in a group: OR), ⌥-click leaves
   out (a `-` word); chosen and left-out values are pills in the search box (`FilterPills`), after the chosen place (a drive or
-  This Mac, its own pill with a drive icon; ✕ or Clear goes back to everything plugged in).
+  This Mac, its own pill with a drive icon; ✕ or Clear goes back to Everywhere).
 - **Select All** (status bar, ⌥⌘A): loads the rest of the results (up to 200,000) and selects them — with a drive
   chosen, the whole drive. One file selected: its full path in the status bar.
 - **Details:** the engine's `details` call reads the file's header on request and returns sections of key/value
@@ -102,6 +102,17 @@
   ones in its folder decide (none saved: no look-alikes). `LibraryModel` is split: `+Actions` (open, rename, Trash,
   move, tray, review), `+Browse`, `+Cleanup`, `+Explore`, `+Sweep`. The self-test's 40,000-file step times the range
   bars, groups and related files with one file chosen, each a named `FreezeWatch.mark` step.
+- **0.1.40 (the second review):** the window's subtitle is the place (and "indexing"), the count is the bottom bar's;
+  the bottom bar's one-file line shows only while the side panel is hidden (or Review covers it); `PlaceSummary`
+  starts with the place's name. `DetailsView.mergedDates` says equal dates once ("also modified, added to folder");
+  "not recorded" rows stay. List: Size is 76 pt fixed; Where is the parent folder's name with `friendlyPath` on hover;
+  Details min 90. "Everywhere" names the all-places place. Engine: a track count (`a.count`, `v.count`, `s.count`) is
+  known only for a file with tracks, so `a.count:0` (Sound ▸ No sound) is videos and songs without sound. Choice
+  bands pass the groups with a chosen value (`chosen`): their title reads "Kind, or"; the fold control is 28×20. The
+  toolbar's Clean Up (`sparkles`) and Review show their titles. Tiles start at 120 pt. `RangesBar` charts a measure
+  only when it has two or more bars (or a range chosen); the rest are one caption line (`flatText`). The self-test
+  takes its first screenshots a second after the results arrive, types only after the dark-mode shot, and records each
+  shot's table rows (`rows_<name>`) beside the files found (`results_<name>`); the checker compares them.
 - **Odd Ones Out** (`odd`, Clean Up tab `OddView`): per folder of at least 6 files — a picture, video, song, archive or
   app among a folder where 85% are another kind; a video whose resolution differs from the one 80% of 5 or more
   videos share; a file over 100 KB twenty times bigger or smaller than the folder's middle size. Sorted by folder.

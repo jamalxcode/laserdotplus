@@ -477,7 +477,13 @@ func (s *Store) evalMedia(f *query.CFilter, cand *roaring.Bitmap) (*roaring.Bitm
 		case query.Subtitle:
 			i = 2
 		}
-		return rows(func(r uint32) (float64, bool) { return float64(m.counts[r][i]), true }), true
+		// Known only for a file with tracks (a video or a song): a picture or
+		// a document has no "no sound" (0.1.40: Sound ▸ No sound counted
+		// every document).
+		return rows(func(r uint32) (float64, bool) {
+			c := m.counts[r]
+			return float64(c[i]), c[0]+c[1]+c[2] > 0
+		}), true
 	}
 	return nil, false
 }

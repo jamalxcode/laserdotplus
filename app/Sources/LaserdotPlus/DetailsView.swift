@@ -126,16 +126,48 @@ struct DetailsView: View {
             if !h.isDir { row(L("details.size"), bytesText(h.size)) }
             row(L("details.where"), whereText(h.path), filter: LibraryModel.inFolder((h.path as NSString).deletingLastPathComponent))
             Divider().gridCellColumns(2)
-            row(L("details.key.dates.created"), date("dates.created") ?? (h.created > 0 ? dateText(h.created) : L("details.notRecorded")),
-                filter: link("dates.created"))
-            row(L("details.key.dates.modified"), date("dates.modified") ?? (h.modified > 0 ? dateText(h.modified) : "…"),
-                filter: link("dates.modified"))
-            if loaded != nil {
-                row(L("details.key.dates.opened"), date("dates.opened") ?? L("details.notRecorded"))
-                row(L("details.key.dates.added"), date("dates.added") ?? L("details.notRecorded"))
-                if let c = date("dates.changed") { row(L("details.key.dates.changed"), c) }
+            ForEach(Array(Self.mergedDates(dateRows(h, loaded: loaded, date: date, link: link)).enumerated()), id: \.offset) { _, d in
+                row(d.label, d.value, filter: d.filter)
             }
         }
+    }
+
+    typealias DateRow = (label: String, value: String, filter: String?)
+
+    /// Every date the file carries, in order (a date not recorded says so).
+    private func dateRows(_ h: Hit, loaded: FileDetails?, date: (String) -> String?, link: (String) -> String?) -> [DateRow] {
+        var rows: [DateRow] = [
+            (L("details.key.dates.created"), date("dates.created") ?? (h.created > 0 ? dateText(h.created) : L("details.notRecorded")),
+             link("dates.created")),
+            (L("details.key.dates.modified"), date("dates.modified") ?? (h.modified > 0 ? dateText(h.modified) : "…"),
+             link("dates.modified")),
+        ]
+        if loaded != nil {
+            rows.append((L("details.key.dates.opened"), date("dates.opened") ?? L("details.notRecorded"), nil))
+            rows.append((L("details.key.dates.added"), date("dates.added") ?? L("details.notRecorded"), nil))
+            if let c = date("dates.changed") { rows.append((L("details.key.dates.changed"), c, nil)) }
+        }
+        return rows
+    }
+
+    /// Dates that are the same are said once (0.1.40: a copied file showed
+    /// one time on three rows): the first row keeps its label and adds "also
+    /// modified, added to folder"; "not recorded" rows stay as they are.
+    static func mergedDates(_ rows: [DateRow]) -> [DateRow] {
+        var out: [DateRow] = []
+        var also: [Int: [String]] = [:]
+        for r in rows {
+            let real = r.value != L("details.notRecorded") && r.value != "…"
+            if real, let i = out.firstIndex(where: { $0.value == r.value }) {
+                also[i, default: []].append(r.label.lowercased())
+            } else {
+                out.append(r)
+            }
+        }
+        for (i, labels) in also {
+            out[i].value += "\n" + String(format: L("details.alsoDates"), labels.joined(separator: ", "))
+        }
+        return out
     }
 
     private func section(_ s: DetailSection) -> some View {
@@ -238,14 +270,9 @@ struct PlaceSummary: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(String(format: L("summary.title"), model.placeTitle)).font(.headline)
-                    Text(countText(Int(model.total), "file")).foregroundStyle(.secondary)
-                    if !model.canLoadMore, !model.results.isEmpty {
-                        Text(String(format: L("summary.size"), bytesText(model.results.reduce(0) { $0 + $1.size })))
-                            .font(.caption).foregroundStyle(.secondary)
-                    }
-                }
+                // The place's name; how many files and how big are in the
+                // bottom bar (0.1.40: they were said three times).
+                Text(String(format: L("summary.title"), model.placeTitle)).font(.headline)
                 FreeSpaceList(model: model, dupes: dupes, junk: model.junk, big: model.bigOld,
                               broken: model.broken, unwanted: model.unwanted, odd: model.odd)
                 if case let .drive(name) = model.place {

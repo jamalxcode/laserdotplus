@@ -16,7 +16,7 @@
 "sort.size" = "Size";
 "sort.kind" = "Kind";
 "sort.relevance" = "Best match";
-"place.everywhere" = "Everything plugged in";
+"place.everywhere" = "Everywhere";
 "place.thisMac" = "This Mac";
 "sidebar.places" = "Places";
 "sidebar.filters" = "Filters";
@@ -278,7 +278,7 @@
 "unit.group.many" = "%d groups";
 "unit.copy.one" = "%d copy";
 "unit.copy.many" = "%d copies";
-"summary.title" = "In %@";
+"summary.title" = "%@";
 "summary.size" = "%@ in the files listed";
 "summary.kinds" = "What is here";
 "summary.folders" = "Biggest folders";
@@ -657,3 +657,8 @@
 "free.none" = "None";
 "similar.help" = "Files like this one: in the same place, from the same shoot, of the same length or size, with a name like it, or that look like it.";
 "action.common.help" = "What the chosen files share (folder, date, camera, size…), and the other files that share it.";
+"details.alsoDates" = "also %@";
+"choices.orGroup" = "%@, or";
+"choices.orGroup.help" = "A value here is chosen already: clicking another adds it (files that are either one).";
+"ranges.flat" = "%@: all %@, %@";
+"ranges.flatNone" = "%@: none";

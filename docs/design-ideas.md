@@ -92,6 +92,9 @@ The ideas offered while designing Laserdot+, the owner's answers, and where each
     0.1.39.* Clean Up in three tabs (Worth a Look takes in Junk, Big & Old, Broken, Unwanted and Odd Ones), places-only
     sidebar, folded choices, a list that fits, the space to free in the side panel, names only from real details,
     links that look like links, smaller fixes, scale checks and saved-only fingerprints on drives, LibraryModel split.
+52. **The second review: 3, 4, 5, 7, 10, 11** [chosen: "do 3 4 5 7 10 11", after "review the app again and critique
+    it"]. *Done 0.1.40.* Each fact said once, nothing cut off, choices that fit the files, named toolbar buttons,
+    smaller tiles and one-value ranges as words, screenshots checked against what was found.
 
 ## Browsing, discovering, finding similar (twenty, after a critique)
 
@@ -126,6 +129,11 @@ already) and the calendar (the date bars of 0.1.38, by day). Side by side and St
 Contains Part of This Video is still the costliest.
 
 ## To do later
+
+- **The second review's other five** (not chosen in 0.1.40): What Is This? shows Rename All and "R rename" when there
+  is no suggestion; the side panel's "space you could free" is dashes until Look (which also starts a duplicates scan)
+  and disagrees with Clean Up's counts; "No files here yet." for a search with no match and a blank list while drives
+  are read; documents in the contact sheet; a Done in every Clean Up list.
 
 - **Switching views with 40,000 files selected** (found in 0.1.39's first CI run): the list redraws its selection and
   the window can stall over 2 s. The self-test now switches views with one file chosen; Select All alone is still

@@ -90,6 +90,12 @@ check(any(x.endswith(" looks") for x in r.get("related", [])), f"related files: 
 looks = r.get("looks", [])
 check("IMG_0002.png" in looks and "IMG_0001.png" not in looks and "MOV_0001.mp4" not in looks,
       f"Looks Like This finds the same picture at other sizes (got {looks}, compared {r.get('looks_checked')})")
+for s in ("list", "dark", "highlight"):
+    check(r.get(f"rows_{s}") == r.get(f"results_{s}") and (r.get(f"rows_{s}") or 0) > 0,
+          f"the {s} screenshot shows the files found ({r.get(f'rows_{s}')} rows drawn, {r.get(f'results_{s}')} found)")
+check(r.get("merged_dates") == ["Created=2026-12-12 06:24\nalso modified, added", "Last opened=Not recorded"],
+      f"dates that are the same are said once (got {r.get('merged_dates')})")
+check(r.get("range_flat_text") == "Length: none", f"a measure with nothing to chart is a line of words (got {r.get('range_flat_text')!r})")
 check(r.get("cleanup_tabs") == ["duplicates", "space", "worth"], f"Clean Up has three tabs (got {r.get('cleanup_tabs')})")
 wf = r.get("worth_found", {})
 check(r.get("worth_all_done") is True and set(wf) == {"junk", "bigOld", "broken", "unwanted", "odd"} and all(v >= 0 for v in wf.values()),

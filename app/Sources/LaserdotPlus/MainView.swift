@@ -65,7 +65,8 @@ struct MainView: View {
     /// Where you are and how much is there, under the title (as in Finder).
     private var subtitle: String {
         let busy = model.status?.indexing != nil || drives.drives.contains(where: \.indexing)
-        return "\(model.placeTitle) — \(countText(Int(model.total), "file"))" + (busy ? " · " + L("status.indexingShort") : "")
+        // The count is in the bottom bar only (0.1.40: it was in three places).
+        return model.placeTitle + (busy ? " · " + L("status.indexingShort") : "")
     }
 }
 
@@ -120,12 +121,14 @@ struct MainToolbar: ToolbarContent {
             Button {
                 if model.showDupes { model.showDupes = false } else { model.openCleanup(model.cleanupTab) }
             } label: {
-                Label(L("cleanup.title"), systemImage: "wand.and.stars")
+                Label(L("cleanup.title"), systemImage: "sparkles")
             }
+            .labelStyle(.titleAndIcon) // named (0.1.40: a wand alone said nothing)
             .help(L("cleanup.help"))
             // The quick way through a drive: one file at a time, K keeps,
             // T trashes, Space plays (⌘R).
             Button { model.startReview() } label: { Label(L("review.start"), systemImage: "rectangle.stack.badge.play") }
+                .labelStyle(.titleAndIcon)
                 .help(L("review.help"))
                 .disabled(model.results.isEmpty)
             Button { model.showInspector.toggle() } label: { Label(L("inspector.toggle"), systemImage: "sidebar.right") }
@@ -306,7 +309,10 @@ struct BottomBar: View {
     var body: some View {
         HStack(alignment: .center, spacing: 10) {
             let hits = model.selectedHits
-            if hits.count == 1, let h = hits.first {
+            // One file: its line only when the side panel, which says all of
+            // it, is hidden (0.1.40: the two repeated each other).
+            let panel = model.showInspector && model.reviewIndex == nil
+            if hits.count == 1, let h = hits.first, !panel {
                 FileIcon(path: h.path, size: 26, thumbnail: h.kind == "image" || h.kind == "video")
                 VStack(alignment: .leading, spacing: 1) {
                     HStack(spacing: 6) {

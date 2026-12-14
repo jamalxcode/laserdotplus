@@ -2,6 +2,22 @@
 
 What's new in each version, in plain words. A new `## x.y.z` section is released when CI passes on main.
 
+## 0.1.40
+
+More fixes from a second review:
+
+- **Said once, not three times.** The number of files is in the bottom bar only (no longer in the title or the side
+  panel). With a file selected and the side panel open, the bottom bar no longer repeats the file's details. Dates
+  that are the same show once: "Created 12 Dec 06:24, also modified, added to folder".
+- **Nothing cut off in the list:** Size shows "30 bytes" whole; Where shows the folder's name (point at it for the
+  whole path). The first place in the sidebar is now called **Everywhere**.
+- **Choices that make sense:** "No sound" counts only videos and songs without sound, not every picture and
+  document. In a group where a value is chosen already, the title says "Kind, or": clicking another value adds it.
+  The arrow that opens a folded band is bigger.
+- **Clean Up and Review have their names** in the toolbar.
+- **Smaller thumbnails to start with** (more fit in the window), and a range measure with one value or none is a line
+  of words under the charts instead of a chart of its own.
+
 ## 0.1.39
 
 Fixes from a review of the whole app:

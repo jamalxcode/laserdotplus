@@ -164,7 +164,7 @@ final class LibraryModel: ObservableObject {
     var pendingSelect: String?
     let browseQueue = DispatchQueue(label: "laserdot.browse", qos: .userInitiated)
     private let infoQueue = DispatchQueue(label: "laserdot.info", qos: .userInitiated)
-    @Published var tileSize: Double = UserDefaults.standard.object(forKey: "tileSize") as? Double ?? 160 {
+    @Published var tileSize: Double = UserDefaults.standard.object(forKey: "tileSize") as? Double ?? 120 { // 0.1.40: 160 fit four
         didSet { UserDefaults.standard.set(tileSize, forKey: "tileSize") }
     }
 

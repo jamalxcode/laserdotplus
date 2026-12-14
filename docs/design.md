@@ -37,7 +37,7 @@ Centred on the files (the owner: "the focus to be on the files being reviewed an
 functions surrounding it"): a few lines at the top to search, the files in the middle, a slim right pane with the
 preview and details (a summary of the place when nothing is selected), a bottom margin about the selected file; the top area is as tall as its choices, the right pane is resizable; places are a strip of their own.
 
-Over the files, as in Laserdot: the places band (everything plugged in, This Mac, each drive with its state; right-
+Over the files, as in Laserdot: the places band (Everywhere, This Mac, each drive with its state; right-
 click a drive to eject, index or unlock it) and Laserdot's compact choice bands (every choice the current files have, with counts; several in a group mean any of them;
 chosen ones — and the chosen drive — are pills in the search box) · the files (a list with
 sortable columns, or thumbnails; videos flip under the pointer) · the details panel (a large preview, a 12-frame
@@ -58,6 +58,8 @@ side panel shows the space each clean-up could free here. Click, ⌘-click, ⇧-
 - 0.1.38: range sliders, What These Have in Common, Find Similar ▸ by….
 - 0.1.39: the review's fixes — Clean Up in three tabs (Worth a Look), folded choices, a list that fits, the space to
   free in the side panel, names suggested only from real details, related files on drives from saved fingerprints.
+- 0.1.40: the second review's fixes — each fact said once, nothing cut off in the list, choices that fit the files,
+  named toolbar buttons, smaller tiles, one-value ranges as words, screenshots checked against what was found.
 - Next: folder covers, tabs, places (GPS groups), saved views (on their drive); then Phase 3.
 
 ## Phases

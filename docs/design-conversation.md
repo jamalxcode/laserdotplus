@@ -543,3 +543,25 @@ Modified column cut to "Today at…", so it was widened before release. Lessons:
 covers, and a new push cancels the branch's running CI (only the newest run reports). Released as 0.1.39.
 
 The owner: "update repo convo design ideas readme".
+
+## 57. A second review (0.1.40)
+
+The owner: "review the app again and critique it". From 0.1.39's screenshots the critique listed eleven points: What
+Is This? offering a rename it did not have; the side panel's "space you could free" being mostly dashes (and
+disagreeing with Clean Up); the same facts said three or four times (the count in the title, the side panel and the
+bottom bar; the bottom bar repeating the side panel; three equal dates); text cut off in the list ("30 byt…", the
+path's start) and in the sidebar ("Everything plugged…"); choices that made no sense ("No sound 10" counting
+pictures and documents) or read as a swap rather than an addition; empty states that said the wrong thing; a toolbar
+of unnamed icons; documents in the contact sheet; two ways out of Clean Up; self-test screenshots that did not show
+what their names said (the list taken showing 0 files, dark mode taken while "trip" was being typed); and big
+thumbnails and one-value ranges taking room.
+
+The owner: "do 3 4 5 7 10 11". Done: the count is said once (the bottom bar), the bottom bar's file line shows only
+when the side panel is hidden, and equal dates show once; Size and Where show whole (Where is the folder's name, the
+path on hover) and the first place is "Everywhere"; "No sound" counts only videos and songs (an engine change: a track
+count is known only for files with tracks, with a test), a group with a choice made reads "Kind, or", and the fold
+arrow is bigger; Clean Up and Review are named in the toolbar; tiles start smaller and a measure with one value is a
+line of words; the self-test waits for the window to draw, types only after the dark-mode picture, and checks that
+each main screenshot's list holds the files found. Not chosen yet: 1 (What Is This? with no suggestion), 2 (the side
+panel's dashes), 6 (empty states), 8 (documents in the contact sheet), 9 (one Done for Clean Up).
+

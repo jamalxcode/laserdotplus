@@ -34,7 +34,7 @@ struct ResultsList: View {
             TableColumn(L("column.size"), value: \Hit.size) { h in
                 Text(h.isDir ? "" : bytesText(h.size)).monospacedDigit().foregroundStyle(.secondary)
             }
-            .width(min: 50, ideal: 70)
+            .width(76) // "999 bytes" whole (0.1.40: "30 byt…")
             .customizationID("size")
             TableColumn(L("column.modified"), value: \Hit.modified) { h in Text(dateText(h.modified)).foregroundStyle(.secondary).lineLimit(1) }
                 .width(min: 110, ideal: 140) // "Today at 6:16 AM" whole
@@ -51,10 +51,19 @@ struct ResultsList: View {
             .width(min: 70, ideal: 120)
             .customizationID("opened")
             .defaultVisibility(.hidden)
-            TableColumn(L("column.details")) { h in Text(h.badges.joined(separator: " · ")).foregroundStyle(.secondary).lineLimit(1) }
-                .width(min: 50, ideal: 110)
+            TableColumn(L("column.details")) { h in
+                Text(h.badges.joined(separator: " · ")).foregroundStyle(.secondary).lineLimit(1)
+                    .help(h.badges.joined(separator: " · "))
+            }
+                .width(min: 90, ideal: 120)
                 .customizationID("details")
-            TableColumn(L("column.where")) { h in Text(whereText(h.path)).foregroundStyle(.secondary).lineLimit(1).truncationMode(.head) }
+            // The folder it is in, whole; the full path on hover (0.1.40: the
+            // path's start was cut, "…xtures › Docs").
+            TableColumn(L("column.where")) { h in
+                Text(((h.path as NSString).deletingLastPathComponent as NSString).lastPathComponent)
+                    .foregroundStyle(.secondary).lineLimit(1)
+                    .help(friendlyPath((h.path as NSString).deletingLastPathComponent))
+            }
                 .width(min: 50, ideal: 140)
                 .customizationID("where")
         }

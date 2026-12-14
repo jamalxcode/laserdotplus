@@ -15,7 +15,8 @@ struct ChoicesArea: View {
     @ObservedObject var model: LibraryModel
 
     var body: some View {
-        ChoiceBands(model: model, open: model.openGroups, allChoices: model.allChoices).equatable()
+        ChoiceBands(model: model, open: model.openGroups, allChoices: model.allChoices,
+                    chosen: Set(model.filters.filter { !$0.value.isEmpty }.keys)).equatable()
     }
 }
 
@@ -23,8 +24,10 @@ struct ChoiceBands: View, Equatable {
     let model: LibraryModel
     let open: [RefineGroup]
     let allChoices: Bool
+    /// Groups with a value chosen: their other values add to it ("or").
+    let chosen: Set<String>
 
-    static func == (a: ChoiceBands, b: ChoiceBands) -> Bool { a.allChoices == b.allChoices && a.open == b.open }
+    static func == (a: ChoiceBands, b: ChoiceBands) -> Bool { a.allChoices == b.allChoices && a.open == b.open && a.chosen == b.chosen }
     /// Groups whose quiet values (no results now) are unfolded.
     @State private var revealed: Set<String> = []
     /// Bands opened to all their lines (each starts as one line — the review:
@@ -53,13 +56,13 @@ struct ChoiceBands: View, Equatable {
                             } label: {
                                 HStack(spacing: 1) {
                                     Image(systemName: isOpen ? "chevron.down" : "chevron.right")
-                                        .font(.system(size: 7, weight: .bold))
-                                        .foregroundStyle(.tertiary)
+                                        .font(.system(size: 9, weight: .bold))
+                                        .foregroundStyle(.secondary)
                                     Image(systemName: Self.icon(band.family))
                                         .font(.caption2.weight(.semibold))
                                         .foregroundStyle(Self.color(band.family))
                                 }
-                                .frame(width: 22, height: 18)
+                                .frame(width: 28, height: 20)
                                 .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
@@ -69,9 +72,13 @@ struct ChoiceBands: View, Equatable {
                                                             band.groups.map { Self.groupTitle($0.id) }.joined(separator: ", "))))
                             FlowLayout(spacing: 4, lineSpacing: 5, maxLines: isOpen ? 0 : 1) {
                                 ForEach(Array(band.groups.enumerated()), id: \.element.id) { gi, g in
-                                    Text(Self.groupTitle(g.id))
+                                    // A group with a choice made: its values add
+                                    // to it (0.1.40: "Kind: Videos" beside a
+                                    // chosen kind:image read as a swap).
+                                    Text(chosen.contains(g.id) ? String(format: L("choices.orGroup"), Self.groupTitle(g.id)) : Self.groupTitle(g.id))
                                         .font(.caption.weight(.medium))
                                         .foregroundStyle(.secondary)
+                                        .help(chosen.contains(g.id) ? L("choices.orGroup.help") : "")
                                         .padding(.leading, gi == 0 ? 0 : 12)
                                         .fixedSize()
                                     // What can be chosen, then the rest folded into

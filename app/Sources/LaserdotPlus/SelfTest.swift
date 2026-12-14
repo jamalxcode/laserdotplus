@@ -62,18 +62,22 @@ final class SelfTestRunner {
         waitFor(30, { self.model.results.count >= 3 && !self.model.groups.isEmpty }) { _ in
             self.report["all_count"] = self.model.results.count
             self.report["groups"] = self.model.groups.map(\.id)
-            self.shot("list")
-            // The same window in dark mode.
-            NSApp.appearance = NSAppearance(named: .darkAqua)
+            // After the window has drawn them (0.1.40: the list was taken
+            // showing 0 files, and dark mode while "trip" was being typed).
             self.after(1) {
-                self.shot("dark")
-                NSApp.appearance = nil
-            }
-            // Typing narrows.
-            self.model.text = "trip"
-            self.waitFor(10, { !self.model.results.isEmpty && self.model.results.allSatisfy { $0.name.lowercased().contains("trip") } }) { _ in
-                self.report["typed"] = self.model.results.map(\.name).sorted()
-                self.searchHelp()
+                self.shot("list")
+                // The same window in dark mode.
+                NSApp.appearance = NSAppearance(named: .darkAqua)
+                self.after(1) {
+                    self.shot("dark")
+                    NSApp.appearance = nil
+                    // Typing narrows.
+                    self.model.text = "trip"
+                    self.waitFor(10, { !self.model.results.isEmpty && self.model.results.allSatisfy { $0.name.lowercased().contains("trip") } }) { _ in
+                        self.report["typed"] = self.model.results.map(\.name).sorted()
+                        self.searchHelp()
+                    }
+                }
             }
         }
     }
@@ -504,6 +508,11 @@ final class SelfTestRunner {
         // The kinds' colour-blind-safe colours: each its own; file types take their kind's.
         report["kind_colors"] = Set(["video", "image", "audio", "document", "folder", "archive"].map { "\(Palette.kind($0))" }).count
         report["type_kinds"] = ["mp4", "png", "txt", "csv", "mp3", "zip"].map(Palette.kind(ofExtension:))
+        // Equal dates said once (0.1.40); "not recorded" ones stay.
+        let merged = DetailsView.mergedDates([("Created", "2026-12-12 06:24", nil), ("Modified", "2026-12-12 06:24", nil),
+                                              ("Last opened", L("details.notRecorded"), nil), ("Added", "2026-12-12 06:24", nil)])
+        report["merged_dates"] = merged.map { $0.label + "=" + $0.value }
+        report["range_flat_text"] = RangesBar.flatText("duration", nil)
         waitFor(10, { self.model.results.count >= 10 }) { _ in
             self.model.startSweep()
             self.report["sweep_names"] = self.model.sweep?.map(\.name).sorted() ?? []
@@ -705,6 +714,13 @@ final class SelfTestRunner {
         guard let main = NSApp.windows.filter({ $0.isVisible }).max(by: { $0.frame.width < $1.frame.width }) else { return }
         // A sheet open over the window is what there is to see.
         let w = main.attachedSheet ?? main
+        // Drawn as it is now, and how many rows its list holds (the checker
+        // compares them with what the step found: a picture taken before the
+        // window redrew showed 0 files).
+        w.contentView?.layoutSubtreeIfNeeded()
+        w.displayIfNeeded()
+        if let table = Self.firstTable(in: main.contentView) { report["rows_" + name] = table.numberOfRows }
+        report["results_" + name] = model.results.count
         // As the window server draws it (the sidebar's and the inspector's
         // translucent materials too); an app may capture its own windows.
         var png: Data?
@@ -719,6 +735,14 @@ final class SelfTestRunner {
         guard let png else { return }
         try? png.write(to: out.appendingPathComponent(name + ".png"))
         shots.append(name)
+    }
+
+    /// The first table in a view's tree (SwiftUI's Table is one).
+    static func firstTable(in view: NSView?) -> NSTableView? {
+        guard let view else { return nil }
+        if let t = view as? NSTableView, !t.isHiddenOrHasHiddenAncestor { return t }
+        for v in view.subviews { if let t = firstTable(in: v) { return t } }
+        return nil
     }
 
     private var finished = false

@@ -233,3 +233,39 @@ func TestTypedChoicesAreRecognised(t *testing.T) {
 		t.Error("only plain choice filters count as choices")
 	}
 }
+
+// "No sound" is about videos (0.1.40): a picture or a document has no tracks,
+// so it is neither with nor without sound.
+func TestNoSoundCountsOnlyVideos(t *testing.T) {
+	ld, root := newCore(t)
+	for name, file := range map[string]string{
+		"mix/silent.mp4": "av1.mp4", "mix/loud.mp4": "h264_4k.mp4", "mix/photo.jpg": "base.jpg",
+	} {
+		writeAged(t, filepath.Join(root, name), corpus(t, file))
+	}
+	writeAged(t, filepath.Join(root, "mix/notes.txt"), []byte("notes"))
+	writeAged(t, filepath.Join(root, "mix/table.csv"), []byte("a,b\n1,2\n"))
+	if _, err := ld.Index(root); err != nil {
+		t.Fatal(err)
+	}
+	groups, err := ld.Refinements("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, o := range refineGroup(groups, "sound") {
+		if o.Token == "a.count:0" && o.Count != 1 {
+			t.Errorf("No sound counts the silent video only, got %d", o.Count)
+		}
+	}
+	r, err := ld.Search("a.count:0", DefaultSearchOptions)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, h := range r.Hits {
+		names = append(names, h.Name)
+	}
+	if !slices.Equal(names, []string{"silent.mp4"}) {
+		t.Errorf("a.count:0 finds only the silent video: %v", names)
+	}
+}

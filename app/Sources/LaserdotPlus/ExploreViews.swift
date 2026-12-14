@@ -8,13 +8,36 @@ struct RangesBar: View {
     @ObservedObject var model: LibraryModel
 
     var body: some View {
-        HStack(alignment: .top, spacing: 14) {
-            ForEach(LibraryModel.rangeFields, id: \.self) { f in
-                HistogramView(model: model, field: f, histogram: model.histograms[f], token: model.rangeToken(f))
+        // A measure with one value (or none) is a line of words under the
+        // charts, not a chart of its own (0.1.40: three columns said "All 1
+        // file"); one with a range chosen stays a chart, to clear it.
+        let flat = LibraryModel.rangeFields.filter { f in
+            guard model.rangeToken(f) == nil, let h = model.histograms[f] else { return false }
+            return h.bins.count <= 1
+        }
+        let charted = LibraryModel.rangeFields.filter { !flat.contains($0) }
+        VStack(alignment: .leading, spacing: 4) {
+            if !charted.isEmpty {
+                HStack(alignment: .top, spacing: 14) {
+                    ForEach(charted, id: \.self) { f in
+                        HistogramView(model: model, field: f, histogram: model.histograms[f], token: model.rangeToken(f))
+                    }
+                }
+            }
+            if !flat.isEmpty {
+                Text(flat.map { Self.flatText($0, model.histograms[$0]) }.joined(separator: "  ·  "))
+                    .font(.caption2).foregroundStyle(.secondary).lineLimit(2)
             }
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 6)
+    }
+
+    /// "Length: all 1 file, 0 s–5 s" or "Length: none".
+    static func flatText(_ field: String, _ h: Histogram?) -> String {
+        let name = L("ranges." + field)
+        guard let h, let b = h.bins.first else { return String(format: L("ranges.flatNone"), name) }
+        return String(format: L("ranges.flat"), name, countText(Int(h.total), "file"), b.loText + "–" + b.hiText)
     }
 }
 
