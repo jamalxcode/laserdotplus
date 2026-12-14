@@ -92,6 +92,8 @@ check({"video", "image"} <= set(r.get("group_labels", [])), f"Groups puts the fi
 check(r.get("link_finds_file") is True, f"a detail clicked in the side panel finds files like it (link {r.get('detail_link')!r})")
 check(r.get("folder_text") == "kind:folder" and r.get("folder_pill", "").startswith("In "),
       f"a folder followed is a pill, not its path in the search box (got {r.get('folder_text')!r}, {r.get('folder_pill')!r})")
+check(r.get("map_location") == "29.376, 47.977" and r.get("map_url") == "https://www.google.com/maps?q=29.37590,47.97740",
+      f"a picture's place is short and links to Google Maps (got {r.get('map_location')!r}, {r.get('map_url')!r})")
 check(r.get("summary_files", 0) >= 7 and {"image", "video"} <= set(r.get("summary_kinds", [])),
       f"a folder selected is summed up (got {r.get('summary_files')} files, kinds {r.get('summary_kinds')})")
 check(any(x.endswith(" looks") for x in r.get("related", [])), f"related files: the pictures beside it that look alike (got {r.get('related')})")
@@ -122,7 +124,7 @@ check({"kind", "ext", "folder"} <= set(r.get("common_fields", [])) and r.get("co
 check(r.get("common_applied") is True, "Show Files finds the files that share it")
 check(r.get("similar_name") == "img", f"Find Similar ▸ By Name finds the IMG_ family (got {r.get('similar_name')!r})")
 check("rome trip.txt" in r.get("similar_cannot", ""), f"a file that can't be compared that way says why (got {r.get('similar_cannot')!r})")
-for s in ("list", "filtered", "grid", "sheet", "groups", "link", "folder", "related", "looks", "odd", "ranges", "common", "details", "review", "tray", "place", "marquee", "duplicates", "sweep", "dark", "junk", "worth", "space", "highlight", "suggest", "relax", "compare"):
+for s in ("list", "filtered", "grid", "sheet", "groups", "link", "folder", "related", "looks", "odd", "map", "ranges", "common", "details", "review", "tray", "place", "marquee", "duplicates", "sweep", "dark", "junk", "worth", "space", "highlight", "suggest", "relax", "compare"):
     check(s in r.get("screenshots", []), f"screenshot {s} taken")
 
 # Privacy, checked on the real Mac: the drive's index is on the drive, and

@@ -680,3 +680,5 @@
 "results.reading" = "Reading your drives…";
 "results.readingSoFar" = "%@ so far. They show here as soon as they are read.";
 "results.readingHelp" = "The files show here as soon as they are read.";
+"details.map" = "Map ↗";
+"details.map.help" = "Open this place in Google Maps, in your browser. Google is told the place; Laserdot+ itself sends nothing.";

@@ -30,6 +30,8 @@ global hotkey: it opens and quits like any app. Built on Laserdot's engine (`jam
    They are indexed only when asked.
 6. Optional passphrase per drive (the engine's encrypted drive index).
 7. What the app can't control: opening a file in another app may add it to that app's or macOS's Recent lists.
+8. A photo's place has a "Map ↗" link (the owner: "a url that opens google maps via a browser, not an app"). Only a
+   click opens it, in the web browser, which then tells Google that place; Laserdot+ makes no request.
 
 ## The window
 
@@ -63,6 +65,7 @@ side panel shows the space each clean-up could free here. Click, ⌘-click, ⇧-
 - 0.1.41: the third review's twelve fixes — one date style (dd/MM/yy HH:mm), folder pills, drives in Space, the
   tray and toolbar in plain words, What Is This? only with a suggestion, one Done for Clean Up, media-only contact
   sheet, clearer empty screens.
+- 0.1.42: a photo's place links to Google Maps in the browser ("Map ↗").
 - Next: folder covers, tabs, places (GPS groups), saved views (on their drive); then Phase 3.
 
 ## Phases

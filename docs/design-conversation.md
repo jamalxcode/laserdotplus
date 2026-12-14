@@ -585,3 +585,17 @@ Released as 0.1.41 on 14 December 2026 after CI passed on the branch (the screen
 What Is This? saying why it has no name, a contact sheet of media only, the free-space list's one line before a look,
 the place screenshot showing the list; the longest stall in the 40,000-file run was 0.88 s). The owner then asked:
 "update repo convo design ideas readme".
+
+## 59. A place on the map (0.1.42)
+
+The owner: "if the shown media has a location, i want to see it as a link, give me 10 suggestions on how to do that".
+The ten: Show in Maps beside the location; place names from an offline list of cities; two links on one row; a
+right-click menu on the location; a pin badge on thumbnails; a small offline map; Group by Place; a Place choice band;
+locations for videos; a setting for where locations open. The suggestions noted that a map service is told the place
+when the link is opened.
+
+The owner: "do 1, but make it a url that opens google maps via a browser, not an app, have the links short in terms
+of text so it does not take too much space". Done: the Location row shows the place to three decimals (still a link
+to the files taken nearby) and "Map ↗", which opens Google Maps at that point in the web browser (the app that opens
+web pages, so an installed Maps app is passed over). Laserdot+ itself makes no request; only the click sends the place,
+from the browser.

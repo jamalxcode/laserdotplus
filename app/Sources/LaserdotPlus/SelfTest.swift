@@ -1,5 +1,6 @@
 import AppKit
 import LaserdotKit
+import UniformTypeIdentifiers
 
 /// CI drives the real app (LASERDOT_SELFTEST=<folder for the report>,
 /// LASERDOT_SELFTEST_FOLDER=<fixtures>): it indexes the fixtures, searches,
@@ -285,10 +286,31 @@ final class SelfTestRunner {
                     self.report["summary_kinds"] = self.model.folderSummary?.kinds.map(\.kind) ?? []
                     self.after(1) {
                         self.shot("folder")
-                        self.related()
+                        self.mapLink()
                     }
                 }
             }
+            }
+        }
+    }
+
+    /// A picture taken somewhere: its place, and a short "Map ↗" that opens
+    /// Google Maps in the browser (0.1.42; not clicked here).
+    private func mapLink() {
+        model.clearFilters()
+        model.text = "beach"
+        waitFor(10, { !self.model.searching && self.model.results.contains { $0.name == "beach trip.jpg" } }) { _ in
+            guard let h = self.model.results.first(where: { $0.name == "beach trip.jpg" }) else { return self.related() }
+            self.model.selectOne(h.path)
+            self.waitFor(10, { self.model.details?.path == h.path }) { _ in
+                let loc = self.model.details?.sections.flatMap(\.rows).first { $0.key == "photo.location" }
+                self.report["map_location"] = loc.map { DetailsView.shortPlace($0.value) } ?? ""
+                self.report["map_url"] = loc.flatMap { DetailsView.mapURL($0.value)?.absoluteString } ?? ""
+                self.report["map_browser"] = NSWorkspace.shared.urlForApplication(toOpen: .html)?.lastPathComponent ?? ""
+                self.after(1) {
+                    self.shot("map")
+                    self.related()
+                }
             }
         }
     }

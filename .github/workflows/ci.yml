@@ -175,6 +175,8 @@ jobs:
           mkdir -p "$fx/Trips/2023" "$fx/Trips/2024" "$fx/Photos" "$fx/Films" "$fx/Docs"
           for i in 1 2 3 4 5; do sips -z $((200 + i * 40)) $((300 + i * 40)) app/Resources/AppIcon.png --out "$fx/Photos/IMG_000$i.png" >/dev/null; done
           sips -s format jpeg -z 256 256 app/Resources/AppIcon.png --out "$fx/Photos/beach trip.jpg" >/dev/null
+          # Taken somewhere: its Location row links to Google Maps (0.1.42).
+          python3 app/scripts/add-gps.py "$fx/Photos/beach trip.jpg" 29.3759 47.9774
           cp internal/media/testdata/dupes/clip.mp4 "$fx/Films/VID_2034.mp4"
           # A video among the photos: Clean Up ▸ Odd Ones Out finds it.
           cp internal/media/testdata/av1.mp4 "$fx/Photos/MOV_0001.mp4"

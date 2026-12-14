@@ -35,7 +35,8 @@ the reference: when changing the engine, read its docs (`docs/history/lessons-le
    session, no cookies or cache), and on Install and Relaunch downloads that release's DMG from GitHub (redirects only
    to `*.githubusercontent.com`), checks it and swaps it in for the running copy (old one to the Trash). It sends
    nothing about the user or their files. It runs on Check for Updates… or once a day (on by default). Do not widen
-   this further.
+   this further. A photo's "Map ↗" link (owner's request, 0.1.42) only hands a Google Maps address to the web browser
+   when clicked; the app makes no request.
    No telemetry.
 3. **No AI.** Perceptual hashes and plain pixel measures are fine.
 4. **Never deletes.** Files go to the Trash (undoable) or a folder, after a preview for bulk actions.

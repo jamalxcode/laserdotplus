@@ -1,5 +1,6 @@
 import LaserdotKit
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// Everything about the selected file: a large preview (move the pointer
 /// across a video to flip through it), a storyboard of twelve frames for
@@ -175,7 +176,11 @@ struct DetailsView: View {
             Text(title("details.section." + s.id, s.id)).font(.headline)
             Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 4) {
                 ForEach(Array(s.rows.enumerated()), id: \.offset) { _, r in
-                    row(title("details.key." + r.key, r.key), value(r.value), filter: r.filter)
+                    if r.key == "photo.location", let url = Self.mapURL(r.value) {
+                        locationRow(title("details.key." + r.key, r.key), r.value, filter: r.filter, url: url)
+                    } else {
+                        row(title("details.key." + r.key, r.key), value(r.value), filter: r.filter)
+                    }
                 }
             }
         }
@@ -195,6 +200,53 @@ struct DetailsView: View {
             } else {
                 Text(value).font(.callout).foregroundStyle(.secondary).textSelection(.enabled).lineLimit(3)
             }
+        }
+    }
+
+    /// Where a picture was taken: the place (files taken near it) and a short
+    /// "Map ↗" that opens Google Maps in the browser (the owner: "a url that
+    /// opens google maps via a browser, not an app ... links short"). Only a
+    /// click sends the place, and then from the browser, not from Laserdot+.
+    private func locationRow(_ label: String, _ value: String, filter: String?, url: URL) -> some View {
+        GridRow {
+            Text(label).font(.callout.weight(.semibold)).foregroundStyle(.primary).gridColumnAlignment(.trailing)
+            HStack(spacing: 8) {
+                if let filter, !filter.isEmpty {
+                    DetailLink(text: Self.shortPlace(value)) {
+                        model.follow(filter, adding: NSEvent.modifierFlags.contains(.command))
+                    }
+                } else {
+                    Text(Self.shortPlace(value)).font(.callout).foregroundStyle(.secondary)
+                }
+                DetailLink(text: L("details.map")) { Self.openInBrowser(url) }
+                    .help(L("details.map.help"))
+            }
+        }
+    }
+
+    /// "29.37590, 47.97740" → Google Maps at that point; nil when it is not a place.
+    static func mapURL(_ value: String) -> URL? {
+        let parts = value.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }
+        guard parts.count == 2, let lat = Double(parts[0]), let lon = Double(parts[1]),
+              abs(lat) <= 90, abs(lon) <= 180 else { return nil }
+        return URL(string: "https://www.google.com/maps?q=\(parts[0]),\(parts[1])")
+    }
+
+    /// "29.376, 47.977": three decimals (about 100 m) are short and enough to read.
+    static func shortPlace(_ value: String) -> String {
+        let parts = value.split(separator: ",").compactMap { Double($0.trimmingCharacters(in: .whitespaces)) }
+        guard parts.count == 2 else { return value }
+        return String(format: "%.3f, %.3f", parts[0], parts[1])
+    }
+
+    /// In the browser, not an app: the app that opens web pages (a Maps app
+    /// that claims google.com links is passed over).
+    static func openInBrowser(_ url: URL) {
+        let ws = NSWorkspace.shared
+        if let browser = ws.urlForApplication(toOpen: UTType.html) {
+            ws.open([url], withApplicationAt: browser, configuration: NSWorkspace.OpenConfiguration())
+        } else {
+            ws.open(url)
         }
     }
 
