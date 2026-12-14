@@ -5,7 +5,7 @@ What's new in each version, in plain words. A new `## x.y.z` section is released
 ## 0.1.42
 
 - **A picture's place opens in Google Maps.** When a photo says where it was taken, the side panel shows the place
-  short ("29.376, 47.977": click it for the files taken nearby) and a small **Map ↗** link that opens Google Maps at
+  at the top, under Where, short ("29.376, 47.977": click it for the files taken nearby) and a small **Map ↗** link that opens Google Maps at
   that spot in your web browser. Nothing is sent unless you click it, and then your browser tells Google the place;
   Laserdot+ itself still goes online for nothing but updates.
 

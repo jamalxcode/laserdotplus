@@ -127,7 +127,7 @@
   pictures and videos only, plus "N items … are in the list" and Show the List. `ModeHeader.done` is optional: Clean
   Up has one Done beside its tabs. Empty: "No files match" when something is typed or chosen; "Reading your drives…
   N files so far" while indexing with nothing typed.
-- **0.1.42 (a place on the map):** the side panel's `photo.location` row is `locationRow`: the place to three
+- **0.1.42 (a place on the map):** the side panel's `photo.location` row moves to the top facts, under Where (`locationRow`; `isMapped` keeps it out of the Photo section, and a section left empty is not shown): the place to three
   decimals (`shortPlace`, a link to the files taken nearby) and "Map ↗", which opens
   `https://www.google.com/maps?q=<lat>,<lon>` (`mapURL`) with the app that opens web pages (`urlForApplication(toOpen:
   .html)`), so a Maps app is passed over. The app makes no request itself. The self-test gives `beach trip.jpg` a

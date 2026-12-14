@@ -65,7 +65,7 @@ struct DetailsView: View {
                 }
                 if let d = model.details, d.path == h.path {
                     // The dates are in the facts above (the owner: they must show).
-                    ForEach(d.sections.filter { $0.id != "dates" }, id: \.id) { s in section(s) }
+                    ForEach(d.sections.filter { $0.id != "dates" && $0.rows.contains { !Self.isMapped($0) } }, id: \.id) { s in section(s) }
                 } else if h.kind == "video" || h.kind == "audio" || h.kind == "image" || h.kind == "document" {
                     ProgressView().controlSize(.small)
                 }
@@ -126,6 +126,12 @@ struct DetailsView: View {
             row(L("details.kind"), kindText(h.kind))
             if !h.isDir { row(L("details.size"), bytesText(h.size)) }
             row(L("details.where"), whereText(h.path), filter: LibraryModel.inFolder((h.path as NSString).deletingLastPathComponent))
+            // Where it was taken, at the top beside where it is (0.1.42): the
+            // place and a short Map ↗ (not repeated in the Photo section).
+            if let loc = loaded?.sections.flatMap(\.rows).first(where: { $0.key == "photo.location" }),
+               let url = Self.mapURL(loc.value) {
+                locationRow(L("details.key.photo.location"), loc.value, filter: loc.filter, url: url)
+            }
             Divider().gridCellColumns(2)
             ForEach(Array(Self.mergedDates(dateRows(h, loaded: loaded, date: date, link: link)).enumerated()), id: \.offset) { _, d in
                 row(d.label, d.value, filter: d.filter)
@@ -175,12 +181,10 @@ struct DetailsView: View {
         VStack(alignment: .leading, spacing: 4) {
             Text(title("details.section." + s.id, s.id)).font(.headline)
             Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 4) {
-                ForEach(Array(s.rows.enumerated()), id: \.offset) { _, r in
-                    if r.key == "photo.location", let url = Self.mapURL(r.value) {
-                        locationRow(title("details.key." + r.key, r.key), r.value, filter: r.filter, url: url)
-                    } else {
-                        row(title("details.key." + r.key, r.key), value(r.value), filter: r.filter)
-                    }
+                // The location is at the top (facts), with its Map ↗.
+                ForEach(Array(s.rows.filter { !Self.isMapped($0) }.enumerated()),
+                        id: \.offset) { _, r in
+                    row(title("details.key." + r.key, r.key), value(r.value), filter: r.filter)
                 }
             }
         }
@@ -223,6 +227,9 @@ struct DetailsView: View {
             }
         }
     }
+
+    /// A location shown at the top with its map link.
+    static func isMapped(_ r: DetailRow) -> Bool { r.key == "photo.location" && mapURL(r.value) != nil }
 
     /// "29.37590, 47.97740" → Google Maps at that point; nil when it is not a place.
     static func mapURL(_ value: String) -> URL? {
