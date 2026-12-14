@@ -100,7 +100,7 @@ The ideas offered while designing Laserdot+, the owner's answers, and where each
     One date style, folder pills, drives in Space, a plain tray and toolbar, What Is This? only with a suggestion,
     a free-space list that shows any look, media-only contact sheet, one Done for Clean Up, clearer empty screens.
 54. **A place as a link** [asked: "if the shown media has a location, i want to see it as a link"; chosen: "do 1, but
-    make it a url that opens google maps via a browser"]. *Done 0.1.42:* "Map ↗" beside a short place. Not chosen yet
+    make it a url that opens google maps via a browser"]. *Done 0.1.42 (released 14 December 2026):* "Map ↗" beside a short place, under Where. Not chosen yet
     from the ten: offline place names, a right-click menu, pin badges, an offline map, Group by Place, a Place band,
     video locations, a setting for where locations open.
 

@@ -11,6 +11,7 @@ global hotkey: it opens and quits like any app. Built on Laserdot's engine (`jam
    latest release's version (on request, or daily — on by default) and, on Install and Relaunch, downloads that
    release's disk image from GitHub, checks it, puts the old copy in the Trash, moves the new one in and reopens.
    Nothing about the user or their files is sent; the app and the engine have no network code.
+   A photo's "Map ↗" (0.1.42) is not an exception: it hands a Google Maps address to the web browser when clicked.
 3. **Never deletes:** everything goes to the Trash or a folder, after a preview, with Undo.
 4. **Never waits on a disk:** a sleeping or slow drive never freezes the window. Nor on the engine: a slow request has a
    connection of its own, and status is asked one request at a time; opening one drive's index never waits for
@@ -30,8 +31,10 @@ global hotkey: it opens and quits like any app. Built on Laserdot's engine (`jam
    They are indexed only when asked.
 6. Optional passphrase per drive (the engine's encrypted drive index).
 7. What the app can't control: opening a file in another app may add it to that app's or macOS's Recent lists.
-8. A photo's place has a "Map ↗" link (the owner: "a url that opens google maps via a browser, not an app"). Only a
-   click opens it, in the web browser, which then tells Google that place; Laserdot+ makes no request.
+8. A photo's place has a "Map ↗" link (the owner: "a url that opens google maps via a browser, not an app ... links
+   short"). It sits at the top of the side panel, under Where, beside the place to three decimals (which finds the
+   files taken nearby). Only a click opens it, in the web browser (an installed Maps app is passed over), which then
+   tells Google that place; Laserdot+ makes no request.
 
 ## The window
 
@@ -65,7 +68,7 @@ side panel shows the space each clean-up could free here. Click, ⌘-click, ⇧-
 - 0.1.41: the third review's twelve fixes — one date style (dd/MM/yy HH:mm), folder pills, drives in Space, the
   tray and toolbar in plain words, What Is This? only with a suggestion, one Done for Clean Up, media-only contact
   sheet, clearer empty screens.
-- 0.1.42: a photo's place links to Google Maps in the browser ("Map ↗").
+- 0.1.42: a photo's place, under Where, links to Google Maps in the browser ("Map ↗"). Released 14 December 2026.
 - Next: folder covers, tabs, places (GPS groups), saved views (on their drive); then Phase 3.
 
 ## Phases

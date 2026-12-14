@@ -599,3 +599,8 @@ of text so it does not take too much space". Done: the Location row shows the pl
 to the files taken nearby) and "Map ↗", which opens Google Maps at that point in the web browser (the app that opens
 web pages, so an installed Maps app is passed over). Laserdot+ itself makes no request; only the click sends the place,
 from the browser.
+
+The first CI run's screenshot showed the place far down the side panel, under Related, out of sight; it was moved to
+the top facts, under Where, and left out of the Photo section (a section left empty is not shown). Released as 0.1.42
+on 14 December 2026 (21:29 Kuwait time). The owner then asked: "once done update readme specs repo design rules
+convo".

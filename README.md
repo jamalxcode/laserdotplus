@@ -8,12 +8,15 @@ plugged in. See what a file is when its name doesn't say, clear out junk, and re
 
 - **One window, centred on the files:** search at the top (places and choice bands with counts, as in Laserdot, each
   folded to one line until you open it), a slim right pane with the preview and everything about the selected file —
-  a storyboard of twelve frames for a video, its tracks, languages and subtitles, a photo's camera and place (with a Map ↗ link to Google Maps in your browser), a document's author, a spreadsheet's
+  a storyboard of twelve frames for a video, its tracks, languages and subtitles, a photo's camera and place, a document's author, a spreadsheet's
   columns, every date the file carries (all written one way: "14/12/26 06:25", or "Today 06:25") — and a bottom bar with its
   full path. Drag the edges to resize.
 - **Four ways to look:** a list with sortable columns, big thumbnails (videos flip through under the pointer), a
   contact sheet of the pictures and videos (a strip of frames per video, to tell films apart at a glance) and groups — by month, folder, kind,
   resolution, camera, artist, album… each with how many files and how much space, folded with a click.
+- **Where a photo was taken:** at the top of the side panel, under Where, a short place ("29.376, 47.977" — click it
+  for the files taken nearby) and **Map ↗**, which opens Google Maps at that spot in your web browser (only when you
+  click it; Laserdot+ itself sends nothing).
 - **Browse by what files share:** click any detail in the side panel (a camera, an album, a codec, a date, a place) to
   see every file like it (a folder becomes a pill like "In Photos" in the search box); select a folder to see what's in it; related files under the preview (the same shoot, the
   same album, pictures that look alike).
@@ -42,7 +45,7 @@ plugged in. See what a file is when its name doesn't say, clear out junk, and re
   fast it fills.
 - **Drives index themselves** when you plug them in, and are searchable while they are read.
 - **Private by design:** what Laserdot+ knows about a drive is kept on that drive, and nowhere else. This Mac keeps
-  only its own index. No network, no AI — except **updates**: Laserdot+ asks GitHub for the latest version (once a day, or when
+  only its own index. No network, no AI — except **updates** (and a Map ↗ link you click, which your browser opens): Laserdot+ asks GitHub for the latest version (once a day, or when
   you choose Check for Updates…) and, when you click Install and Relaunch, downloads it from GitHub and replaces itself.
   Nothing about you or your files is sent.
 
