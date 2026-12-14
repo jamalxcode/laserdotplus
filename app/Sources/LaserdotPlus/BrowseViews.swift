@@ -167,11 +167,15 @@ struct FolderSummaryView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(L("summary.folder.title")).font(.headline)
-            Text(String(format: L("summary.folder.holds"), countText(Int(summary.files), "file"),
-                        countText(Int(summary.folders), "folder"), bytesText(summary.bytes)))
+            // "7 files · 229 KB" (0.1.41: it said "in 0 folders").
+            Text(summary.folders == 0
+                ? String(format: L("summary.folder.holdsFiles"), countText(Int(summary.files), "file"), bytesText(summary.bytes))
+                : String(format: L("summary.folder.holds"), countText(Int(summary.files), "file"),
+                         countText(Int(summary.folders), "folder"), bytesText(summary.bytes)))
                 .font(.callout).foregroundStyle(.secondary)
             if summary.oldest > 0 {
-                Text(summary.oldest == summary.newest ? dateText(summary.oldest)
+                // Labelled (0.1.41: a lone date said nothing).
+                Text(summary.oldest == summary.newest ? String(format: L("summary.folder.changed"), dateText(summary.oldest))
                     : String(format: L("summary.folder.dates"), dateText(summary.oldest), dateText(summary.newest)))
                     .font(.caption).foregroundStyle(.secondary)
             }
@@ -328,8 +332,8 @@ struct OddView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            ModeHeader(symbol: "puzzlepiece", title: L("odd.title"), detail: model.placeTitle, done: { model.showDupes = false }) {
-                Button(odd.phase == .idle ? L("cleanup.find") : L("dupes.again")) { odd.scan(place: model.placeName) }
+            ModeHeader(symbol: "puzzlepiece", title: L("odd.title"), detail: model.placeTitle, done: nil) {
+                Button(odd.phase == .idle ? L("cleanup.find") : L("dupes.again")) { model.worthLookedAt = model.place; odd.scan(place: model.placeName) }
                     .disabled(odd.phase == .scanning)
             }
             Divider()

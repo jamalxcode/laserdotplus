@@ -273,7 +273,10 @@ final class SelfTestRunner {
             self.after(1) {
             self.shot("link")
             // The fixtures' folders ("photos" alone means pictures).
-            self.model.text = LibraryModel.inFolder(self.folder) + " kind:folder"
+            // Followed like a click: the folder becomes a pill, not its path in the box (0.1.41).
+            self.model.follow(LibraryModel.inFolder(self.folder) + " kind:folder", adding: false)
+            self.report["folder_text"] = self.model.text
+            self.report["folder_pill"] = self.model.pills.first { $0.group?.hasPrefix("follow:") == true }?.label ?? ""
             self.waitFor(10, { !self.model.searching && self.model.results.contains { $0.isDir && $0.name == "Photos" } }) { _ in
                 guard let photos = self.model.results.first(where: { $0.isDir && $0.name == "Photos" }) else { return self.related() }
                 self.model.selectOne(photos.path)
@@ -291,6 +294,7 @@ final class SelfTestRunner {
     }
 
     private func related() {
+        model.clearFilters() // the folder pill
         model.text = "IMG_0001"
         waitFor(10, { !self.model.searching && self.model.results.contains { $0.name == "IMG_0001.png" } }) { _ in
             guard let img = self.model.results.first(where: { $0.name == "IMG_0001.png" }) else { return self.odd() }
@@ -473,6 +477,9 @@ final class SelfTestRunner {
                 self.model.openCleanup(.space)
                 self.waitFor(20, { !self.model.space.items.isEmpty }) { _ in
                     self.report["space_items"] = self.model.space.items.count
+                    // Everywhere: each plugged-in drive is a row of its own (0.1.41).
+                    self.report["space_everywhere"] = self.model.place == .everywhere
+                    self.report["space_drives"] = self.model.space.items.filter(\.drive).map(\.name)
                     self.after(1) {
                         self.shot("space")
                         self.model.showDupes = false
@@ -489,6 +496,8 @@ final class SelfTestRunner {
         model.reviewDecide(.trash)
         model.reviewDecide(nil)
         report["tray_count"] = model.tray.count
+        report["tray_summary"] = model.traySummary
+        report["tray_button"] = model.trayApplyTitle
         report["review_index"] = model.reviewIndex ?? -1
         after(2) {
             self.shot("review")
@@ -509,10 +518,13 @@ final class SelfTestRunner {
         report["kind_colors"] = Set(["video", "image", "audio", "document", "folder", "archive"].map { "\(Palette.kind($0))" }).count
         report["type_kinds"] = ["mp4", "png", "txt", "csv", "mp3", "zip"].map(Palette.kind(ofExtension:))
         // Equal dates said once (0.1.40); "not recorded" ones stay.
-        let merged = DetailsView.mergedDates([("Created", "2026-12-12 06:24", nil), ("Modified", "2026-12-12 06:24", nil),
-                                              ("Last opened", L("details.notRecorded"), nil), ("Added", "2026-12-12 06:24", nil)])
+        let merged = DetailsView.mergedDates([("Created", "12/12/26 06:24", nil), ("Modified", "12/12/26 06:24", nil),
+                                              ("Last opened", L("details.notRecorded"), nil), ("Added", "12/12/26 06:24", nil)])
         report["merged_dates"] = merged.map { $0.label + "=" + $0.value }
         report["range_flat_text"] = RangesBar.flatText("duration", nil)
+        // One way of writing dates (0.1.41, the owner: "ddmmyy 24 hours time").
+        report["date_text"] = dateText(1_700_000_000) // 14/11/23, 22:13 UTC
+        report["date_today"] = dateText(Int64(Date().timeIntervalSince1970))
         waitFor(10, { self.model.results.count >= 10 }) { _ in
             self.model.startSweep()
             self.report["sweep_names"] = self.model.sweep?.map(\.name).sorted() ?? []
@@ -523,7 +535,9 @@ final class SelfTestRunner {
                 self.report["sweep_suggestion"] = self.model.sweep?.first.flatMap { self.model.suggestedName($0) } ?? ""
                 self.after(2) {
                     self.shot("sweep")
+                    // Out of What Is This? (0.1.41: "place" showed it still).
                     self.model.reviewIndex = nil
+                    self.model.sweep = nil
                     self.thisMac()
                 }
             }
@@ -548,6 +562,8 @@ final class SelfTestRunner {
                 guard let dead = g.options.firstIndex(where: { $0.count == 0 }) else { return true }
                 return g.options[dead...].allSatisfy { $0.count == 0 }
             }
+            self.report["place_screen"] = self.model.sweep == nil && self.model.reviewIndex == nil && !self.model.showDupes
+            self.after(1) {
             self.shot("place")
             self.model.allChoices = false
             self.report["drives"] = self.drives.drives.map(\.name)
@@ -560,6 +576,7 @@ final class SelfTestRunner {
             self.waitFor(25, { !self.model.results.contains(where: isGone) }) { ok in
                 self.report["external_delete"] = ok
                 self.driveDelete()
+            }
             }
         }
     }

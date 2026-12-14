@@ -7,7 +7,8 @@ struct ModeHeader<Trailing: View>: View {
     let symbol: String
     let title: String
     let detail: String
-    let done: () -> Void
+    /// nil inside Clean Up, which has one Done for all its lists (0.1.41).
+    let done: (() -> Void)?
     @ViewBuilder var trailing: () -> Trailing
 
     var body: some View {
@@ -17,8 +18,10 @@ struct ModeHeader<Trailing: View>: View {
             Text(detail).foregroundStyle(.secondary).monospacedDigit()
             Spacer()
             trailing()
-            Button(L("review.done"), action: done)
-                .keyboardShortcut(.cancelAction)
+            if let done {
+                Button(L("review.done"), action: done)
+                    .keyboardShortcut(.cancelAction)
+            }
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 10)

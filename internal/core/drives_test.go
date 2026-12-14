@@ -382,3 +382,32 @@ func TestADriveBeingReadDoesNotFreezeSearching(t *testing.T) {
 		t.Fatal("the drive refresh never finished")
 	}
 }
+
+// Space starts with this Mac's folders and each drive plugged in, whole, and
+// a drive's row goes inside it (0.1.41: the drive was not listed).
+func TestStorageListsEachDrive(t *testing.T) {
+	m := newMac(t)
+	drive := makeDrive(t, m.vols, "Archive")
+	writeAged(t, filepath.Join(m.base, "home/a.txt"), []byte("abc"))
+	m.ld.Index(filepath.Join(m.base, "home"))
+	if _, err := m.ld.CreateDriveIndex(drive, DriveOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	top, err := m.ld.Storage("", 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var d *StorageItem
+	for i := range top.Items {
+		if top.Items[i].Drive {
+			d = &top.Items[i]
+		}
+	}
+	if len(top.Items) != 2 || d == nil || d.Name != "Archive" || d.Path != drive || d.Files != 24 || d.Bytes == 0 {
+		t.Fatalf("%+v", top.Items)
+	}
+	in, err := m.ld.Storage(d.Path, 10)
+	if err != nil || len(in.Items) != 2 || in.Bytes != d.Bytes {
+		t.Fatalf("%+v %v", in, err)
+	}
+}

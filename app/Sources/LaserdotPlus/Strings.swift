@@ -30,17 +30,35 @@ func bytesText(_ n: UInt64) -> String {
     ByteCountFormatter.string(fromByteCount: Int64(clamping: n), countStyle: .file)
 }
 
+// One way of writing a date everywhere (the owner: "ddmmyy 24 hours time"):
+// "14/12/26 06:25", and "Today 06:25" for today.
 private let dateFormatter: DateFormatter = {
     let f = DateFormatter()
-    f.doesRelativeDateFormatting = true
-    f.dateStyle = .medium
-    f.timeStyle = .short
+    f.locale = Locale(identifier: "en_GB_POSIX")
+    f.dateFormat = "dd/MM/yy HH:mm"
     return f
 }()
 
-/// "Today, 14:02" from Unix seconds.
+private let timeFormatter: DateFormatter = {
+    let f = DateFormatter()
+    f.locale = Locale(identifier: "en_GB_POSIX")
+    f.dateFormat = "HH:mm"
+    return f
+}()
+
+/// "14/12/26 06:25", or "Today 06:25", from Unix seconds.
 func dateText(_ unix: Int64) -> String {
-    unix <= 0 ? "" : dateFormatter.string(from: Date(timeIntervalSince1970: TimeInterval(unix)))
+    guard unix > 0 else { return "" }
+    let d = Date(timeIntervalSince1970: TimeInterval(unix))
+    if Calendar.current.isDateInToday(d) { return String(format: L("date.today"), timeFormatter.string(from: d)) }
+    return dateFormatter.string(from: d)
+}
+
+/// A date the engine wrote ("14/12/26 06:25") said like every other date:
+/// "Today 06:25" when it is today. Anything else is left as it is.
+func engineDateText(_ s: String) -> String {
+    guard s.count == 14, let d = dateFormatter.date(from: s) else { return s }
+    return dateText(Int64(d.timeIntervalSince1970))
 }
 
 /// "plex media › Films › 2019": where a file is, short.

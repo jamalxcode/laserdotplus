@@ -10,10 +10,25 @@ struct ContactSheet: View {
     @Environment(\.undoManager) private var undo
 
     var body: some View {
+        // Pictures and videos only (0.1.41: documents and folders were mixed
+        // in); a line says how many others the list shows.
+        let all = Array(model.results.enumerated())
+        let media = all.filter { Self.isMedia($0.element) }
+        let others = all.count - media.count
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 6) {
-                ForEach(Array(model.results.enumerated()), id: \.element.path) { i, h in
-                    row(i, h).onAppear { model.reached(h) }
+                ForEach(media, id: \.element.path) { i, h in
+                    sheetRow(i, h).onAppear { model.reached(h) }
+                }
+                if others > 0 {
+                    HStack(spacing: 8) {
+                        Text(String(format: L(media.isEmpty ? "sheet.noMedia" : "sheet.others"), countText(others, "item")))
+                            .foregroundStyle(.secondary)
+                        Button(L("sheet.showList")) { model.viewMode = .list }.buttonStyle(.link)
+                    }
+                    .font(.callout)
+                    .padding(8)
+                    .onAppear { if let h = all.last?.element { model.reached(h) } }
                 }
                 if model.canLoadMore {
                     Button(L("results.more")) { model.loadMore() }.padding(8)
@@ -24,32 +39,7 @@ struct ContactSheet: View {
         }
     }
 
-    @ViewBuilder private func row(_ i: Int, _ h: Hit) -> some View {
-        if h.kind == "video" || h.kind == "image" {
-            sheetRow(i, h)
-        } else {
-            plainRow(i, h)
-        }
-    }
-
-    /// A document, a folder, a song: one compact line (a contact sheet card
-    /// with a small icon wasted the room).
-    private func plainRow(_ i: Int, _ h: Hit) -> some View {
-        let selected = model.selection.contains(h.path)
-        return HStack(spacing: 8) {
-            FileIcon(path: h.path, size: 24, thumbnail: false)
-            nameText(h).lineLimit(1).truncationMode(.middle)
-            Text(whyText(h) ?? h.badges.joined(separator: " · ")).font(.caption).foregroundStyle(.secondary).lineLimit(1)
-            Spacer()
-            Text(h.isDir ? "" : bytesText(h.size)).font(.caption).foregroundStyle(.secondary).monospacedDigit()
-        }
-        .padding(.horizontal, 8)
-        .padding(.vertical, 4)
-        .background(RoundedRectangle(cornerRadius: 6).fill(selected ? Color.accentColor.opacity(0.22) : Color.clear))
-        .contentShape(Rectangle())
-        .contextMenu { FileMenu(model: model, hits: model.targets(h.path), undo: undo) }
-        .tileFrame(h.path)
-    }
+    static func isMedia(_ h: Hit) -> Bool { h.kind == "video" || h.kind == "image" }
 
     private func sheetRow(_ i: Int, _ h: Hit) -> some View {
         let selected = model.selection.contains(h.path)

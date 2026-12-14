@@ -42,16 +42,38 @@ extension LibraryModel {
     /// A detail clicked in the inspector: the files that share it (⌘-click:
     /// added to the search instead).
     func follow(_ filter: String, adding: Bool) {
+        // A folder is a pill, "In Photos ✕", not its path in the box (0.1.41:
+        // in:"/var/folders/…/fixtures" filled the search box).
+        let (folders, rest) = Self.splitFolders(filter)
         if adding {
-            text = (text.trimmingCharacters(in: .whitespaces) + " " + filter).trimmingCharacters(in: .whitespaces)
+            text = (text.trimmingCharacters(in: .whitespaces) + " " + rest).trimmingCharacters(in: .whitespaces)
         } else {
             activeView = nil
             filters = [:]
             excluded = []
-            text = filter
+            text = rest
+        }
+        for f in folders {
+            let g = "follow:" + f.token // each its own group: two folders are both kept, not either
+            if filters[g] == nil { toggle(g, f.token, label: String(format: L("choices.inFolder"), f.name)) }
         }
         closeSuggestions()
         schedule(now: true)
+    }
+
+    /// The in:"<path>" words of a search, each with the folder's name, and the
+    /// rest of the words.
+    static func splitFolders(_ q: String) -> (folders: [(token: String, name: String)], rest: String) {
+        guard let re = try? NSRegularExpression(pattern: #"in:"((?:[^"\\]|\\.)*)""#) else { return ([], q) }
+        let ns = q as NSString
+        var folders: [(token: String, name: String)] = []
+        for m in re.matches(in: q, range: NSRange(location: 0, length: ns.length)) {
+            let path = ns.substring(with: m.range(at: 1)).replacingOccurrences(of: "\\\"", with: "\"")
+            folders.append((ns.substring(with: m.range), (path as NSString).lastPathComponent))
+        }
+        let rest = re.stringByReplacingMatches(in: q, range: NSRange(location: 0, length: ns.length), withTemplate: "")
+            .split(separator: " ").joined(separator: " ")
+        return (folders, rest)
     }
 
     /// A search word for a folder: in:"<path>".

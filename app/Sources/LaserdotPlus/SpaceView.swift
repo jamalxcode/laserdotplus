@@ -44,7 +44,7 @@ struct SpaceView: View {
     var body: some View {
         VStack(spacing: 0) {
             ModeHeader(symbol: "chart.bar.xaxis", title: L("space.title"), detail: model.placeTitle,
-                       done: { model.showDupes = false }) {
+                       done: nil) {
                 if space.path != root {
                     Button { space.load(Self.parent(space.path, root: root)) } label: {
                         Label(L("space.up"), systemImage: "chevron.up")
@@ -61,13 +61,17 @@ struct SpaceView: View {
             } else if let p = space.problem {
                 Text(p).foregroundStyle(.secondary).frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
-                let top = max(1, space.items.first?.bytes ?? 1)
-                List(space.items, id: \.path) { it in
+                let top = max(1, shown.first?.bytes ?? 1)
+                List(shown, id: \.path) { it in
                     HStack(spacing: 8) {
-                        Image(systemName: it.isDir ? "folder.fill" : "doc")
-                            .foregroundStyle(it.isDir ? Palette.kind("folder") : .secondary)
+                        Image(systemName: it.drive ? "externaldrive.fill" : it.isDir ? "folder.fill" : "doc")
+                            .foregroundStyle(it.drive ? Palette.place : it.isDir ? Palette.kind("folder") : .secondary)
                             .frame(width: 18)
-                        Text(it.name).lineLimit(1).truncationMode(.middle).frame(minWidth: 140, alignment: .leading)
+                        // A folder this Mac indexes by its Finder name ("Home ›
+                        // Movies"), not its path (0.1.41: "/private/var/f…/fixtures").
+                        Text(space.path.isEmpty && !it.drive ? friendlyPath(it.path) : it.name)
+                            .lineLimit(1).truncationMode(.middle).frame(minWidth: 140, alignment: .leading)
+                            .help(it.path)
                         GeometryReader { g in
                             RoundedRectangle(cornerRadius: 3)
                                 .fill(Palette.place.opacity(0.55))
@@ -85,8 +89,8 @@ struct SpaceView: View {
                         Button(L("action.reveal")) { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: it.path)]) }
                         if it.isDir {
                             Button(L("space.showFiles")) {
-                                model.text = "in:\"\(it.path)\""
                                 model.showDupes = false
+                                model.follow(LibraryModel.inFolder(it.path), adding: false)
                             }
                         }
                     }
@@ -96,6 +100,11 @@ struct SpaceView: View {
         }
         .onAppear { if space.items.isEmpty || !space.path.hasPrefix(root) { space.load(root) } }
         .onChange(of: root) { _, r in space.load(r) }
+    }
+
+    /// This Mac alone lists no drive.
+    private var shown: [Wire.StorageItem] {
+        model.place == .thisMac ? space.items.filter { !$0.drive } : space.items
     }
 
     static func parent(_ p: String, root: String) -> String {

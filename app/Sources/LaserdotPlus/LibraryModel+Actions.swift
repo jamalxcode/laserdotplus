@@ -184,6 +184,21 @@ extension LibraryModel {
     var trayBytes: UInt64 { tray.values.reduce(0) { $0 + $1.hit.size } }
     func trayCount(_ action: TrayAction) -> Int { tray.values.filter { $0.action == action }.count }
 
+    /// "2 files for the Trash, 1 to move · 30 MB": no zero parts.
+    var traySummary: String {
+        let t = trayCount(.trash), m = trayCount(.move)
+        var parts: [String] = []
+        if t > 0 { parts.append(String(format: L("tray.forTrash"), countText(t, "file"))) }
+        if m > 0 { parts.append(String(format: t > 0 ? L("tray.alsoMove") : L("tray.forMove"), t > 0 ? "\(m)" : countText(m, "file"))) }
+        return parts.joined(separator: ", ") + " · " + bytesText(trayBytes)
+    }
+
+    /// Says what it does: "Move to Trash…", "Move…", or "Do Both…".
+    var trayApplyTitle: String {
+        let t = trayCount(.trash), m = trayCount(.move)
+        return t > 0 && m > 0 ? L("tray.apply.both") : m > 0 ? L("tray.apply.move") : L("tray.apply.trash")
+    }
+
     /// Apply the tray after one confirmation: the Trash for some, a folder
     /// (chosen now) for the others; one Undo puts everything back.
     func applyTray(undo: UndoManager?) {
@@ -193,7 +208,7 @@ extension LibraryModel {
         let alert = NSAlert()
         alert.messageText = String(format: L("tray.confirm.title"), tray.count, bytesText(trayBytes))
         alert.informativeText = String(format: L("tray.confirm.detail"), toTrash.count, toMove.count)
-        alert.addButton(withTitle: L("tray.apply"))
+        alert.addButton(withTitle: trayApplyTitle.replacingOccurrences(of: "…", with: ""))
         alert.addButton(withTitle: L("action.cancel"))
         guard alert.runFront() == .alertFirstButtonReturn else { return }
         var folder: URL?

@@ -162,8 +162,10 @@ struct CommonView: View {
                                 Toggle(isOn: Binding(get: { model.common?.chosen.contains(f.token) ?? false },
                                                      set: { _ in model.toggleFact(f) })) {
                                     HStack(spacing: 6) {
-                                        Text(fieldText(f.field)).foregroundStyle(.secondary).frame(width: 90, alignment: .leading)
-                                        Text(valueText(f)).lineLimit(1).truncationMode(.middle)
+                                        // The fact's name reads as the choice; its value
+                                        // in grey (0.1.41: a grey name looked disabled).
+                                        Text(fieldText(f.field)).frame(width: 90, alignment: .leading)
+                                        Text(valueText(f)).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
                                     }
                                 }
                                 .toggleStyle(.checkbox)

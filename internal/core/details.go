@@ -45,6 +45,10 @@ type FileDetails struct {
 }
 
 // Details reads path's header and describes it.
+// dateLayout is how a date is written for the window: "14/12/26 06:25" (the
+// owner: "ddmmyy 24 hours time"). Search words keep 2026-12-14.
+const dateLayout = "02/01/06 15:04"
+
 func (ld *Laserdot) Details(path string) (*FileDetails, error) {
 	fi, err := os.Stat(path)
 	if err != nil {
@@ -79,7 +83,7 @@ func datesSection(path string) []DetailSection {
 	var rows []DetailRow
 	add := func(key string, v int64) {
 		if v > 0 {
-			rows = append(rows, DetailRow{Key: key, Value: time.Unix(v, 0).Local().Format("2006-01-02 15:04")})
+			rows = append(rows, DetailRow{Key: key, Value: time.Unix(v, 0).Local().Format(dateLayout)})
 		}
 	}
 	link := func(filter string, v int64) {
@@ -207,7 +211,7 @@ func detailSections(r *media.Record) []DetailSection {
 			row(&p, "photo.focal", fmt.Sprintf("%.0f mm", e.Focal))
 		}
 		if e.HasTaken {
-			row(&p, "photo.taken", time.Unix(e.Taken, 0).UTC().Format("2006-01-02 15:04"))
+			row(&p, "photo.taken", time.Unix(e.Taken, 0).UTC().Format(dateLayout))
 		}
 		if e.GPS && (e.Lat != 0 || e.Lon != 0) {
 			row(&p, "photo.location", fmt.Sprintf("%.5f, %.5f", e.Lat, e.Lon))

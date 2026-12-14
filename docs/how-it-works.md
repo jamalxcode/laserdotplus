@@ -113,13 +113,27 @@
   only when it has two or more bars (or a range chosen); the rest are one caption line (`flatText`). The self-test
   takes its first screenshots a second after the results arrive, types only after the dark-mode shot, and records each
   shot's table rows (`rows_<name>`) beside the files found (`results_<name>`); the checker compares them.
+- **0.1.41 (the third review):** dates are `dateText`: "dd/MM/yy HH:mm", "Today HH:mm" (en_GB_POSIX); the engine's
+  detail dates are written the same way (`dateLayout` in `details.go`, search words keep 2026-12-14) and the app turns
+  today's into "Today" (`engineDateText`); What These Have in Common says a day "14/12/26", a month "Dec 2026".
+  `NameSense` turns a taken date back into "2023-08-14" for a name. `follow` makes each `in:"…"` a pill (group
+  `follow:<token>`, "In <folder>") and keeps the rest as text. Folder summary: "7 files · 229 KB" with no folders,
+  "Changed …". `Storage("")` adds each attached drive as one row (`drive: true`, its whole index); This Mac hides
+  them; root folders show by `friendlyPath`. The bottom bar's Trash for several files shows only with the side panel
+  hidden; folders alone have no size. Tray: `traySummary` (no zero parts), `trayApplyTitle`. Clean Up and Review are
+  toolbar toggles. What Is This?: Rename All and the R key hint only with a suggestion, else "No name to suggest".
+  Common: field names primary, values secondary. `FreeSpaceList`: a look from any Clean Up list sets
+  `worthLookedAt`; before any look one line; Look runs `lookForAll` (index only), no duplicates scan. Contact sheet:
+  pictures and videos only, plus "N items … are in the list" and Show the List. `ModeHeader.done` is optional: Clean
+  Up has one Done beside its tabs. Empty: "No files match" when something is typed or chosen; "Reading your drives…
+  N files so far" while indexing with nothing typed.
 - **Odd Ones Out** (`odd`, Clean Up tab `OddView`): per folder of at least 6 files — a picture, video, song, archive or
   app among a folder where 85% are another kind; a video whose resolution differs from the one 80% of 5 or more
   videos share; a file over 100 KB twenty times bigger or smaller than the folder's middle size. Sorted by folder.
 - **Review mode** (⌘R, `ReviewView`): the results one at a time from the selection; ← → move, Space Quick Look,
   K keep (out of the tray), T trash, M move (into the tray), Esc closes.
 - **Clean-up tray** (`LibraryModel.tray`): files marked from review mode or the right-click menu, by action; the bar
-  under the files shows how many and how big; Apply confirms once, asks a folder for moves, then trashes and moves
+  under the files says "2 files for the Trash, 1 to move · 30 MB"; its button (Move to Trash…, Move…, Do Both…) confirms once, asks a folder for moves, then trashes and moves
   in one Undo group (moves take a new name when one is taken).
 - **Actions:** Open, Show in Finder, Copy Path, Quick Look (Space, ⌘Y), Move to Trash (⌫, ⌘⌫) with Undo (⌘Z); a
   right-click on one of several selected files acts on all of them.

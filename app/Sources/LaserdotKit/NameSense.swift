@@ -43,10 +43,20 @@ public enum NameSense {
     /// says nothing about it ("2026-12-12.png" was offered for a copied
     /// picture), and resolution and length alone are no name ("SD 0m4s").
     /// Nothing real: the name stays (no suggestion).
+    /// A name keeps the day sortable: "14/08/23 15:04" (how the window says
+    /// it, 0.1.41) becomes "2023-08-14"; "2023-08-14 …" stays.
+    static func sortableDay(_ s: String) -> String? {
+        let c = Array(s)
+        if c.count >= 8, c[2] == "/", c[5] == "/" {
+            return "20" + String(c[6...7]) + "-" + String(c[3...4]) + "-" + String(c[0...1])
+        }
+        return c.count >= 10 && c[4] == "-" ? String(c[0..<10]) : nil
+    }
+
     public static func suggest(name: String, kind: String, rows: [String: String]) -> String {
         var parts: [String] = []
-        if let taken = rows["photo.taken"], taken.count >= 10 {
-            parts.append(String(taken.prefix(10)))
+        if let taken = rows["photo.taken"], let day = sortableDay(taken) {
+            parts.append(day)
         }
         if let title = rows["tags.title"], !title.isEmpty {
             parts.append(title)

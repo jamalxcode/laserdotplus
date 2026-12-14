@@ -15,8 +15,10 @@ extension Wire {
         public var packages: UInt64
         /// A package inside is not measured yet: `bytes` is at least.
         public var partial: Bool
+        /// A plugged-in drive, listed whole with this Mac's folders.
+        public var drive: Bool
 
-        enum CodingKeys: String, CodingKey { case path, name, isDir = "is_dir", bytes, files, apps, packages, partial }
+        enum CodingKeys: String, CodingKey { case path, name, isDir = "is_dir", bytes, files, apps, packages, partial, drive }
 
         public init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -28,6 +30,7 @@ extension Wire {
             apps = try c.value(.apps, or: 0)
             packages = try c.value(.packages, or: 0)
             partial = try c.value(.partial, or: false)
+            drive = try c.value(.drive, or: false)
         }
     }
 

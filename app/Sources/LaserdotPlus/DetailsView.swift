@@ -119,7 +119,7 @@ struct DetailsView: View {
     private func facts(_ h: Hit) -> some View {
         let loaded = model.details.flatMap { $0.path == h.path ? $0 : nil }
         let dates = loaded?.sections.first { $0.id == "dates" }?.rows ?? []
-        let date = { (key: String) in dates.first { $0.key == key }?.value }
+        let date = { (key: String) in dates.first { $0.key == key }.map { engineDateText($0.value) } }
         let link = { (key: String) in dates.first { $0.key == key }?.filter }
         return Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 5) {
             row(L("details.kind"), kindText(h.kind))
@@ -203,7 +203,7 @@ struct DetailsView: View {
         return s == key ? fallback : s
     }
 
-    private func value(_ v: String) -> String { v == "yes" ? L("details.yes") : v }
+    private func value(_ v: String) -> String { v == "yes" ? L("details.yes") : engineDateText(v) }
 }
 
 /// A detail that finds more files like it: in the link colour, so it shows
@@ -298,23 +298,30 @@ struct FreeSpaceList: View {
     @ObservedObject var odd: OddModel
 
     var body: some View {
+        // What any look in this place found shows (0.1.41: only Look at All
+        // counted, so the list stayed dashes after a look from Clean Up).
         let here = model.worthLookedAt == model.place
+        let dupesFound: (count: Int, bytes: UInt64)? = dupes.phase == .done ? (dupes.toRemove.count, dupes.bytesToFree) : nil
+        let looked = dupes.phase != .idle || (here && WorthReason.allCases.contains { $0.found(in: model) != nil || $0.busy(in: model) })
         VStack(alignment: .leading, spacing: 6) {
             Text(L("free.title")).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
-            line(symbol: "square.on.square", title: L("cleanup.duplicates"),
-                 found: dupes.phase == .done ? (dupes.toRemove.count, dupes.bytesToFree) : nil,
-                 busy: dupes.phase == .scanning) { model.openCleanup(.duplicates) }
-            ForEach(WorthReason.allCases, id: \.self) { r in
-                line(symbol: r.symbol, title: r.title, found: here ? r.found(in: model) : nil,
-                     busy: here && r.busy(in: model)) { model.openWorth(r) }
-            }
-            if !here || dupes.phase == .idle {
-                Button(L("free.look")) {
-                    if dupes.phase == .idle { dupes.scan(scope: dupes.scope(place: model.dupesScope)) }
-                    model.lookForAll()
+            if !looked {
+                // Nothing looked at yet: one line and one button, not six dashes.
+                Text(L("free.notYet")).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            } else {
+                line(symbol: "square.on.square", title: L("cleanup.duplicates"), found: dupesFound,
+                     busy: dupes.phase == .scanning) { model.openCleanup(.duplicates) }
+                ForEach(WorthReason.allCases, id: \.self) { r in
+                    line(symbol: r.symbol, title: r.title, found: here ? r.found(in: model) : nil,
+                         busy: here && r.busy(in: model)) { model.openWorth(r) }
                 }
-                .controlSize(.small)
-                .help(L("free.look.help"))
+            }
+            if !here {
+                // From the index only, at once; duplicates, which read the
+                // files, have their own Find in Clean Up.
+                Button(L("free.look")) { model.lookForAll() }
+                    .controlSize(.small)
+                    .help(L("free.look.help"))
             }
         }
     }

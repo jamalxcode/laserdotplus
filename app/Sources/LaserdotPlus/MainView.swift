@@ -118,19 +118,25 @@ struct MainToolbar: ToolbarContent {
             // Clean Up: one button (its three tabs are inside); What Is This?
             // and Compare are in the Tools menu (the review: the same tools
             // were in the sidebar, a toolbar menu and the menu bar).
-            Button {
-                if model.showDupes { model.showDupes = false } else { model.openCleanup(model.cleanupTab) }
-            } label: {
+            // Toggles, like Ranges, so the three look alike and show when
+            // they are on (0.1.41: as buttons they looked pale, disabled).
+            Toggle(isOn: Binding(get: { model.showDupes },
+                                 set: { on in if on { model.openCleanup(model.cleanupTab) } else { model.showDupes = false } })) {
                 Label(L("cleanup.title"), systemImage: "sparkles")
             }
+            .toggleStyle(.button)
             .labelStyle(.titleAndIcon) // named (0.1.40: a wand alone said nothing)
             .help(L("cleanup.help"))
             // The quick way through a drive: one file at a time, K keeps,
             // T trashes, Space plays (⌘R).
-            Button { model.startReview() } label: { Label(L("review.start"), systemImage: "rectangle.stack.badge.play") }
-                .labelStyle(.titleAndIcon)
-                .help(L("review.help"))
-                .disabled(model.results.isEmpty)
+            Toggle(isOn: Binding(get: { model.reviewIndex != nil },
+                                 set: { on in if on { model.startReview() } else { model.reviewIndex = nil } })) {
+                Label(L("review.start"), systemImage: "rectangle.stack.badge.play")
+            }
+            .toggleStyle(.button)
+            .labelStyle(.titleAndIcon)
+            .help(L("review.help"))
+            .disabled(model.results.isEmpty && model.reviewIndex == nil)
             Button { model.showInspector.toggle() } label: { Label(L("inspector.toggle"), systemImage: "sidebar.right") }
                 .help(L("inspector.toggle"))
         }
@@ -240,6 +246,19 @@ struct FilesArea: View {
         }
     }
 
+    /// Files read so far while this Mac's folders or a drive are indexed
+    /// (nil when nothing is being read).
+    private var readingCount: Int? {
+        if let p = model.status?.indexing { return Int(p.done) }
+        let busy = drives.drives.filter { drives.isWaiting($0) }
+        return busy.isEmpty ? nil : Int(busy.reduce(UInt64(0)) { $0 + $1.entries })
+    }
+
+    /// Nothing typed or chosen (a place may be): the whole place is shown.
+    private var browsing: Bool {
+        model.text.trimmingCharacters(in: .whitespaces).isEmpty && model.pills.allSatisfy(\.isPlace)
+    }
+
     @ViewBuilder private var files: some View {
         Group {
             if model.looks != nil, model.results.isEmpty {
@@ -254,9 +273,18 @@ struct FilesArea: View {
                 } description: {
                     Text(wait + "\n" + L("drive.waiting.help"))
                 }
+            } else if model.results.isEmpty, model.problem == nil, browsing, let n = readingCount {
+                // Nothing yet while drives are read (0.1.41: a blank list).
+                ContentUnavailableView {
+                    Label(L("results.reading"), systemImage: "externaldrive.badge.timemachine")
+                } description: {
+                    Text(n > 0 ? String(format: L("results.readingSoFar"), countText(n, "file")) : L("results.readingHelp"))
+                }
             } else if model.results.isEmpty && !model.searching {
                 ContentUnavailableView {
-                    Label(model.problem ?? L("results.none"), systemImage: "magnifyingglass")
+                    // "No files match" for a search; "No files here yet" for a place with none.
+                    Label(model.problem ?? (browsing ? L("results.none") : L("results.noMatch")),
+                          systemImage: "magnifyingglass")
                 } description: {
                     if !model.ways.isEmpty { Text(L("relax.help")) }
                 } actions: {
@@ -341,17 +369,21 @@ struct BottomBar: View {
                     .fontWeight(.semibold)
                 Text(countText(Int(model.total), "item")).foregroundStyle(.secondary).monospacedDigit()
                 // Bulk removal in one click (the owner: "command click select
-                // media one by one and allow a delete"); ⌫ does the same.
-                Button(role: .destructive) {
-                    model.trashSelected(hits, undo: undo)
-                } label: {
-                    Label(String(format: L("bulk.trash"), hits.count), systemImage: "trash")
+                // media one by one and allow a delete"); ⌫ does the same. Only
+                // when the side panel, which has its own, is hidden (0.1.41).
+                if !panel {
+                    Button(role: .destructive) {
+                        model.trashSelected(hits, undo: undo)
+                    } label: {
+                        Label(String(format: L("bulk.trash"), hits.count), systemImage: "trash")
+                    }
+                    .help(L("bulk.trash.help"))
                 }
-                .help(L("bulk.trash.help"))
                 Button(L("bulk.deselect")) { model.selection = [] }.buttonStyle(.link)
             } else {
                 Text(countText(Int(model.total), "item")).monospacedDigit()
-                if !model.canLoadMore, !model.results.isEmpty {
+                // No "Zero KB" for a list of folders (0.1.41).
+                if !model.canLoadMore, model.results.contains(where: { !$0.isDir }) {
                     Text(bytesText(model.results.reduce(0) { $0 + $1.size })).foregroundStyle(.secondary).monospacedDigit()
                 }
                 if case let .drive(name) = model.place, let d = drives.drives.first(where: { $0.name == name }), d.totalBytes > 0 {

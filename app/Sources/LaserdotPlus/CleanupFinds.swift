@@ -96,8 +96,8 @@ struct BrokenView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            ModeHeader(symbol: "bandage", title: L("broken.title"), detail: model.placeTitle, done: { model.showDupes = false }) {
-                Button(broken.phase == .idle ? L("cleanup.find") : L("dupes.again")) { broken.scan(place: model.dupesScope) }
+            ModeHeader(symbol: "bandage", title: L("broken.title"), detail: model.placeTitle, done: nil) {
+                Button(broken.phase == .idle ? L("cleanup.find") : L("dupes.again")) { model.worthLookedAt = model.place; broken.scan(place: model.dupesScope) }
                     .disabled(broken.phase == .scanning)
             }
             Divider()
@@ -142,8 +142,8 @@ struct UnwantedView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            ModeHeader(symbol: "hand.thumbsdown", title: L("unwanted.title"), detail: model.placeTitle, done: { model.showDupes = false }) {
-                Button(unwanted.phase == .idle ? L("cleanup.find") : L("dupes.again")) { unwanted.scan(place: model.dupesScope) }
+            ModeHeader(symbol: "hand.thumbsdown", title: L("unwanted.title"), detail: model.placeTitle, done: nil) {
+                Button(unwanted.phase == .idle ? L("cleanup.find") : L("dupes.again")) { model.worthLookedAt = model.place; unwanted.scan(place: model.dupesScope) }
                     .disabled(unwanted.phase == .scanning)
             }
             Divider()

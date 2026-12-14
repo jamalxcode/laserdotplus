@@ -60,6 +60,9 @@ side panel shows the space each clean-up could free here. Click, ⌘-click, ⇧-
   free in the side panel, names suggested only from real details, related files on drives from saved fingerprints.
 - 0.1.40: the second review's fixes — each fact said once, nothing cut off in the list, choices that fit the files,
   named toolbar buttons, smaller tiles, one-value ranges as words, screenshots checked against what was found.
+- 0.1.41: the third review's twelve fixes — one date style (dd/MM/yy HH:mm), folder pills, drives in Space, the
+  tray and toolbar in plain words, What Is This? only with a suggestion, one Done for Clean Up, media-only contact
+  sheet, clearer empty screens.
 - Next: folder covers, tabs, places (GPS groups), saved views (on their drive); then Phase 3.
 
 ## Phases

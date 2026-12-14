@@ -40,6 +40,9 @@ type StorageItem struct {
 	Packages uint64 `json:"packages"`
 	// Partial: some package inside is not measured yet (Bytes is at least).
 	Partial bool `json:"partial,omitempty"`
+	// Drive: a plugged-in drive, listed whole at the top with this Mac's
+	// folders (0.1.41: Space listed only this Mac).
+	Drive bool `json:"drive,omitempty"`
 }
 
 // StorageReport is a folder's contents, largest first.
@@ -180,6 +183,22 @@ func (ld *Laserdot) Storage(path string, limit int) (StorageReport, error) {
 			it.Bytes, it.Files = s.Size(id), 1
 		}
 		rep.Items = append(rep.Items, it)
+	}
+	if path == "" {
+		// Each drive, whole (its own index; only what is plugged in).
+		for _, d := range ld.drives {
+			if d.store == nil {
+				continue
+			}
+			it := StorageItem{Path: d.mount, Name: d.name, IsDir: true, Drive: true}
+			i := len(rep.Items)
+			for _, r := range d.store.RootIDs() {
+				b, f := subtree(d.store, r, d.scan, i, &pkgs, &it.Apps, &it.Packages)
+				it.Bytes += b
+				it.Files += f
+			}
+			rep.Items = append(rep.Items, it)
+		}
 	}
 	ld.mu.RUnlock()
 

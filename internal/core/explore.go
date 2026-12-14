@@ -309,14 +309,18 @@ func (ld *Laserdot) Common(paths []string) ([]Shared, error) {
 	}
 	// When: the day, else month, else year all were taken (photos) or changed.
 	when := func(field string, at func(f file) (int64, bool)) bool {
+		// Said "14/12/26", "Dec 2026", "2026"; searched as 2026-12-14 (0.1.41).
+		shown := map[string]string{"2006-01-02": "02/01/06", "2006-01": "Jan 2006", "2006": "2006"}
 		for _, layout := range []string{"2006-01-02", "2006-01", "2006"} {
+			var first int64
 			if v, ok := same(func(f file) string {
 				if t, ok := at(f); ok {
+					first = t
 					return time.Unix(t, 0).Local().Format(layout)
 				}
 				return ""
 			}); ok {
-				out = append(out, Shared{field, v, field + ":" + v})
+				out = append(out, Shared{field, time.Unix(first, 0).Local().Format(shown[layout]), field + ":" + v})
 				return true
 			}
 		}

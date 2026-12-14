@@ -241,14 +241,24 @@ struct CleanupView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            Picker("", selection: $model.cleanupTab) {
-                Text(L("cleanup.duplicates")).tag(CleanupTab.duplicates)
-                Text(L("space.title")).tag(CleanupTab.space)
-                Text(L("worth.title")).tag(CleanupTab.worth)
+            // The tabs, and one Done for the whole of Clean Up (0.1.41: each
+            // list had its own).
+            ZStack {
+                Picker("", selection: $model.cleanupTab) {
+                    Text(L("cleanup.duplicates")).tag(CleanupTab.duplicates)
+                    Text(L("space.title")).tag(CleanupTab.space)
+                    Text(L("worth.title")).tag(CleanupTab.worth)
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .frame(maxWidth: 420)
+                HStack {
+                    Spacer()
+                    Button(L("review.done")) { model.showDupes = false }
+                        .keyboardShortcut(.cancelAction)
+                }
             }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .frame(maxWidth: 420)
+            .padding(.horizontal, 14)
             .padding(.top, 10)
             switch model.cleanupTab {
             case .duplicates: DuplicatesView(model: model, dupes: model.dupes)
@@ -284,10 +294,10 @@ struct CleanupView: View {
 
     private var junkView: some View {
         VStack(spacing: 0) {
-            ModeHeader(symbol: "trash.slash", title: L("cleanup.junk"), detail: model.placeTitle, done: { model.showDupes = false }) {
-                Button(junk.phase == .idle ? L("cleanup.find") : L("dupes.again")) { junk.scan(roots: model.junkRoots) }
+            ModeHeader(symbol: "trash.slash", title: L("cleanup.junk"), detail: model.placeTitle, done: nil) {
+                Button(junk.phase == .idle ? L("cleanup.find") : L("dupes.again")) { model.worthLookedAt = model.place; junk.scan(roots: model.junkRoots) }
                     .disabled(junk.phase == .scanning)
-                Button(L("cleanup.junk.deeper")) { junk.scan(roots: model.junkRoots, deeper: true) }
+                Button(L("cleanup.junk.deeper")) { model.worthLookedAt = model.place; junk.scan(roots: model.junkRoots, deeper: true) }
                     .help(L("cleanup.junk.deeper.help"))
                     .disabled(junk.phase == .scanning)
             }
@@ -346,7 +356,7 @@ struct CleanupView: View {
     private var bigView: some View {
         VStack(spacing: 0) {
             ModeHeader(symbol: "externaldrive.badge.timemachine", title: L("cleanup.bigOld"), detail: model.placeTitle,
-                       done: { model.showDupes = false }) {
+                       done: nil) {
                 Picker(L("dupes.larger"), selection: $big.minMB) {
                     ForEach(BigOldModel.sizes, id: \.self) { mb in Text(mb >= 1000 ? "\(mb / 1000) GB" : "\(mb) MB").tag(mb) }
                 }
@@ -361,7 +371,7 @@ struct CleanupView: View {
                     ForEach(BigOldModel.ages, id: \.self) { y in Text(String(format: L("cleanup.years"), y)).tag(y) }
                 }
                 .fixedSize()
-                Button(big.phase == .idle ? L("cleanup.find") : L("dupes.again")) { big.scan(place: model.dupesScope) }
+                Button(big.phase == .idle ? L("cleanup.find") : L("dupes.again")) { model.worthLookedAt = model.place; big.scan(place: model.dupesScope) }
                     .disabled(big.phase == .scanning)
             }
             Divider()

@@ -4,6 +4,7 @@
 usage: check-selftest.py REPORT.json DRIVE_MOUNT MAC_DATA_DIR
 """
 import json
+import re
 import os
 import sys
 
@@ -43,7 +44,12 @@ check(r.get("similar", "").startswith(("kind:video duration:", "ext:mp4")), f"Fi
 check(r.get("compare_only_a", 0) >= 2 and "holiday.webm" in r.get("compare_only_b", []),
       f"Compare Places: this Mac's videos and the drive's own (got {r.get('compare_only_a')}, {r.get('compare_only_b')})")
 check(r.get("view_on_drive") is True, "a drive's saved view is kept on the drive, not on this Mac")
+check(r.get("tray_summary", "").startswith("1 file for the Trash · ") and "0 to" not in r.get("tray_summary", "")
+      and r.get("tray_button") == "Move to Trash…", f"the tray says what it holds and does (got {r.get('tray_summary')!r}, {r.get('tray_button')!r})")
+check(r.get("place_screen") is True, "the place screenshot shows the list, not What Is This? or review")
 check(r.get("space_items", 0) > 0, f"Clean Up ▸ Space lists the folders by size (got {r.get('space_items')})")
+if r.get("space_everywhere") and "LDPlus" in r.get("drives", []):
+    check("LDPlus" in r.get("space_drives", []), f"Space lists the plugged-in drive with this Mac's folders (got {r.get('space_drives')})")
 check(r.get("scale_indexed") is True and r.get("scale_files", 0) >= 40000, f"40,000 files are indexed (got {r.get('scale_files')})")
 check(r.get("scale_junk", 0) >= 20000, f"Junk lists tens of thousands of finds (got {r.get('scale_junk')})")
 check(r.get("scale_selected", 0) >= 40000, f"Select All selects all 40,000 (got {r.get('scale_selected')})")
@@ -84,6 +90,8 @@ check(r.get("external_listed") is True and r.get("external_delete") is True,
 check(r.get("select_all") is True, "Select All selects every file of the place")
 check({"video", "image"} <= set(r.get("group_labels", [])), f"Groups puts the files under their kinds (got {r.get('group_labels')})")
 check(r.get("link_finds_file") is True, f"a detail clicked in the side panel finds files like it (link {r.get('detail_link')!r})")
+check(r.get("folder_text") == "kind:folder" and r.get("folder_pill", "").startswith("In "),
+      f"a folder followed is a pill, not its path in the search box (got {r.get('folder_text')!r}, {r.get('folder_pill')!r})")
 check(r.get("summary_files", 0) >= 7 and {"image", "video"} <= set(r.get("summary_kinds", [])),
       f"a folder selected is summed up (got {r.get('summary_files')} files, kinds {r.get('summary_kinds')})")
 check(any(x.endswith(" looks") for x in r.get("related", [])), f"related files: the pictures beside it that look alike (got {r.get('related')})")
@@ -93,7 +101,10 @@ check("IMG_0002.png" in looks and "IMG_0001.png" not in looks and "MOV_0001.mp4"
 for s in ("list", "dark", "highlight"):
     check(r.get(f"rows_{s}") == r.get(f"results_{s}") and (r.get(f"rows_{s}") or 0) > 0,
           f"the {s} screenshot shows the files found ({r.get(f'rows_{s}')} rows drawn, {r.get(f'results_{s}')} found)")
-check(r.get("merged_dates") == ["Created=2026-12-12 06:24\nalso modified, added", "Last opened=Not recorded"],
+check(re.fullmatch(r"1[45]/11/23 \d\d:\d\d", r.get("date_text", "")) is not None
+      and re.fullmatch(r"Today \d\d:\d\d", r.get("date_today", "")) is not None,
+      f"dates read dd/MM/yy HH:mm, and Today HH:mm (got {r.get('date_text')!r}, {r.get('date_today')!r})")
+check(r.get("merged_dates") == ["Created=12/12/26 06:24\nalso modified, added", "Last opened=Not recorded"],
       f"dates that are the same are said once (got {r.get('merged_dates')})")
 check(r.get("range_flat_text") == "Length: none", f"a measure with nothing to chart is a line of words (got {r.get('range_flat_text')!r})")
 check(r.get("cleanup_tabs") == ["duplicates", "space", "worth"], f"Clean Up has three tabs (got {r.get('cleanup_tabs')})")

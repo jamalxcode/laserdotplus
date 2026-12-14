@@ -54,15 +54,20 @@ struct ReviewView: View {
                     Text(([kindText(h.kind), bytesText(h.size), dateText(h.modified)] + h.badges).joined(separator: " · "))
                         .foregroundStyle(.secondary).lineLimit(1)
                     Text(whereText(h.path)).font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                    if let s = model.suggestedName(h) {
+                    let suggestion = model.suggestedName(h)
+                    if let s = suggestion {
                         Button { model.rename(h, to: s, undo: undo) } label: {
                             Label(String(format: L("sweep.renameTo"), s), systemImage: "character.cursor.ibeam")
                         }
                         .help(L("sweep.rename.help"))
-                    }
-                    if model.sweep != nil, (model.sweep?.count ?? 0) > 1 {
-                        Button(L("sweep.renameAll")) { model.renameAllSuggestions(undo: undo) }
-                            .help(L("sweep.renameAll.help"))
+                        if model.sweep != nil, (model.sweep?.count ?? 0) > 1 {
+                            Button(L("sweep.renameAll")) { model.renameAllSuggestions(undo: undo) }
+                                .help(L("sweep.renameAll.help"))
+                        }
+                    } else if model.sweep != nil, model.details?.path == h.path {
+                        // Why there is no new name (0.1.41: Rename All and "R rename"
+                        // showed with nothing to rename to).
+                        Text(L("sweep.noSuggestion")).font(.callout).foregroundStyle(.secondary)
                     }
                 }
                 HStack(spacing: 12) {
@@ -78,7 +83,8 @@ struct ReviewView: View {
                     Button { model.reviewStep(1) } label: { Label(L("review.next"), systemImage: "chevron.right") }
                 }
                 .controlSize(.large)
-                Text(L("review.keys")).font(.caption).foregroundStyle(.secondary)
+                Text(model.suggestedName(h) != nil ? L("review.keys.rename") : L("review.keys"))
+                    .font(.caption).foregroundStyle(.secondary)
             }
         }
         .padding(18)
@@ -146,14 +152,13 @@ struct TrayBar: View {
     var body: some View {
         HStack(spacing: 10) {
             Image(systemName: "tray.full")
-            Text(String(format: L("tray.summary"), countText(model.tray.count, "file"), bytesText(model.trayBytes),
-                        model.trayCount(.trash), model.trayCount(.move)))
-                .monospacedDigit()
+            // "1 file for the Trash · 30 bytes" (0.1.41: "(1 to the Trash, 0 to move)" wrapped).
+            Text(model.traySummary).monospacedDigit().lineLimit(1)
             Spacer()
             Button(L("tray.show")) { showList.toggle() }
                 .popover(isPresented: $showList) { TrayList(model: model) }
             Button(L("tray.clear")) { model.clearTray() }
-            Button(L("tray.apply")) { model.applyTray(undo: undo) }
+            Button(model.trayApplyTitle) { model.applyTray(undo: undo) }
                 .buttonStyle(.borderedProminent)
         }
         .font(.callout)

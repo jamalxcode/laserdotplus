@@ -2,6 +2,30 @@
 
 What's new in each version, in plain words. A new `## x.y.z` section is released when CI passes on main.
 
+## 0.1.41
+
+All twelve fixes from a third review:
+
+- **One way of writing dates everywhere:** "14/12/26 06:25" (day/month/year, 24-hour time), and "Today 06:25" for
+  today, in the list, the side panel, the bottom bar and What These Have in Common.
+- **A folder you open is a pill** ("In Photos ✕") in the search box, not its whole path. The folder's summary says
+  "7 files · 229 KB" (no more "in 0 folders") and "Changed 12/12/26 to 14/12/26"; a list of folders has no "Zero KB".
+- **Space lists each plugged-in drive** beside this Mac's folders, and this Mac's folders by their Finder names.
+- **Said once:** with several files selected and the side panel open, the bottom bar shows just the count (the panel
+  has the Trash button).
+- **The clean-up tray says what it holds:** "1 file for the Trash · 30 bytes", and its button says what it does
+  ("Move to Trash…", "Move…" or "Do Both…").
+- **Clean Up and Review look like Ranges** in the toolbar and show when they are on.
+- **What Is This?** shows Rename All and "R rename" only when there is a name to suggest, and says why when there
+  isn't.
+- **What These Have in Common:** the facts' names read clearly; their values are in grey.
+- **The side panel's "space you could free"** shows what any look found, and before that one line and one button.
+  Look reads only the index; duplicates have their own Find.
+- **The contact sheet shows pictures and videos only**, with a line saying how many other files the list has.
+- **One Done for all of Clean Up**, beside its tabs.
+- **Clearer empty screens:** "No files match" for a search that finds nothing, and "Reading your drives… 1,200 files
+  so far" instead of a blank list while drives are read.
+
 ## 0.1.40
 
 More fixes from a second review:

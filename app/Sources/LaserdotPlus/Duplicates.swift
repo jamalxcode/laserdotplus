@@ -287,7 +287,7 @@ struct DuplicatesView: View {
     var body: some View {
         VStack(spacing: 0) {
             ModeHeader(symbol: "square.on.square", title: L("dupes.title"), detail: model.placeTitle,
-                       done: { model.showDupes = false }) {
+                       done: nil) {
                 // The look as one choice; the two settings inside, for a mix.
                 Menu {
                     Picker(L("dupes.preset"), selection: $dupes.preset) {

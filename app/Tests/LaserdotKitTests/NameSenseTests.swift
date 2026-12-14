@@ -14,7 +14,7 @@ final class NameSenseTests: XCTestCase {
     }
 
     func testSuggestedNames() {
-        let rows = ["photo.taken": "2023-08-14 15:04", "photo.camera": "Apple iPhone 12 Pro", "video.resolution": "1920 × 1080",
+        let rows = ["photo.taken": "14/08/23 15:04", "photo.camera": "Apple iPhone 12 Pro", "video.resolution": "1920 × 1080",
                     "general.duration": "0:42"]
         XCTAssertEqual(NameSense.suggest(name: "VID_0001.mp4", kind: "video", rows: rows),
                        "2023-08-14 Apple iPhone 12 Pro 1080p 0m42s.mp4")

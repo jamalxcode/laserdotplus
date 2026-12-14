@@ -565,3 +565,17 @@ line of words; the self-test waits for the window to draw, types only after the 
 each main screenshot's list holds the files found. Not chosen yet: 1 (What Is This? with no suggestion), 2 (the side
 panel's dashes), 6 (empty states), 8 (documents in the contact sheet), 9 (one Done for Clean Up).
 
+## 58. A third review (0.1.41)
+
+The owner: "review the app again and critique it". From 0.1.40's screenshots the critique listed twelve points: the
+folder view put a raw `in:"/var/…"` path in the search box, and its summary said "7 files in 0 folders" over an
+unlabelled date; Space showed "/private/var/f…/fixtures" and no drive; with several files selected the bottom bar
+repeated the side panel; four different date styles; the tray's "(1 to the Trash, 0 to move)" wrapped and "Apply…"
+was vague; Clean Up and Review looked disabled next to Ranges; the "place" screenshot was the What Is This? screen;
+the Common sheet's fact names were grey; What Is This? offered Rename All with nothing to suggest; the side panel's
+free space was dashes until Look, which also started a duplicates scan; the contact sheet mixed in documents and
+each Clean Up list had its own Done; empty screens said "No files here yet." for a search and nothing while drives
+were read.
+
+The owner: "do 1 2 3 4 ( ddmmyy 24 hours time) 5 6 7 8 9 10 11 12". All twelve were done; dates are "14/12/26 06:25"
+everywhere, "Today 06:25" for today (search words keep 2026-12-14, and suggested names keep a sortable 2023-08-14).
