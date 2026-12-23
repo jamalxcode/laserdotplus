@@ -67,10 +67,21 @@ func VolumeAt(mount string) (Volume, error) {
 		TotalBytes:   st.total,
 		FreeBytes:    st.free,
 		Dev:          devOf(info),
-		UUID:         volumeUUID(mount),
+		UUID:         mountUUID(mount, info),
 		StableInodes: stable,
 		Hidden:       st.hidden || strings.HasPrefix(name, ".") || systemVolume(name, st.device),
 	}, nil
+}
+
+// mountUUID is the UUID of the volume mounted at mount — only if a volume is
+// mounted there: a plain folder would get the UUID of the disk it is on,
+// shared by every folder on that disk.
+func mountUUID(mount string, info os.FileInfo) string {
+	parent, err := os.Stat(filepath.Dir(mount))
+	if err != nil || filepath.Dir(mount) == mount || devOf(parent) == devOf(info) {
+		return ""
+	}
+	return volumeUUID(mount)
 }
 
 // systemVolume: a volume of the startup disk's own container that macOS
