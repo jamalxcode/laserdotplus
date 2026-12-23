@@ -91,9 +91,9 @@ jobs:
     # Which Mac: the owner's own (repository variable MAC_RUNNER, e.g.
     # ["self-hosted","macOS","ARM64"]) for pushes when set — no queue, warm
     # caches; never for pull requests (anyone's code must not run on it).
-    # Otherwise GitHub's: macos-latest first, and macos-15 when a retry starts
-    # it again (a second pool, for when the first gives no Mac).
-    runs-on: ${{ fromJSON((github.event_name == 'push' && vars.MAC_RUNNER) || (github.run_attempt > 1 && '"macos-15"') || '"macos-latest"') }}
+    # Otherwise GitHub's macos-latest, retries included: macos-15 was tried as a
+    # second pool and gave no Mac sooner, and its screen fails the self-test.
+    runs-on: ${{ fromJSON((github.event_name == 'push' && vars.MAC_RUNNER) || '"macos-latest"') }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4

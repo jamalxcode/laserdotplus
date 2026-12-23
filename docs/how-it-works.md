@@ -213,7 +213,8 @@
   owner's Mac, and is the fastest way when the owner is at it (no queue for a Mac; `--quick` skips the slow checks).
 - **CI speed (0.1.43's follow-up):** one Mac per commit — the engine's macOS tests run at the start of the app job
   (`test` is Linux only). `watchdog` cancels a run whose app job waited 8 minutes for a Mac; `retry.yml` starts it
-  again at once, and a retried app job asks for `macos-15` instead of `macos-latest` (another pool). The app job
+  again at once, on `macos-latest` again (`macos-15` was tried as a second pool on 2026-12-23: no Mac came sooner, and
+  the self-test fails on its smaller screen, which draws 6 rows). The app job
   keeps `app/.build` in the Actions cache (Go's is kept by `setup-go`). `ship.yml`: a branch commit with
   `Ship-when-green: yes` in its message is fast-forwarded to main when its CI passes and released (`release.yml`
   started by `workflow_dispatch`, since a push with the workflow token starts no CI). Documents-only pushes already
