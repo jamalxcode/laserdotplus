@@ -90,13 +90,15 @@ func (c *packageSizes) put(path string, modTime int64, bytes uint64) {
 }
 
 // measurePackage sums the files inside a package (false: the deadline came
-// first).
+// first, or a part of it could not be read: the total is then only what
+// could, and is not remembered).
 func measurePackage(path string, deadline time.Time) (uint64, bool) {
 	var total uint64
 	stopped := false
 	filepath.WalkDir(path, func(_ string, d fs.DirEntry, err error) error {
 		if err != nil {
-			return nil // unreadable: skipped
+			stopped = true // unreadable: skipped, and the total says "at least"
+			return nil
 		}
 		if time.Now().After(deadline) {
 			stopped = true
@@ -105,6 +107,8 @@ func measurePackage(path string, deadline time.Time) (uint64, bool) {
 		if d.Type().IsRegular() {
 			if info, err := d.Info(); err == nil {
 				total += uint64(info.Size())
+			} else {
+				stopped = true
 			}
 		}
 		return nil

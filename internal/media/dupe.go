@@ -16,6 +16,7 @@ package media
 
 import (
 	"bytes"
+	"context"
 	"crypto/sha256"
 	"encoding/binary"
 	"errors"
@@ -87,7 +88,14 @@ func QuickHash(path string, size uint64) ([32]byte, error) {
 func QuickIsFull(size uint64) bool { return size <= 3*Window }
 
 // FullHash is SHA-256 of the whole file (to confirm an exact match).
-func FullHash(path string) ([32]byte, error) {
+func FullHash(path string) ([32]byte, error) { return FullHashStop(path, nil) }
+
+// ErrStopped: the read was stopped before the end.
+var ErrStopped = errors.New("stopped")
+
+// FullHashStop is FullHash, giving up (ErrStopped) as soon as stop says so:
+// a big file on a slow drive takes minutes, and Stop must not wait for it.
+func FullHashStop(path string, stop func() bool) ([32]byte, error) {
 	var sum [32]byte
 	f, err := os.Open(path)
 	if err != nil {
@@ -95,8 +103,19 @@ func FullHash(path string) ([32]byte, error) {
 	}
 	defer f.Close()
 	h := sha256.New()
-	if _, err := io.Copy(h, f); err != nil {
-		return sum, err
+	buf := make([]byte, 4<<20)
+	for {
+		if stop != nil && stop() {
+			return sum, ErrStopped
+		}
+		n, err := f.Read(buf)
+		h.Write(buf[:n])
+		if err == io.EOF {
+			break
+		}
+		if err != nil {
+			return sum, err
+		}
 	}
 	copy(sum[:], h.Sum(nil))
 	return sum, nil
@@ -436,6 +455,12 @@ func VideoBackend() string {
 
 // VideoFrames are the frames at VideoPositions of a video durationMS long.
 func VideoFrames(path string, durationMS uint64) ([]Gray, error) {
+	return VideoFramesContext(context.Background(), path, durationMS)
+}
+
+// VideoFramesContext is VideoFrames; ffmpeg is ended when ctx is (a video
+// that takes too long, or Stop), not left running.
+func VideoFramesContext(ctx context.Context, path string, durationMS uint64) ([]Gray, error) {
 	if durationMS == 0 {
 		return nil, errors.New("unknown duration")
 	}
@@ -445,7 +470,7 @@ func VideoFrames(path string, durationMS uint64) ([]Gray, error) {
 	}
 	var out []Gray
 	for _, p := range VideoPositions {
-		g, err := ffmpegFrame(exe, path, float64(durationMS)/1000*p)
+		g, err := ffmpegFrame(ctx, exe, path, float64(durationMS)/1000*p)
 		if err != nil {
 			return nil, err
 		}
@@ -462,9 +487,12 @@ func isFile(p string) bool {
 // ffmpegPath is ffmpeg, found the same way as for Tier 2 (see Tool).
 func ffmpegPath() string { return Tool("ffmpeg") }
 
-func ffmpegFrame(exe, path string, secs float64) (Gray, error) {
+func ffmpegFrame(ctx context.Context, exe, path string, secs float64) (Gray, error) {
 	var g Gray
-	cmd := exec.Command(exe, "-nostdin", "-hide_banner", "-loglevel", "error",
+	if err := ctx.Err(); err != nil {
+		return g, err
+	}
+	cmd := exec.CommandContext(ctx, exe, "-nostdin", "-hide_banner", "-loglevel", "error",
 		"-ss", strconv.FormatFloat(secs, 'f', 3, 64), "-i", path,
 		"-frames:v", "1", "-vf", "scale=32:32:flags=area,format=gray", "-f", "rawvideo", "pipe:1")
 	var stdout, stderr bytes.Buffer

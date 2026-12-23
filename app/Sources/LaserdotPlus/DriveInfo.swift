@@ -118,8 +118,9 @@ struct DriveInfoView: View {
                     Text(s.exists
                          ? String(format: L("protect.status"), countText(Int(s.files), "file"), dateText(s.savedAt))
                            + (s.unlisted > 0 ? " " + String(format: L("protect.unlisted"), countText(Int(s.unlisted), "file")) : "")
-                         : L("protect.none"))
+                         : s.damaged ? L("protect.damagedList") : L("protect.none"))
                         .font(.callout)
+                        .foregroundStyle(s.damaged ? Color.orange : Color.primary)
                 }
                 if check.running {
                     HStack(spacing: 10) {

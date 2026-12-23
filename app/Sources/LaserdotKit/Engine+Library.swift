@@ -82,7 +82,7 @@ extension Engine {
             files: g.members.map {
                 DuplicateFile(
                     path: $0.path, size: $0.size, modified: $0.modified, volume: $0.volume,
-                    summary: $0.summary, keep: $0.keep, bpp: $0.bpp, timed: $0.durationMs != nil)
+                    summary: $0.summary, keep: $0.keep, bpp: $0.bpp, timed: $0.durationMs != nil, inode: $0.inode)
             },
             reclaimable: g.reclaimable)
     }
@@ -126,9 +126,11 @@ extension Engine {
     /// batches (each request stays small, and the window can show progress).
     public static let cleanupBatch = 500
 
-    /// Dry run: what would move (`folder` = `nil`: to the Trash). `progress`
-    /// gets files checked so far and in all.
-    public func cleanupPreview(sets: [CleanupSet], folder: String?,
+    /// Dry run: what would move (`folder` = `nil`: to the Trash). `check`:
+    /// how exact copies are compared with the kept copy — "quick" (start,
+    /// middle and end) or "full" (every byte, right before they move).
+    /// `progress` gets files checked so far and in all.
+    public func cleanupPreview(sets: [CleanupSet], folder: String?, check: String? = nil,
                                progress: ((Int, Int) -> Void)? = nil) throws -> CleanupPreview {
         var out = CleanupPreview(files: 0, bytes: 0, skipped: [])
         let total = sets.reduce(0) { $0 + $1.remove.count }
@@ -136,7 +138,7 @@ extension Engine {
         let line = longJobConnection()
         for start in stride(from: 0, to: sets.count, by: Self.cleanupBatch) {
             let batch = Array(sets[start..<min(sets.count, start + Self.cleanupBatch)])
-            let p = try longCall(line, .cleanupPlan(request: cleanupRequest(batch, folder)), as: Wire.CleanupPlan.self)
+            let p = try longCall(line, .cleanupPlan(request: cleanupRequest(batch, folder, check)), as: Wire.CleanupPlan.self)
             out.files += p.moves.count
             out.bytes += p.bytes
             out.skipped += p.skipped
@@ -170,10 +172,13 @@ extension Engine {
         }
     }
 
-    private func cleanupRequest(_ sets: [CleanupSet], _ folder: String?) -> Wire.CleanupRequest {
-        let item = { (f: DuplicateFile) in Wire.CleanupItem(path: f.path, size: f.size, modified: f.modified) }
+    private func cleanupRequest(_ sets: [CleanupSet], _ folder: String?, _ check: String?) -> Wire.CleanupRequest {
+        let item = { (f: DuplicateFile) in
+            Wire.CleanupItem(path: f.path, size: f.size, modified: f.modified, inode: f.inode == 0 ? nil : f.inode)
+        }
         return Wire.CleanupRequest(
-            groups: sets.map { Wire.CleanupGroup(keep: $0.keep.map(item), remove: $0.remove.map(item)) },
-            dest: folder.map { Wire.CleanupDest.folder($0) } ?? Wire.CleanupDest.trash)
+            groups: sets.map { Wire.CleanupGroup(keep: $0.keep.map(item), remove: $0.remove.map(item), exact: $0.exact ? true : nil) },
+            dest: folder.map { Wire.CleanupDest.folder($0) } ?? Wire.CleanupDest.trash,
+            check: check)
     }
 }

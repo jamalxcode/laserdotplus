@@ -2,6 +2,7 @@ package core
 
 import (
 	"cmp"
+	"context"
 	"encoding/json"
 	"fmt"
 	"math"
@@ -73,9 +74,11 @@ const (
 
 // DupeMember is one copy.
 type DupeMember struct {
-	Path       string   `json:"path"`
-	Size       uint64   `json:"size"`
-	Modified   int64    `json:"modified"`
+	Path     string `json:"path"`
+	Size     uint64 `json:"size"`
+	Modified int64  `json:"modified"`
+	// Inode: which file this was, so a cleanup can tell it was replaced.
+	Inode      uint64   `json:"inode,omitempty"`
 	Volume     *string  `json:"volume"`
 	Width      *uint32  `json:"width"`
 	Height     *uint32  `json:"height"`
@@ -197,6 +200,57 @@ func (s sets) union(a, b int) {
 	}
 }
 
+// maxCrossChecks bounds the pairs compared before two groups of similar
+// files join; past it they stay apart (the safe side).
+const maxCrossChecks = 250_000
+
+// joinClose joins the groups of a and b only if every file of one is close
+// to every file of the other. Similarity is not transitive: A like B and B
+// like C does not make A like C, and a group must not offer C to remove as
+// a copy of A. pairs are joined closest first, so the tightest groups form.
+func joinClose(s sets, n int, pairs [][2]int, close func(i, j int) bool) {
+	if len(pairs) == 0 {
+		return
+	}
+	members := map[int][]int{}
+	for i := 0; i < n; i++ {
+		r := s.find(i)
+		members[r] = append(members[r], i)
+	}
+	of := func(r int) []int { return members[r] }
+	for _, p := range pairs {
+		ra, rb := s.find(p[0]), s.find(p[1])
+		if ra == rb {
+			continue
+		}
+		ma, mb := of(ra), of(rb)
+		if len(ma)*len(mb) > maxCrossChecks {
+			continue
+		}
+		ok := true
+		for _, i := range ma {
+			for _, j := range mb {
+				if !close(i, j) {
+					ok = false
+					break
+				}
+			}
+			if !ok {
+				break
+			}
+		}
+		if !ok {
+			continue
+		}
+		s.union(ra, rb)
+		r := s.find(ra)
+		joined := append(append([]int{}, ma...), mb...)
+		delete(members, ra)
+		delete(members, rb)
+		members[r] = joined
+	}
+}
+
 // FindDuplicates scans for duplicates. Fingerprints are cached in this
 // Mac's index, so a second scan reads only what changed.
 func (ld *Laserdot) FindDuplicates(opts DupeOptions) (*DupeReport, error) {
@@ -268,11 +322,11 @@ func (ld *Laserdot) FindDuplicates(opts DupeOptions) (*DupeReport, error) {
 		publish()
 	}
 	if opts.Images && !stop() {
-		imagePass(cands, fps, s, opts, rep, run)
+		imagePass(cands, fps, s, exactRoot, opts, rep, run)
 		publish()
 	}
 	if opts.Videos && rep.VideoDecoder != nil && !stop() {
-		videoPass(cands, fps, s, videoEdge, opts, rep, run)
+		videoPass(cands, fps, s, exactRoot, videoEdge, opts, rep, run)
 	}
 	rep.Stopped = stop()
 	prog("saving", 0, 0)
@@ -487,8 +541,8 @@ func compute(cands []cand, fps []index.Fingerprint, which []int, rep *DupeReport
 		fps[i] = out[k].fp
 		if out[k].ok {
 			rep.BytesRead += out[k].read
-		} else {
-			rep.Unreadable++
+		} else if !run.stop() {
+			rep.Unreadable++ // (a read cut short by Stop is not the file's fault)
 		}
 		done++
 		run.prog(phase, done, total)
@@ -685,7 +739,9 @@ func exactPass(cands []cand, fps []index.Fingerprint, s sets, exactRoot []int, r
 		return cmp.Compare(a, b)
 	})
 	compute(cands, fps, needFull, rep, "full", run, func(c *cand, fp *index.Fingerprint) (uint64, bool) {
-		h, err := media.FullHash(c.path)
+		h, err := media.FullHashStop(c.path, func() bool {
+			return run.stop() || run.released != nil && run.released(c.path)
+		})
 		if err != nil {
 			return 0, false
 		}
@@ -713,7 +769,7 @@ func exactPass(cands []cand, fps []index.Fingerprint, s sets, exactRoot []int, r
 	}
 }
 
-func imagePass(cands []cand, fps []index.Fingerprint, s sets, opts DupeOptions, rep *DupeReport, run *dupeRun) {
+func imagePass(cands []cand, fps []index.Fingerprint, s sets, exactRoot []int, opts DupeOptions, rep *DupeReport, run *dupeRun) {
 	var imgs, need []int
 	for i, c := range cands {
 		if c.kind == media.Image && media.HashableImage(c.ext) {
@@ -742,9 +798,21 @@ func imagePass(cands []cand, fps []index.Fingerprint, s sets, opts DupeOptions, 
 			hashed = append(hashed, hashedImage{i, *fps[i].Image})
 		}
 	}
-	for _, p := range nearPairs(hashed, min(opts.ImageDistance, MaxImageDistance)) {
-		s.union(p[0], p[1])
-	}
+	maxD := min(opts.ImageDistance, MaxImageDistance)
+	pairs := nearPairs(hashed, maxD)
+	slices.SortStableFunc(pairs, func(a, b [2]int) int {
+		return cmp.Compare(media.Hamming(*fps[a[0]].Image, *fps[a[1]].Image), media.Hamming(*fps[b[0]].Image, *fps[b[1]].Image))
+	})
+	usable := func(i int) bool { return fps[i].Image != nil && fps[i].Flags&index.FPImageFlat == 0 }
+	joinClose(s, len(cands), pairs, func(i, j int) bool {
+		if exactRoot[i] >= 0 && exactRoot[i] == exactRoot[j] {
+			return true // the same bytes
+		}
+		if !usable(i) || !usable(j) {
+			return exactRoot[i] >= 0 || exactRoot[j] >= 0 // an exact copy of a member that was compared
+		}
+		return media.Hamming(*fps[i].Image, *fps[j].Image) <= maxD
+	})
 }
 
 type hashedImage struct {
@@ -835,7 +903,7 @@ func nearPairs(hashed []hashedImage, maxD int) [][2]int {
 	return pairs
 }
 
-func videoPass(cands []cand, fps []index.Fingerprint, s sets, videoEdge []bool, opts DupeOptions, rep *DupeReport, run *dupeRun) {
+func videoPass(cands []cand, fps []index.Fingerprint, s sets, exactRoot []int, videoEdge []bool, opts DupeOptions, rep *DupeReport, run *dupeRun) {
 	dur := func(i int) uint64 { return uint64(cands[i].quality.DurationMS) }
 	var vids []int
 	for i, c := range cands {
@@ -844,29 +912,55 @@ func videoPass(cands []cand, fps []index.Fingerprint, s sets, videoEdge []bool, 
 		}
 	}
 	slices.SortStableFunc(vids, func(a, b int) int { return cmp.Compare(dur(a), dur(b)) })
-	var pairs [][2]int
-	for n, a := range vids {
-		for _, b := range vids[n+1:] {
-			if dur(b)-dur(a) > opts.DurationToleranceMS {
-				break
+	// Every pair close in length, walked twice instead of listed: thousands
+	// of videos of the same length make millions of pairs, which must not
+	// all be held at once.
+	eachPair := func(f func(a, b int)) {
+		for n, a := range vids {
+			for _, b := range vids[n+1:] {
+				if dur(b)-dur(a) > opts.DurationToleranceMS {
+					break
+				}
+				f(a, b)
 			}
-			pairs = append(pairs, [2]int{a, b})
 		}
 	}
-	var need []int
-	for _, p := range pairs {
-		for _, i := range p {
+	wanted := make([]bool, len(cands))
+	eachPair(func(a, b int) {
+		for _, i := range [2]int{a, b} {
 			if fps[i].Frames == nil && fps[i].Flags&index.FPVideoFailed == 0 {
-				need = append(need, i)
+				wanted[i] = true
 			}
 		}
+	})
+	var need []int
+	for i, w := range wanted {
+		if w {
+			need = append(need, i)
+		}
 	}
-	slices.Sort(need)
-	need = slices.Compact(need)
 	compute(cands, fps, need, rep, "videos", run, func(c *cand, fp *index.Fingerprint) (uint64, bool) {
-		frames, err := media.VideoFrames(c.path, uint64(c.quality.DurationMS))
+		// ffmpeg ends with the time a video may take (computeOne gives up on
+		// it then) or with Stop, rather than running on after.
+		ctx, cancel := context.WithTimeout(context.Background(), fileLimit["videos"])
+		defer cancel()
+		go func() {
+			for ctx.Err() == nil {
+				if run.stop() {
+					cancel()
+					return
+				}
+				select {
+				case <-ctx.Done():
+				case <-time.After(250 * time.Millisecond):
+				}
+			}
+		}()
+		frames, err := media.VideoFramesContext(ctx, c.path, uint64(c.quality.DurationMS))
 		if err != nil {
-			fp.Flags |= index.FPVideoFailed
+			if !run.stop() { // stopped: read again next time, not marked unreadable
+				fp.Flags |= index.FPVideoFailed
+			}
 			return 0, false
 		}
 		var h [3]uint64
@@ -880,10 +974,41 @@ func videoPass(cands []cand, fps []index.Fingerprint, s sets, videoEdge []bool, 
 		fp.Frames, fp.Flat = &h, flat
 		return 0, true
 	})
+	match := func(i, j int) bool {
+		a, b := fps[i], fps[j]
+		return a.Frames != nil && b.Frames != nil && framesMatch(*a.Frames, a.Flat, *b.Frames, b.Flat, opts.VideoDistance)
+	}
+	type scored struct {
+		p [2]int
+		d int
+	}
+	var matched []scored // only the matches are held: far fewer than the pairs
+	eachPair(func(i, j int) {
+		if match(i, j) {
+			a, b := *fps[i].Frames, *fps[j].Frames
+			matched = append(matched, scored{[2]int{i, j}, media.Hamming(a[0], b[0]) + media.Hamming(a[1], b[1]) + media.Hamming(a[2], b[2])})
+		}
+	})
+	slices.SortStableFunc(matched, func(a, b scored) int { return cmp.Compare(a.d, b.d) })
+	pairs := make([][2]int, len(matched))
+	for k, m := range matched {
+		pairs[k] = m.p
+	}
+	joinClose(s, len(cands), pairs, func(i, j int) bool {
+		if exactRoot[i] >= 0 && exactRoot[i] == exactRoot[j] {
+			return true
+		}
+		if fps[i].Frames == nil || fps[j].Frames == nil {
+			return exactRoot[i] >= 0 || exactRoot[j] >= 0
+		}
+		dur := func(k int) uint64 { return uint64(cands[k].quality.DurationMS) }
+		if max(dur(i), dur(j))-min(dur(i), dur(j)) > opts.DurationToleranceMS {
+			return false
+		}
+		return match(i, j)
+	})
 	for _, p := range pairs {
-		a, b := fps[p[0]], fps[p[1]]
-		if a.Frames != nil && b.Frames != nil && framesMatch(*a.Frames, a.Flat, *b.Frames, b.Flat, opts.VideoDistance) {
-			s.union(p[0], p[1])
+		if s.find(p[0]) == s.find(p[1]) {
 			videoEdge[p[0]], videoEdge[p[1]] = true, true
 		}
 	}
@@ -908,7 +1033,7 @@ func framesMatch(a [3]uint64, af uint8, b [3]uint64, bf uint8, maxD int) bool {
 
 func member(c *cand) DupeMember {
 	q := c.quality
-	m := DupeMember{Path: c.path, Size: c.size, Modified: c.mtime, Volume: c.volume, HDR: q.HDR}
+	m := DupeMember{Path: c.path, Size: c.size, Modified: c.mtime, Inode: c.inode, Volume: c.volume, HDR: q.HDR}
 	var parts []string
 	if c.hasDims {
 		w, h := c.w, c.h

@@ -70,7 +70,6 @@ extension LibraryModel {
     /// in the background, so hundreds don't freeze the window; one ⌘Z each.
     func trashSelected(_ hits: [Hit], undo: UndoManager?) {
         guard !hits.isEmpty else { return }
-        if hits.count == 1 { return trash(hits, undo: undo) }
         trashInBackground(hits.map(\.path), undo: undo) { _, _ in }
     }
 
@@ -79,45 +78,28 @@ extension LibraryModel {
         trashPaths(hits.map(\.path), undo: undo)
     }
 
+    /// Even one file goes off the main thread: a drive that stops answering
+    /// must not freeze the window (the review).
     func trashPaths(_ paths: [String], undo: UndoManager?) {
-        guard !paths.isEmpty else { return }
-        var moved: [(from: URL, to: URL)] = []
-        var failed = 0
-        for path in paths {
-            let url = URL(fileURLWithPath: path)
-            var out: NSURL?
-            do {
-                try FileManager.default.trashItem(at: url, resultingItemURL: &out)
-                if let to = out as URL? { moved.append((url, to)) }
-            } catch {
-                failed += 1
-            }
-        }
-        let gone = Set(moved.map(\.from.path))
-        results.removeAll { gone.contains($0.path) }
-        selection.subtract(gone)
-        noteGone(gone)
-        total -= UInt64(min(UInt64(gone.count), total))
-        if failed == 0 {
-            notice = String(format: L("notice.trashed"), moved.count)
-        } else {
-            trouble = String(format: L("notice.trashedSome"), moved.count, failed)
-        }
-        undo?.registerUndo(withTarget: self) { model in model.restore(moved, undo: undo) }
-        undo?.setActionName(L("action.trash"))
-        tellEngine(moved.map(\.from))
-        DriveHistory.noteCleanup(trashed: moved.map(\.to))
+        trashInBackground(paths, undo: undo) { _, _ in }
     }
 
     /// Many files to the Trash (duplicates) off the main thread — a drive
     /// may be slow — with macOS's own Trash call, undoable like `trashPaths`.
     /// `done` gets the paths that went and how many could not.
-    func trashInBackground(_ paths: [String], undo: UndoManager?, done: @escaping (Set<String>, Int) -> Void) {
+    /// `expect`: duplicates as the scan saw them — each is looked at again
+    /// right before it moves, and one changed or replaced since stays.
+    func trashInBackground(_ paths: [String], undo: UndoManager?, expect: [String: DuplicateFile] = [:],
+                           done: @escaping (Set<String>, Int) -> Void) {
         guard !paths.isEmpty else { return done([], 0) }
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             var moved: [(from: URL, to: URL)] = []
             var failed = 0
             for path in paths {
+                if let e = expect[path], !Self.stillAsScanned(path, e) {
+                    failed += 1
+                    continue
+                }
                 let url = URL(fileURLWithPath: path)
                 var out: NSURL?
                 if (try? FileManager.default.trashItem(at: url, resultingItemURL: &out)) != nil, let to = out as URL? {
@@ -154,15 +136,47 @@ extension LibraryModel {
         }
     }
 
+    /// The file is the one the scan saw: same size, date and inode (lstat,
+    /// so a link put in its place is not followed).
+    static func stillAsScanned(_ path: String, _ f: DuplicateFile) -> Bool {
+        var st = stat()
+        guard lstat(path, &st) == 0, (st.st_mode & 0o170000) == 0o100000 else { return false }
+        return UInt64(st.st_size) == f.size && Int64(st.st_mtimespec.tv_sec) == f.modified
+            && (f.inode == 0 || UInt64(st.st_ino) == f.inode)
+    }
+
+    /// Undo: back where they were, off the main thread. What could not go
+    /// back (its place taken, its drive gone) is named, not passed over.
     func restore(_ moved: [(from: URL, to: URL)], undo: UndoManager?) {
-        var back: [(from: URL, to: URL)] = []
-        for m in moved where (try? FileManager.default.moveItem(at: m.to, to: m.from)) != nil {
-            back.append(m)
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            var back: [(from: URL, to: URL)] = []
+            var stuck: [(name: String, why: String)] = []
+            for m in moved {
+                do {
+                    try FileManager.default.moveItem(at: m.to, to: m.from)
+                    back.append(m)
+                } catch {
+                    let why = FileManager.default.fileExists(atPath: m.from.path) ? L("notice.restore.taken")
+                        : FileManager.default.fileExists(atPath: m.to.path) ? L("notice.restore.cannot") : L("notice.restore.gone")
+                    stuck.append((m.from.lastPathComponent, why))
+                }
+            }
+            DispatchQueue.main.async {
+                guard let self else { return }
+                if stuck.isEmpty {
+                    self.notice = String(format: L("notice.restored"), back.count)
+                } else {
+                    let names = stuck.prefix(3).map { "\($0.name) (\($0.why))" }.joined(separator: ", ")
+                        + (stuck.count > 3 ? String(format: L("notice.andMore"), stuck.count - 3) : "")
+                    self.trouble = String(format: L("notice.restoredSome"), back.count, stuck.count, names)
+                }
+                if !back.isEmpty {
+                    undo?.registerUndo(withTarget: self) { model in model.trashPaths(back.map(\.from.path), undo: undo) }
+                }
+                self.tellEngine(back.map(\.from))
+                self.schedule(now: true, keepSelection: true)
+            }
         }
-        notice = String(format: L("notice.restored"), back.count)
-        undo?.registerUndo(withTarget: self) { model in model.trashPaths(back.map(\.from.path), undo: undo) }
-        tellEngine(back.map(\.from))
-        schedule(now: true, keepSelection: true)
     }
 
     // MARK: the clean-up tray
@@ -222,12 +236,15 @@ extension LibraryModel {
             folder = url
         }
         // Off the main thread (a tray of thousands must not freeze the
-        // window); each part is undone on its own (Edit ▸ Undo twice).
-        clearTray()
-        trashInBackground(toTrash, undo: undo) { [weak self] _, _ in
-            if let folder, let self, !toMove.isEmpty { self.moveInBackground(toMove, to: folder, undo: undo) }
+        // window); each part is undone on its own (Edit ▸ Undo twice). What
+        // went leaves the tray; what could not stays in it, to try again.
+        trashInBackground(toTrash, undo: undo) { [weak self] gone, _ in
+            guard let self else { return }
+            self.unmark(Array(gone))
+            if let folder, !toMove.isEmpty {
+                self.moveInBackground(toMove, to: folder, undo: undo) { moved in self.unmark(Array(moved)) }
+            }
         }
-        if toTrash.isEmpty, let folder { moveInBackground(toMove, to: folder, undo: undo) }
     }
 
     /// Move files into a folder off the main thread (a move to another drive
@@ -241,8 +258,9 @@ extension LibraryModel {
     }
     func stopMoving() { stopMove = true }
 
-    func moveInBackground(_ paths: [String], to folder: URL, undo: UndoManager?) {
-        guard moving == nil else { return }
+    /// `then` gets the paths that moved.
+    func moveInBackground(_ paths: [String], to folder: URL, undo: UndoManager?, then: ((Set<String>) -> Void)? = nil) {
+        guard moving == nil else { then?([]); return }
         let dest = placeName(folder.path)
         moving = Moving(done: 0, total: paths.count, to: dest)
         stopMove = false
@@ -303,6 +321,7 @@ extension LibraryModel {
                     undo?.setActionName(L("drive.moveHere.button"))
                 }
                 self.tellEngine(moved.flatMap { [$0.from, $0.to] })
+                then?(gone)
             }
         }
     }

@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"sync"
@@ -53,6 +54,9 @@ type ChecksumStatus struct {
 	SavedAt int64  `json:"saved_at"`
 	// Unlisted: files on the drive not in the list yet (new since).
 	Unlisted uint64 `json:"unlisted"`
+	// Damaged: there is a list, but it cannot be read (Exists is false). A
+	// new save keeps the damaged one aside (checksums.bin.damaged).
+	Damaged bool `json:"damaged,omitempty"`
 }
 
 // ChecksumReport: the outcome of a save or a check.
@@ -70,7 +74,13 @@ type checksumState struct {
 	mu   sync.Mutex
 	prog ChecksumProgress
 	stop atomic.Bool
+	// busy: a save or check is running. One at a time: they share the
+	// progress and Stop, so a second would show over the first and stop it.
+	busy atomic.Bool
 }
+
+// ErrChecksumsBusy: a save or check is already running.
+var ErrChecksumsBusy = errors.New("checksums are being saved or checked already: wait for it to end, or stop it")
 
 func checksumsPath(d *drive) string { return filepath.Join(d.dir, checksumsFile) }
 
@@ -200,8 +210,11 @@ func (ld *Laserdot) ChecksumStatus(mount string) (ChecksumStatus, error) {
 		return ChecksumStatus{}, err
 	}
 	m, saved, err := loadChecksums(checksumsPath(d))
+	if errors.Is(err, fs.ErrNotExist) {
+		return ChecksumStatus{}, nil // none yet
+	}
 	if err != nil {
-		return ChecksumStatus{}, nil // none yet (or unreadable: saving makes a new one)
+		return ChecksumStatus{Damaged: true}, nil // there is one, but it is damaged: said, not hidden
 	}
 	st := ChecksumStatus{Exists: true, Files: uint64(len(m)), SavedAt: saved}
 	for rel, f := range ld.driveFiles(d) {
@@ -219,9 +232,20 @@ func (ld *Laserdot) SaveChecksums(mount string) (ChecksumReport, error) {
 	if err != nil {
 		return ChecksumReport{}, err
 	}
+	if !ld.ck.busy.CompareAndSwap(false, true) {
+		return ChecksumReport{}, ErrChecksumsBusy
+	}
+	defer ld.ck.busy.Store(false)
 	start := time.Now()
 	path := checksumsPath(d)
-	old, _, _ := loadChecksums(path)
+	old, _, err := loadChecksums(path)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		// A damaged list is kept aside, not written over: it is still the
+		// only record of what the files were.
+		if err := os.Rename(path, path+".damaged"); err != nil {
+			return ChecksumReport{}, fmt.Errorf("the checksum list is damaged and could not be kept aside: %v", err)
+		}
+	}
 	files := ld.driveFiles(d)
 	list := map[string]checksumEntry{}
 	var todo []string
@@ -273,6 +297,10 @@ func (ld *Laserdot) CheckChecksums(mount string) (ChecksumReport, error) {
 	if err != nil {
 		return ChecksumReport{}, err
 	}
+	if !ld.ck.busy.CompareAndSwap(false, true) {
+		return ChecksumReport{}, ErrChecksumsBusy
+	}
+	defer ld.ck.busy.Store(false)
 	start := time.Now()
 	list, _, err := loadChecksums(checksumsPath(d))
 	if err != nil {

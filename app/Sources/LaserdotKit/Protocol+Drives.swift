@@ -85,6 +85,8 @@ extension Wire {
         public var size: UInt64
         /// Unix seconds.
         public var modified: Int64
+        /// Which file it was (0: not given), so a cleanup can tell it was replaced.
+        public var inode: UInt64
         public var volume: String?
         public var width: UInt32?
         public var height: UInt32?
@@ -99,7 +101,7 @@ extension Wire {
         public var summary: String
 
         enum CodingKeys: String, CodingKey {
-            case path, size, modified, volume, width, height, hdr, bpp, channels, bitrate,
+            case path, size, modified, inode, volume, width, height, hdr, bpp, channels, bitrate,
                  durationMs = "duration_ms", keep, summary
         }
 
@@ -108,6 +110,7 @@ extension Wire {
             path = try c.decode(String.self, forKey: .path)
             size = try c.value(.size, or: 0)
             modified = try c.value(.modified, or: 0)
+            inode = try c.value(.inode, or: 0)
             volume = try c.decodeIfPresent(String.self, forKey: .volume)
             width = try c.decodeIfPresent(UInt32.self, forKey: .width)
             height = try c.decodeIfPresent(UInt32.self, forKey: .height)
@@ -176,11 +179,14 @@ extension Wire {
         public var size: UInt64
         /// Unix seconds.
         public var modified: Int64
+        /// The file the scan saw (nil: not known): one put in its place since is left alone.
+        public var inode: UInt64?
 
-        public init(path: String, size: UInt64, modified: Int64) {
+        public init(path: String, size: UInt64, modified: Int64, inode: UInt64? = nil) {
             self.path = path
             self.size = size
             self.modified = modified
+            self.inode = inode
         }
     }
 
@@ -188,10 +194,13 @@ extension Wire {
         /// At least one; never touched.
         public var keep: [CleanupItem]
         public var remove: [CleanupItem]
+        /// The same bytes (an exact group): each copy let go is compared with a kept one.
+        public var exact: Bool?
 
-        public init(keep: [CleanupItem], remove: [CleanupItem]) {
+        public init(keep: [CleanupItem], remove: [CleanupItem], exact: Bool? = nil) {
             self.keep = keep
             self.remove = remove
+            self.exact = exact
         }
     }
 
@@ -226,10 +235,13 @@ extension Wire {
     public struct CleanupRequest: Codable, Sendable {
         public var groups: [CleanupGroup]
         public var dest: CleanupDest
+        /// For exact groups: "quick" (start, middle, end) or "full" (every byte).
+        public var check: String?
 
-        public init(groups: [CleanupGroup], dest: CleanupDest) {
+        public init(groups: [CleanupGroup], dest: CleanupDest, check: String? = nil) {
             self.groups = groups
             self.dest = dest
+            self.check = check
         }
     }
 

@@ -535,7 +535,7 @@ func recommended(r *DupeReport, dest CleanupDest) CleanupRequest {
 	for _, g := range r.Groups {
 		var cg CleanupGroup
 		for _, m := range g.Members {
-			it := CleanupItem{m.Path, m.Size, m.Modified}
+			it := CleanupItem{Path: m.Path, Size: m.Size, Modified: m.Modified, Inode: m.Inode}
 			if m.Keep {
 				cg.Keep = append(cg.Keep, it)
 			} else {

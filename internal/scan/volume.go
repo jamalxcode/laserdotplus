@@ -28,6 +28,8 @@ type Volume struct {
 	FreeBytes  uint64
 	// Dev is the device number of the mount point.
 	Dev uint64
+	// UUID: the volume's own identifier (macOS; "" when it has none).
+	UUID string
 	// StableInodes: inode numbers survive remounts. FAT and exFAT synthesize
 	// them per mount, so they cannot identify files across mounts.
 	StableInodes bool
@@ -65,6 +67,7 @@ func VolumeAt(mount string) (Volume, error) {
 		TotalBytes:   st.total,
 		FreeBytes:    st.free,
 		Dev:          devOf(info),
+		UUID:         volumeUUID(mount),
 		StableInodes: stable,
 		Hidden:       st.hidden || strings.HasPrefix(name, ".") || systemVolume(name, st.device),
 	}, nil

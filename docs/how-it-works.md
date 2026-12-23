@@ -132,6 +132,26 @@
   `https://www.google.com/maps?q=<lat>,<lon>` (`mapURL`) with the app that opens web pages (`urlForApplication(toOpen:
   .html)`), so a Maps app is passed over. The app makes no request itself. The self-test gives `beach trip.jpg` a
   place (`app/scripts/add-gps.py`, an Exif GPS block) and checks the short place and the address.
+- **0.1.43 (a code review's fixes):** cleanup (`cleanup.go`): `CleanupItem.Inode` (from `DupeMember.inode`) — a file
+  replaced since the scan is skipped; `CleanupGroup.Exact` + `CleanupRequest.Check`: the preview compares each exact
+  copy with the first kept copy by `QuickHash`, the check after the answer byte for byte (`sameContent`), so a stale
+  remembered fingerprint can't pass; then `trashInBackground(expect:)` lstat-checks size, date and inode right before
+  each `trashItem`. `DupesModel.take` is used at the end of a scan too (choices and the protected folder survive);
+  `moveToTrash` never lets a protected file go. Similar groups: `joinClose` joins two groups only when every pair across
+  is within the distance (closest pairs first, at most 250,000 checks), for pictures and videos; video pairs are walked
+  (`eachPair`), not listed. Exact hashing stops on Stop (`FullHashStop`); ffmpeg runs under a context ended at the
+  video time limit or Stop (a stopped video is not marked unreadable). Drives: an off-drive index is keyed by the
+  volume UUID (`getattrlist` `ATTR_VOL_UUID`, `voluuid_darwin.go`) when there is one; `drive.dev`/`uuid` make
+  `SyncDrives` detach a drive whose mount now holds another volume; `openDriveDB` refuses an encrypted index whose
+  header is damaged; `PurgeOffDriveIndexes` deletes `work-*.db*` not held by an attached drive. Checksums: `ChecksumStatus.damaged`,
+  a save renames a damaged list to `checksums.bin.damaged`, one job at a time (`ErrChecksumsBusy`). Watcher: after a
+  failed apply the event ID is not saved until a full refresh succeeds; `ApplyChanges` applies every drive and joins
+  the errors. Daemon: the per-connection watcher ends with the connection. `measurePackage`: an unreadable part makes
+  the size partial (not cached). App: Undo (`restore`) runs off the main thread and names what could not go back;
+  the tray keeps what did not move; one file's Trash and the "gone lately" look run off the main thread; auto-indexing
+  retries after 5 minutes; `SavedViews.load` writes nothing until the new place's views are read; the history says
+  "moved to the Trash". Updater: `finish()` removes the temporary folder on every exit; an old copy the Trash refused
+  is set aside next to the app and put back if the new one can't go in. Tests: `internal/core/review4_test.go`.
 - **Odd Ones Out** (`odd`, Clean Up tab `OddView`): per folder of at least 6 files — a picture, video, song, archive or
   app among a folder where 85% are another kind; a video whose resolution differs from the one 80% of 5 or more
   videos share; a file over 100 KB twenty times bigger or smaller than the folder's middle size. Sorted by folder.

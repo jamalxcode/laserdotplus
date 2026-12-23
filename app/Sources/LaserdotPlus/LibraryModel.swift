@@ -281,10 +281,11 @@ final class LibraryModel: ObservableObject {
     }
 
     /// The hits without files that went away (checked on disk only for
-    /// those, a handful).
-    private func withoutGone(_ hits: [Hit]) -> (hits: [Hit], dropped: Int) {
-        guard !goneLately.isEmpty else { return (hits, 0) }
-        let kept = hits.filter { h in goneLately[h.path] == nil || FileManager.default.fileExists(atPath: h.path) }
+    /// those, a handful). Run off the main thread: a slow drive answering
+    /// "is it there?" must not hold the window (the review).
+    static func withoutGone(_ hits: [Hit], gone: [String: Date]) -> (hits: [Hit], dropped: Int) {
+        guard !gone.isEmpty else { return (hits, 0) }
+        let kept = hits.filter { h in gone[h.path] == nil || FileManager.default.fileExists(atPath: h.path) }
         return (kept, hits.count - kept.count)
     }
 
@@ -786,11 +787,14 @@ final class LibraryModel: ObservableObject {
         // Delete then left them out).
         let limit = keepSelection ? max(Self.page, min(results.count, 20_000)) : Self.page
         searching = true
+        let goneNow = goneLately
         searchQueue.async { [weak self] in
             let outcome = Result {
                 if let o = opened { return try engine.byOpened(query: q, limit: limit, reverse: o) }
                 return try engine.search(query: q, limit: limit, sort: sort, reverse: reverse)
             }
+            // Files removed lately are looked for here, not on the main thread.
+            let trimmed = (try? outcome.get()).map { Self.withoutGone($0.hits, gone: goneNow) }
             DispatchQueue.main.async {
                 guard let self, gen == self.generation else { return }
                 FreezeWatch.mark("search results")
@@ -803,7 +807,7 @@ final class LibraryModel: ObservableObject {
                 self.searching = false
                 switch outcome {
                 case var .success(r):
-                    let (hits, dropped) = self.withoutGone(r.hits)
+                    let (hits, dropped) = trimmed ?? (hits: r.hits, dropped: 0)
                     r.hits = hits
                     r.total -= UInt64(min(UInt64(dropped), r.total))
                     VideoFrames.noteDurations(r.hits)
@@ -884,14 +888,16 @@ final class LibraryModel: ObservableObject {
         let gen = generation
         let q = effectiveQuery
         let (sort, reverse, engine, offset, opened) = (self.sort, self.reverse, self.engine, results.count, self.openedOrder)
+        let goneNow = goneLately
         searchQueue.async { [weak self] in
             let r = opened != nil
                 ? try? engine.byOpened(query: q, offset: offset, limit: Self.page, reverse: opened ?? false)
                 : try? engine.search(query: q, limit: Self.page, offset: offset, sort: sort, reverse: reverse)
+            let trimmed = r.map { Self.withoutGone($0.hits, gone: goneNow).hits }
             DispatchQueue.main.async {
                 self?.loadingMore = false
                 guard let self, let r, gen == self.generation else { return }
-                let hits = self.withoutGone(r.hits).hits
+                let hits = trimmed ?? r.hits
                 VideoFrames.noteDurations(hits)
                 self.results += hits
                 self.fillOpened(r.hits.map(\.path), gen: gen)

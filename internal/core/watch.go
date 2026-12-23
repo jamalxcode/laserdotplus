@@ -192,12 +192,21 @@ func (w *Watcher) run(ev WatchEvents) {
 		lastPending := time.Now()
 		lastCatchUp := time.Now()
 		lastQuick := time.Now()
+		// behind: changes that came in could not be applied. The saved event
+		// ID then stays where it was (so a restart replays them) until a
+		// full catch-up has looked at everything again.
+		behind := false
 		for !w.stopped() && !w.restart.Load() {
 			b, ok := wt.NextBatch(500 * time.Millisecond)
 			if ok && len(b.Changes) > 0 {
-				report(w.ld.ApplyChanges(b.Changes))
+				u, err := w.ld.ApplyChanges(b.Changes)
+				report(u, err)
+				if err != nil && !behind {
+					behind = true
+					lastCatchUp = time.Time{} // catch up at once
+				}
 			}
-			if ok && b.EventID != 0 {
+			if ok && b.EventID != 0 && !behind {
 				for _, r := range roots {
 					if err := w.ld.SetEventID(r.Path, b.EventID); err != nil {
 						report(UpdateStats{}, err)
@@ -218,6 +227,9 @@ func (w *Watcher) run(ev WatchEvents) {
 				if full {
 					lastCatchUp = time.Now()
 					u, err = w.ld.Refresh()
+					if err == nil {
+						behind = false // everything looked at again: events may be saved
+					}
 				} else {
 					u, err = w.ld.QuickCheck()
 				}

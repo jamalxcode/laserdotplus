@@ -32,6 +32,10 @@ func (ld *Laserdot) openDriveDB(dir, mount, id, pass string, encrypted bool) (*i
 		if err := index.Unseal(path, work, pass); err != nil {
 			return nil, "", err
 		}
+	} else if fi, err := os.Stat(path); err == nil && fi.Size() > 0 {
+		// There is an index, but not one this can open: a damaged header.
+		// Starting a new one would seal over it when the drive is let go.
+		return nil, "", fmt.Errorf("the encrypted index on this drive is damaged (%s); it was left as it is", path)
 	}
 	db, err := index.OpenDrive(work, mount)
 	return db, work, err
@@ -90,7 +94,7 @@ func (ld *Laserdot) CreateDriveIndex(mount string, opts DriveOptions) (IndexStat
 		return IndexStats{}, err
 	}
 	d := &drive{id: vf.ID, mount: mount, name: v.Name, dir: dir, onDrive: onDrive, encrypted: vf.Encrypted,
-		pass: opts.Passphrase, db: db, work: work, scan: driveScanOptions(v)}
+		pass: opts.Passphrase, db: db, work: work, scan: driveScanOptions(v), dev: v.Dev, uuid: v.UUID}
 	if vf.Encrypted {
 		ld.mu.Lock()
 		ld.keys[vf.ID] = opts.Passphrase

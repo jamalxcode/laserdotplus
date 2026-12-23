@@ -11,6 +11,7 @@ import (
 	"runtime"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/jamalxcode/laserdotplus/internal/crash"
@@ -86,7 +87,7 @@ func (ld *Laserdot) AttachDrive(mount, pass string) (info DriveInfo, err error) 
 	}
 	ld.releasedMounts.Delete(mount) // attached again: its files may be read
 	d := &drive{id: vf.ID, mount: mount, name: v.Name, dir: dir, onDrive: onDrive, encrypted: vf.Encrypted,
-		pass: pass, db: db, work: work, scan: driveScanOptions(v)}
+		pass: pass, db: db, work: work, scan: driveScanOptions(v), dev: v.Dev, uuid: v.UUID}
 	if err := d.reload(); err != nil {
 		d.close()
 		return DriveInfo{}, err
@@ -366,16 +367,25 @@ func (ld *Laserdot) SyncDrives() (attached, gone []string) {
 	// answering must not hold searches up.
 	ld.mu.RLock()
 	vols := ld.volumes
-	var mounts []string
+	type seen struct {
+		mount, uuid string
+		dev         uint64
+	}
+	var mounts []seen
 	for _, d := range ld.drives {
-		mounts = append(mounts, d.mount)
+		mounts = append(mounts, seen{d.mount, d.uuid, d.dev})
 	}
 	ld.mu.RUnlock()
 	mounted := scan.ListVolumes(vols.Dir, vols.MountsOnly)
 	for _, m := range mounts {
-		_, err := os.Stat(m)
-		if err != nil || !slices.ContainsFunc(mounted, func(v scan.Volume) bool { return v.Mount == m }) {
-			gone = append(gone, m)
+		_, err := os.Stat(m.mount)
+		i := slices.IndexFunc(mounted, func(v scan.Volume) bool { return v.Mount == m.mount })
+		// Another drive at the same place (one swapped for another between
+		// two looks) is not the attached one: its index lets go, and the
+		// new drive's attaches below.
+		other := i >= 0 && (m.dev != 0 && mounted[i].Dev != m.dev || m.uuid != "" && mounted[i].UUID != m.uuid)
+		if err != nil || i < 0 || other {
+			gone = append(gone, m.mount)
 		}
 	}
 	for _, m := range gone {
@@ -468,7 +478,33 @@ func (ld *Laserdot) PurgeOffDriveIndexes() []string {
 	if len(mounted) == 0 && attached > 0 {
 		return nil
 	}
+	// Working copies of encrypted indexes (work-<id>.db and its -wal and
+	// -shm): a drive's index, decrypted. Only an attached drive's stays; one
+	// left by a crash or a forced quit goes now.
+	ld.mu.RLock()
+	working := map[string]bool{}
+	for _, d := range ld.drives {
+		if d.work != "" {
+			working[filepath.Base(d.work)] = true
+		}
+	}
+	opening := len(ld.attaching)+len(ld.creating) > 0 // its copy may not be listed yet
+	ld.mu.RUnlock()
 	var removed []string
+	for _, de := range des {
+		name := de.Name()
+		if de.IsDir() || opening || !strings.HasPrefix(name, "work-") {
+			continue
+		}
+		db := strings.TrimSuffix(strings.TrimSuffix(name, "-wal"), "-shm")
+		if working[db] {
+			continue
+		}
+		p := filepath.Join(base, name)
+		if os.Remove(p) == nil {
+			removed = append(removed, p)
+		}
+	}
 	for _, de := range des {
 		if !de.IsDir() || keep[de.Name()] {
 			continue

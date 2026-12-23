@@ -2,6 +2,30 @@
 
 What's new in each version, in plain words. A new `## x.y.z` section is released when CI passes on main.
 
+## 0.1.43
+
+Fixes from a code review (safety first):
+
+- **Duplicates are checked harder before they go.** A copy is compared with the copy you keep, byte for byte, right
+  before it moves to the Trash, and one replaced by another file since the scan is left alone. A fingerprint
+  remembered from an earlier scan can no longer make two different files look the same.
+- **Your choices stay.** Keep choices made while a scan runs, and the protected folder, are no longer reset when the
+  scan ends. Files in the protected folder never go to the Trash.
+- **Similar pictures and videos are grouped only when each looks like every other one**, not in a chain (A like B,
+  B like C, but A not like C).
+- **Undo says what couldn't go back** (another file in its place, the drive gone). The clean-up tray keeps what could
+  not be moved, to try again. Moving one file to the Trash no longer waits on a slow drive in the window.
+- **Drives:** two drives with the same name, format and size no longer share an index kept on this Mac; a drive
+  swapped for another at the same place is noticed; a damaged encrypted index is reported, never written over; a
+  decrypted working copy left by a crash is deleted.
+- **Damage protection:** a damaged fingerprint list is shown as damaged (and kept aside when you save again), and two
+  checks can't run over each other.
+- **Smaller fixes:** a drive that could not be indexed by itself is tried again after five minutes; saved views don't
+  cross between drives while switching; a failed change no longer moves the watcher past it; one drive's error no
+  longer holds the others' updates; Stop ends a long read at once; a slow video is stopped, not left running; the
+  engine no longer keeps a waiting task per closed connection; a package that can't be fully read shows "+" and is
+  measured again; an update cleans up after itself and puts the old app back if the new one can't go in.
+
 ## 0.1.42
 
 - **A picture's place opens in Google Maps.** When a photo says where it was taken, the side panel shows the place

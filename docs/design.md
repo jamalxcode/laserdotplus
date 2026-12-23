@@ -28,7 +28,9 @@ global hotkey: it opens and quits like any app. Built on Laserdot's engine (`jam
 4. Thumbnails are made by the app (ImageIO, PDFKit, macOS's video reader, the bundled ffmpeg) and kept in memory:
    macOS's Quick Look thumbnails would be kept in a system cache on this Mac.
 5. Read-only drives can't hold an index: theirs is kept on this Mac only until the drive is ejected, then deleted.
-   They are indexed only when asked.
+   They are indexed only when asked. Such an index is matched to its drive by the volume's own UUID, so two drives
+   alike in name, format and size never share one. An encrypted drive's decrypted working copy left by a crash is
+   deleted at the next check.
 6. Optional passphrase per drive (the engine's encrypted drive index).
 7. What the app can't control: opening a file in another app may add it to that app's or macOS's Recent lists.
 8. A photo's place has a "Map ↗" link (the owner: "a url that opens google maps via a browser, not an app ... links

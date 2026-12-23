@@ -28,13 +28,21 @@ final class SavedViews: ObservableObject {
         return URL(fileURLWithPath: dbPath).deletingLastPathComponent().appendingPathComponent("views.json")
     }
 
+    /// Switching place: until the new place's views are read, nothing is
+    /// written (the old place's views, still on screen, must not be saved
+    /// over the new place's).
+    private var loaded = false
+
     func load(_ url: URL) {
         file = url
+        loaded = false
+        views = []
         io.async { [weak self] in
             let v = (try? Data(contentsOf: url)).flatMap { try? JSONDecoder().decode([SavedView].self, from: $0) } ?? []
             DispatchQueue.main.async {
                 guard let self, self.file == url else { return }
                 self.views = v
+                self.loaded = true
             }
         }
     }
@@ -82,7 +90,7 @@ final class SavedViews: ObservableObject {
     }
 
     private func write() {
-        guard let url = file else { return }
+        guard let url = file, loaded else { return }
         let data = try? JSONEncoder().encode(views)
         io.async {
             guard let data else { return }

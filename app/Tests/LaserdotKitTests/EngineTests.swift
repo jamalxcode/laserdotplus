@@ -71,6 +71,13 @@ final class EngineTests: XCTestCase {
         XCTAssertEqual(
             try wire(.cleanupPlan(request: plan)),
             #"{"op":"cleanup_plan","request":{"dest":{"folder":"/f","to":"folder"},"groups":[{"keep":[{"modified":9,"path":"/a","size":3}],"remove":[]}]}}"#)
+        // Exact groups compare contents; each file says which it was (0.1.43).
+        let exact = Wire.CleanupRequest(
+            groups: [Wire.CleanupGroup(keep: [Wire.CleanupItem(path: "/a", size: 3, modified: 9, inode: 7)], remove: [], exact: true)],
+            dest: .trash, check: "full")
+        XCTAssertEqual(
+            try wire(.cleanupPlan(request: exact)),
+            #"{"op":"cleanup_plan","request":{"check":"full","dest":{"to":"trash"},"groups":[{"exact":true,"keep":[{"inode":7,"modified":9,"path":"/a","size":3}],"remove":[]}]}}"#)
         XCTAssertEqual(
             try wire(.dupes(options: Wire.DupeOptions(scope: "kind:video", images: false, videos: false))),
             #"{"op":"dupes","options":{"duration_tolerance_ms":2000,"exact":true,"image_distance":7,"images":false,"min_size":1,"scope":"kind:video","video_distance":12,"videos":false}}"#)

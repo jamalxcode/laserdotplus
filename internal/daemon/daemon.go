@@ -195,7 +195,17 @@ func (s *Server) serveConn(c net.Conn) {
 	sc := bufio.NewScanner(c)
 	sc.Buffer(make([]byte, 64<<10), maxLine)
 	w := bufio.NewWriter(c)
-	go func() { <-s.done; c.Close() }()
+	// The connection closes when the server stops; the watcher ends with
+	// the connection (one per client would otherwise pile up).
+	left := make(chan struct{})
+	defer close(left)
+	go func() {
+		select {
+		case <-s.done:
+			c.Close()
+		case <-left:
+		}
+	}()
 	for sc.Scan() {
 		var req ipc.Request
 		var resp ipc.Response

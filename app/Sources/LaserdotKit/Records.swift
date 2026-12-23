@@ -136,6 +136,8 @@ public struct DuplicateFile: Hashable, Sendable {
     public var bpp: Double? = nil
     /// A video or song (bpp is then per frame).
     public var timed: Bool = false
+    /// Which file it was when scanned (0: not known).
+    public var inode: UInt64 = 0
 }
 
 public struct DuplicateGroup: Sendable {
@@ -169,10 +171,13 @@ public struct DuplicateReport: Sendable {
 public struct CleanupSet: Sendable {
     public var keep: [DuplicateFile]
     public var remove: [DuplicateFile]
+    /// An exact group: the copies let go are compared byte for byte with a kept one.
+    public var exact: Bool
 
-    public init(keep: [DuplicateFile], remove: [DuplicateFile]) {
+    public init(keep: [DuplicateFile], remove: [DuplicateFile], exact: Bool = false) {
         self.keep = keep
         self.remove = remove
+        self.exact = exact
     }
 }
 

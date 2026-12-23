@@ -16,6 +16,9 @@ final class DrivesModel: ObservableObject {
     private var listing = false
     /// Drives indexed by themselves this session (each once).
     private var started = Set<String>()
+    /// When indexing a drive by itself last failed (no space, no permission
+    /// yet): tried again after a while, not never again.
+    private var failedAt: [String: Date] = [:]
 
     init(engine: Engine) {
         self.engine = engine
@@ -58,14 +61,19 @@ final class DrivesModel: ObservableObject {
     /// A writable drive with no index starts indexing on its own (not a disk
     /// image opened to install an app).
     private func indexNewDrives() {
-        for d in drives where d.state == "unindexed" && !d.readOnly && !started.contains(d.mount) && busy[d.mount] == nil {
+        for d in drives where d.state == "unindexed" && !d.readOnly && busy[d.mount] == nil {
+            if let t = failedAt[d.mount], Date().timeIntervalSince(t) > 300 { started.remove(d.mount); failedAt[d.mount] = nil }
+            guard !started.contains(d.mount) else { continue }
             started.insert(d.mount)
             let mount = d.mount
             let engine = self.engine
             DispatchQueue.global(qos: .utility).async { [weak self] in
                 if InstallerVolume.isInstaller(mount: mount, readOnly: false) { return }
-                _ = try? engine.driveIndex(mount: mount, passphrase: nil)
-                DispatchQueue.main.async { self?.refresh() }
+                let ok = (try? engine.driveIndex(mount: mount, passphrase: nil)) != nil
+                DispatchQueue.main.async {
+                    if !ok { self?.failedAt[mount] = Date() } // tried again in five minutes
+                    self?.refresh()
+                }
             }
         }
     }

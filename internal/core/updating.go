@@ -3,6 +3,7 @@ package core
 // Applying changes, refreshing, checking for missed changes; roots and stats.
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 
@@ -29,20 +30,23 @@ func (ld *Laserdot) ApplyChanges(changes []Change) (UpdateStats, error) {
 	}
 	ld.mu.RUnlock()
 	total := UpdateStats{OfflineRoots: []string{}}
+	// One drive failing does not hold the others (or this Mac) back: each
+	// is applied, and the errors are reported together.
+	var errs []error
 	for mount, cs := range byDrive {
 		u, err := ld.applyDrive(mount, cs, false)
 		total.Merge(u)
 		if err != nil {
-			return total, err
+			errs = append(errs, err)
 		}
 	}
 	if len(local) == 0 && len(byDrive) > 0 {
-		return total, nil
+		return total, errors.Join(errs...)
 	}
 	u, err := ld.applyLocal(local)
 	total.Merge(u)
 	total.MS = u.MS
-	return total, err
+	return total, errors.Join(append(errs, err)...)
 }
 
 func (ld *Laserdot) applyLocal(changes []Change) (UpdateStats, error) {

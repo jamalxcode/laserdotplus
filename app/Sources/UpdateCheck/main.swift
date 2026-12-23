@@ -20,9 +20,18 @@ signal(SIGPIPE, SIG_IGN) // the app stops reading once it has quit
 
 let repo = "https://github.com/jamalxcode/laserdotplus"
 
+/// Temporary folders to remove before quitting: `exit` skips `defer`, so
+/// they are removed here, on every way out.
+var temporary: [URL] = []
+
+func finish(_ code: Int32) -> Never {
+    for t in temporary { try? FileManager.default.removeItem(at: t) }
+    exit(code)
+}
+
 func fail(_ message: String) -> Never {
     FileHandle.standardError.write(Data((message + "\n").utf8))
-    exit(1)
+    finish(1)
 }
 
 func session(delegate: URLSessionTaskDelegate?) -> URLSession {
@@ -99,7 +108,7 @@ func install(version: String, app: URL, pid: pid_t) -> Never {
     let fm = FileManager.default
     let work = fm.temporaryDirectory.appendingPathComponent("laserdotplus-update-\(UUID().uuidString)")
     try? fm.createDirectory(at: work, withIntermediateDirectories: true)
-    defer { try? fm.removeItem(at: work) }
+    temporary.append(work) // the download and the opened disk image: removed on the way out
 
     // 1. The release's disk image, from GitHub.
     let dmgURL = URL(string: "\(repo)/releases/download/v\(version)/LaserdotPlus-\(version).dmg")!
@@ -145,20 +154,38 @@ func install(version: String, app: URL, pid: pid_t) -> Never {
 
     // 4. Once Laserdot+ has quit: the old copy to the Trash, the new one in.
     for _ in 0..<600 where kill(pid, 0) == 0 { usleep(100_000) }
+    // Where the old copy went: the Trash, or (if the Trash would not take
+    // it) aside next to it, on the same disk — never in the temporary
+    // folder, which is removed on the way out.
     var trashed: NSURL?
+    var aside: URL?
     if (try? fm.trashItem(at: app, resultingItemURL: &trashed)) == nil {
-        try? fm.moveItem(at: app, to: work.appendingPathComponent("old.app"))
+        let old = app.deletingLastPathComponent().appendingPathComponent(".Laserdot+ previous.app")
+        try? fm.removeItem(at: old)
+        do {
+            try fm.moveItem(at: app, to: old)
+            aside = old
+        } catch {
+            try? fm.removeItem(at: staged)
+            fail("could not move the old version out of the way: \(error.localizedDescription)")
+        }
     }
     do {
         try fm.moveItem(at: staged, to: app)
     } catch {
-        if let trashed = trashed as URL? { try? fm.moveItem(at: trashed, to: app) } // put the old one back
+        // Put the old one back, from wherever it went.
+        if let back = (trashed as URL?) ?? aside { try? fm.moveItem(at: back, to: app) }
+        try? fm.removeItem(at: staged)
         fail("could not put the new version in place: \(error.localizedDescription)")
+    }
+    if let aside { // in place: the old copy goes to the Trash now if it can
+        var out: NSURL?
+        if (try? fm.trashItem(at: aside, resultingItemURL: &out)) == nil { try? fm.removeItem(at: aside) }
     }
     if ProcessInfo.processInfo.environment["LASERDOTPLUS_UPDATE_NO_OPEN"] == nil { // CI checks the swap only
         run("/usr/bin/open", [app.path])
     }
-    exit(0)
+    finish(0)
 }
 
 let args = CommandLine.arguments

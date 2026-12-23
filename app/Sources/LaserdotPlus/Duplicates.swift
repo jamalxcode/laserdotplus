@@ -92,7 +92,9 @@ final class DupesModel: ObservableObject {
     }
 
     /// Show these groups, keeping the user's Keep choices for files already
-    /// shown and the engine's recommendation for new ones.
+    /// shown and the engine's recommendation for new ones; files in the
+    /// protected folder are always kept. Used while the scan runs and when
+    /// it ends (which must not undo what the user chose meanwhile).
     private func take(_ found: [DuplicateGroup]) {
         FreezeWatch.mark("duplicate finds")
         let shown = Set(groups.flatMap { $0.files.map(\.path) })
@@ -100,6 +102,7 @@ final class DupesModel: ObservableObject {
         var next = keep
         for g in found {
             for f in g.files where !shown.contains(f.path) && f.keep { next.insert(f.path) }
+            if let p = protected { g.files.filter { Self.inside($0.path, p) }.forEach { next.insert($0.path) } }
             if !g.files.contains(where: { next.contains($0.path) }), let first = g.files.first { next.insert(first.path) }
         }
         groups = found
@@ -168,12 +171,9 @@ final class DupesModel: ObservableObject {
                 guard let self else { return }
                 switch outcome {
                 case let .success(r):
-                    self.groups = r.groups.filter { $0.files.count > 1 }
-                    self.keep = Set(self.groups.flatMap { g in g.files.filter(\.keep).map(\.path) })
-                    // A group always keeps at least one copy.
-                    for g in self.groups where !g.files.contains(where: { self.keep.contains($0.path) }) {
-                        if let first = g.files.first { self.keep.insert(first.path) }
-                    }
+                    // The user's choices made while it ran, and the protected
+                    // folder, stay (the review: the end of a scan reset them).
+                    self.take(r.groups.filter { $0.files.count > 1 })
                 case let .failure(e):
                     self.groups = []
                     self.problem = (e as? LaserdotError)?.message ?? e.localizedDescription
@@ -200,14 +200,16 @@ final class DupesModel: ObservableObject {
     /// macOS's own Trash call then moves them, as Finder does, so they show
     /// in the Trash, Put Back works and ⌘Z brings them back.
     func moveToTrash(model: LibraryModel, undo: UndoManager?, then done: @escaping () -> Void) {
+        // A file in the protected folder never goes, whatever the choices say.
+        let goes = { (f: DuplicateFile) in !self.keep.contains(f.path) && !(self.protected.map { Self.inside(f.path, $0) } ?? false) }
         let sets = groups.map { g in
-            CleanupSet(keep: g.files.filter { keep.contains($0.path) }, remove: g.files.filter { !keep.contains($0.path) })
+            CleanupSet(keep: g.files.filter { !goes($0) }, remove: g.files.filter(goes), exact: g.kind == "exact")
         }.filter { !$0.remove.isEmpty }
         guard !sets.isEmpty else { return }
         let engine = self.engine
         phase = .cleaning
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-            let preview = Result { try engine.cleanupPreview(sets: sets, folder: nil) }
+            let preview = Result { try engine.cleanupPreview(sets: sets, folder: nil, check: "quick") }
             DispatchQueue.main.async {
                 guard let self else { return }
                 guard case let .success(p) = preview else {
@@ -223,8 +225,11 @@ final class DupesModel: ObservableObject {
                 alert.addButton(withTitle: L("action.cancel"))
                 guard alert.runFront() == .alertFirstButtonReturn else { self.phase = .done; return }
                 DispatchQueue.global(qos: .userInitiated).async {
-                    // Checked again now: a file may have changed while the question was up.
-                    let fresh = Result { try engine.cleanupPreview(sets: sets, folder: nil) }
+                    // Checked again now: a file may have changed while the
+                    // question was up. Exact copies are compared byte for
+                    // byte with the kept copy (a remembered fingerprint may
+                    // be out of date).
+                    let fresh = Result { try engine.cleanupPreview(sets: sets, folder: nil, check: "full") }
                     DispatchQueue.main.async {
                         guard case let .success(f) = fresh else {
                             if case let .failure(e) = fresh { self.problem = (e as? LaserdotError)?.message ?? e.localizedDescription }
@@ -232,7 +237,10 @@ final class DupesModel: ObservableObject {
                             return
                         }
                         let sizes = Dictionary(sets.flatMap(\.remove).map { ($0.path, $0.size) }) { a, _ in a }
-                        model.trashInBackground(f.paths, undo: undo) { gone, failed in
+                        // Each file is looked at once more right before it
+                        // moves: one changed or replaced since is left.
+                        let expect = Dictionary(sets.flatMap(\.remove).map { ($0.path, $0) }) { a, _ in a }
+                        model.trashInBackground(f.paths, undo: undo, expect: expect) { gone, failed in
                             self.groups = self.groups.map { g in
                                 DuplicateGroup(kind: g.kind, files: g.files.filter { !gone.contains($0.path) }, reclaimable: 0)
                             }.filter { $0.files.count > 1 }

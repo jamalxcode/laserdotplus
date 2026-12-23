@@ -16,8 +16,10 @@ public struct ChecksumStatus: Decodable, Sendable {
     public var savedAt: Int64
     /// Files on the drive not in the list yet.
     public var unlisted: UInt64
+    /// There is a list, but it cannot be read (saving keeps it aside).
+    public var damaged: Bool
 
-    enum CodingKeys: String, CodingKey { case exists, files, savedAt = "saved_at", unlisted }
+    enum CodingKeys: String, CodingKey { case exists, files, savedAt = "saved_at", unlisted, damaged }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -25,6 +27,7 @@ public struct ChecksumStatus: Decodable, Sendable {
         files = (try? c.decode(UInt64.self, forKey: .files)) ?? 0
         savedAt = (try? c.decode(Int64.self, forKey: .savedAt)) ?? 0
         unlisted = (try? c.decode(UInt64.self, forKey: .unlisted)) ?? 0
+        damaged = (try? c.decode(Bool.self, forKey: .damaged)) ?? false
     }
 }
 

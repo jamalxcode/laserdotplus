@@ -423,10 +423,19 @@ final class SelfTestRunner {
     private func trash() {
         let victim = folder + "/trashme.txt"
         model.trashPaths([victim], undo: undo)
-        report["trashed"] = !FileManager.default.fileExists(atPath: victim)
-        report["trash_hidden"] = !model.results.contains { $0.path == victim }
-        undo.undo()
-        report["restored"] = FileManager.default.fileExists(atPath: victim)
+        // Off the main thread now (a slow drive must not freeze the window).
+        waitFor(10, { !FileManager.default.fileExists(atPath: victim) && self.undo.canUndo }) { _ in
+            self.report["trashed"] = !FileManager.default.fileExists(atPath: victim)
+            self.report["trash_hidden"] = !self.model.results.contains { $0.path == victim }
+            self.undo.undo()
+            self.waitFor(10, { FileManager.default.fileExists(atPath: victim) }) { _ in
+                self.report["restored"] = FileManager.default.fileExists(atPath: victim)
+                self.selectAllAfterTrash(victim)
+            }
+        }
+    }
+
+    private func selectAllAfterTrash(_ victim: String) {
         // Select All: every file of the place, loaded first if need be —
         // once the list has settled after the Trash and Undo.
         waitFor(15, { self.model.results.contains { $0.path == victim } && self.model.results.count == Int(self.model.total) }) { _ in

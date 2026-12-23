@@ -111,7 +111,11 @@ type volumeFile struct {
 type drive struct {
 	id, mount, name, dir string
 	onDrive, encrypted   bool
-	pass                 string
+	// dev, uuid: the volume it was attached from (another drive mounted at
+	// the same place has others).
+	dev  uint64
+	uuid string
+	pass string
 	// db: the drive's index while a job uses it. An index kept on the drive
 	// is opened for each job (index, catch up) and closed after it, so
 	// between jobs Laserdot holds no file on the drive and it can be ejected
@@ -238,10 +242,16 @@ func randomID() string {
 	return hex.EncodeToString(b)
 }
 
-// volumeKey identifies a volume for an index kept on this Mac.
+// volumeKey identifies a volume for an index kept on this Mac: by the
+// volume's own UUID where it has one (two drives with the same name, format
+// and size must not share an index), else by name, format and size.
 func volumeKey(v scan.Volume) string {
+	id := fmt.Sprintf("%s|%s|%d", v.Name, v.FSType, v.TotalBytes)
+	if v.UUID != "" {
+		id = "uuid|" + v.UUID
+	}
 	h := uint64(0xcbf29ce484222325)
-	for _, b := range []byte(fmt.Sprintf("%s|%s|%d", v.Name, v.FSType, v.TotalBytes)) {
+	for _, b := range []byte(id) {
 		h = (h ^ uint64(b)) * 0x100000001b3
 	}
 	return fmt.Sprintf("%016x", h)
