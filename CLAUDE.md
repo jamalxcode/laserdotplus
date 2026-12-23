@@ -70,7 +70,13 @@ and prints screenshots base64 in the job log (`=== SCREENSHOT name.png`); extend
 
 ## Conventions
 
-- Work on a branch; fast-forward `main` to a commit whose CI passed (a commit is tested once).
+- Work on a branch; fast-forward `main` to a commit whose CI passed (a commit is tested once). When the owner says
+  "merge when CI passes", put a `Ship-when-green: yes` line in the commit message: `ship.yml` fast-forwards main and
+  starts the release as soon as that commit's CI passes (not for commits that change workflow files — merge those by
+  hand).
+- Push the code as soon as it builds and its tests pass here, then write the docs while CI's Mac runs. Think through
+  what differs on macOS before pushing (`GOOS=darwin go vet ./...` type-checks it; it does not run it): on 2026-12-23
+  a test drive (a folder) got its disk's volume UUID on macOS only, and a whole Mac run was spent finding that out.
 - Commit as the owner: `git -c user.name="jamal xcode" -c user.email="j.mutawa@gmail.com" commit`.
 - User-facing strings in English (`app/Sources/LaserdotPlus/Resources/en.lproj`). The owner: "focus on English,
   multi languages will be done at a later stage" — new strings need no Arabic for now (the existing `ar.lproj` stays;

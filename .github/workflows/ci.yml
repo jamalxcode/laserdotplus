@@ -40,13 +40,38 @@ jobs:
           fi
           echo "already=$already" >> "$GITHUB_OUTPUT"
 
+  # GitHub sometimes gives the app job no Mac for a long time (15 minutes,
+  # then cancelled, twice on 2026-12-23). After 8 minutes of waiting the run
+  # is cancelled here, and retry.yml starts it again at once — on the second
+  # Mac pool (see the app job's runs-on).
+  watchdog:
+    needs: tested
+    if: needs.tested.outputs.already != 'true' && github.run_attempt < 3 && vars.MAC_RUNNER == ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    permissions:
+      actions: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          JOBS: repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/attempts/${{ github.run_attempt }}/jobs
+          RUN: repos/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          for i in $(seq 1 16); do
+            sleep 30
+            st=$(gh api "$JOBS" --jq '.jobs[] | select(.name == "app") | .status')
+            [ "$st" = queued ] || { echo "the app job has a Mac ($st)"; exit 0; }
+          done
+          echo "no Mac for the app job after 8 minutes: cancelling, so retry.yml starts it again"
+          gh api -X POST "$RUN/cancel"
+
+  # The engine's tests on Linux. On macOS they run at the start of the app job:
+  # one Mac per commit, not two (each Mac is a wait in GitHub's queue, and
+  # either one held the release up).
   test:
     needs: tested
     if: needs.tested.outputs.already != 'true'
-    strategy:
-      matrix:
-        os: [ubuntu-latest, macos-latest]
-    runs-on: ${{ matrix.os }}
+    runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
@@ -56,28 +81,40 @@ jobs:
       - name: gofmt
         run: test -z "$(gofmt -l .)" || (gofmt -l . && exit 1)
       - run: go vet ./...
-      - name: go test
-        run: |
-          if [ "$RUNNER_OS" = macOS ]; then
-            go test ./...
-            go test -race ./internal/watch ./internal/scan ./internal/sandbox ./internal/daemon
-          else
-            go test -race ./...
-          fi
+      - run: go test -race ./...
       - name: engine at a drive's scale (300,000 files)
-        if: runner.os == 'Linux'
         run: LASERDOT_SCALE=300000 go test ./internal/core -run TestDriveScale -v -count=1 -timeout 15m
 
   app:
     needs: tested
     if: needs.tested.outputs.already != 'true'
-    runs-on: macos-latest
+    # Which Mac: the owner's own (repository variable MAC_RUNNER, e.g.
+    # ["self-hosted","macOS","ARM64"]) for pushes when set — no queue, warm
+    # caches; never for pull requests (anyone's code must not run on it).
+    # Otherwise GitHub's: macos-latest first, and macos-15 when a retry starts
+    # it again (a second pool, for when the first gives no Mac).
+    runs-on: ${{ fromJSON((github.event_name == 'push' && vars.MAC_RUNNER) || (github.run_attempt > 1 && '"macos-15"') || '"macos-latest"') }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
+      - name: gofmt and go vet (macOS)
+        run: |
+          test -z "$(gofmt -l .)" || (gofmt -l . && exit 1)
+          go vet ./...
+      - name: go test (macOS — FSEvents, the sandbox, real volumes)
+        run: |
+          go test ./...
+          go test -race ./internal/watch ./internal/scan ./internal/sandbox ./internal/daemon
+      - name: Swift build cache
+        uses: actions/cache@v4
+        with:
+          path: app/.build
+          key: swiftpm-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('app/Package.swift', 'app/Package.resolved') }}-${{ github.sha }}
+          restore-keys: |
+            swiftpm-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('app/Package.swift', 'app/Package.resolved') }}-
       - name: Build laserdotd
         # Universal (Apple silicon + Intel), with the CHANGELOG's version: the
         # disk image this job tests is the one release.yml publishes (no

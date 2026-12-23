@@ -210,7 +210,19 @@
 - **Releases:** CI's app job builds the universal app with the CHANGELOG's version, runs every check and the
   self-test on it, and keeps that disk image (`release-dmg`); `release.yml` (on Linux) publishes exactly that file —
   no second build, about a minute after the check passes. `app/scripts/release-local.sh` still releases from the
-  owner's Mac.
+  owner's Mac, and is the fastest way when the owner is at it (no queue for a Mac; `--quick` skips the slow checks).
+- **CI speed (0.1.43's follow-up):** one Mac per commit — the engine's macOS tests run at the start of the app job
+  (`test` is Linux only). `watchdog` cancels a run whose app job waited 8 minutes for a Mac; `retry.yml` starts it
+  again at once, and a retried app job asks for `macos-15` instead of `macos-latest` (another pool). The app job
+  keeps `app/.build` in the Actions cache (Go's is kept by `setup-go`). `ship.yml`: a branch commit with
+  `Ship-when-green: yes` in its message is fast-forwarded to main when its CI passes and released (`release.yml`
+  started by `workflow_dispatch`, since a push with the workflow token starts no CI). Documents-only pushes already
+  skip the build (`tested`). The universal build stays on the branch: main reuses the branch's disk image for the
+  release, so it must be the one built there. **The owner's Mac as the runner** (optional): Settings ▸ Actions ▸
+  Runners ▸ New self-hosted runner (macOS, ARM64) on that Mac, then a repository variable `MAC_RUNNER` =
+  `["self-hosted","macOS","ARM64"]`. Only pushes use it (never pull requests: the repository is public, and anyone's
+  code must not run there); the watchdog stands down. The self-test then runs the app on that Mac (its window, key
+  presses, a disk image mounted as LDPlus) for about seven minutes per push.
 - **Find Duplicates** (`Duplicates.swift`): `engine.findDuplicates(scope: place token, exactOnly: !similar)` on a
   connection of its own; groups show best first with the engine's keep recommendation (at least one copy always kept);
   Move Copies to Trash runs `cleanupPreview` (dry run, an alert with count and bytes), runs it again after the
