@@ -6,6 +6,7 @@
 # before laserdotd's sandbox (which they inherit) applies.
 # Skips the build when app/build/ffmpeg already holds this exact build (CI caches it).
 set -euo pipefail
+SELF="$(cd "$(dirname "$0")" && pwd)/$(basename "$0")"
 cd "$(dirname "$0")/.."
 VERSION="${FFMPEG_VERSION:-7.1}"
 OUT=build/ffmpeg
@@ -14,7 +15,7 @@ ARCHS="${FFMPEG_ARCHS:-$(lipo -archs build/go/laserdotd 2>/dev/null || uname -m)
 # Rebuilt whenever anything that shapes the binaries changes — the version,
 # the chips, or this script (its configure flags, the network switches) —
 # not only the version.
-STAMP="$VERSION $ARCHS $(shasum -a 256 "$0" | cut -c1-16)"
+STAMP="$VERSION $ARCHS $(shasum -a 256 "$SELF" | cut -c1-16)"
 if [ -x "$OUT/ffprobe" ] && [ "$(cat "$OUT/STAMP" 2>/dev/null)" = "$STAMP" ]; then
   echo "ffmpeg $VERSION already built ($ARCHS)"
   exit 0
