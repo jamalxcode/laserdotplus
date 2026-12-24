@@ -77,5 +77,5 @@ cat "$out/report.json" || { cat "$work/app.log"; exit 1; }
 if [ -n "${CI:-}" ]; then
   for f in "$out"/*.png; do echo "=== SCREENSHOT $(basename "$f")"; base64 -i "$f" | tr -d '\n'; echo; done
 fi
-if [ -n "${SELFTEST_KEEP:-}" ]; then mkdir -p "$SELFTEST_KEEP" && cp -R "$out"/* "$SELFTEST_KEEP"/; fi
+if [ -n "${SELFTEST_KEEP:-}" ]; then rm -rf "$SELFTEST_KEEP" && mkdir -p "$SELFTEST_KEEP" && cp -R "$out"/* "$SELFTEST_KEEP"/; fi
 python3 app/scripts/check-selftest.py "$out/report.json" /Volumes/LDPlus "$(dirname "$LASERDOT_DB")"

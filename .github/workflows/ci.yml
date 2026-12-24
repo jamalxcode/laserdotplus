@@ -103,10 +103,16 @@ jobs:
     runs-on: ${{ fromJSON((github.event_name == 'push' && vars.MAC_RUNNER) || '"macos-latest"') }}
     timeout-minutes: 45
     steps:
+      # On the owner's Mac (self-hosted) the builds stay in the work folder
+      # between runs (no clean checkout, no cache upload: that upload took
+      # over 7 minutes on the first run there, after every test had passed).
       - uses: actions/checkout@v4
+        with:
+          clean: ${{ runner.environment != 'self-hosted' }}
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
+          cache: ${{ runner.environment != 'self-hosted' }}
       - name: gofmt and go vet (macOS)
         run: |
           test -z "$(gofmt -l .)" || (gofmt -l . && exit 1)
@@ -116,6 +122,7 @@ jobs:
           go test ./...
           go test -race ./internal/watch ./internal/scan ./internal/sandbox ./internal/daemon
       - name: Swift build cache
+        if: runner.environment != 'self-hosted'
         uses: actions/cache@v4
         with:
           path: app/.build
@@ -157,6 +164,7 @@ jobs:
           LASERDOTD: ${{ github.workspace }}/app/build/go/laserdotd
         run: swift test
       - name: ffmpeg (LGPL, no network) — cached
+        if: runner.environment != 'self-hosted'
         uses: actions/cache@v4
         with:
           path: app/build/ffmpeg
@@ -216,14 +224,12 @@ jobs:
       - name: Self-test of the real app (index, search, filters, grid, details, trash and undo, a drive)
         # The same script the owner's Mac runs (ship-local.sh).
         run: SELFTEST_KEEP=selftest app/scripts/selftest.sh
-      - name: Keep the disk image and the screenshots
+      - name: Keep the screenshots (the disk image is kept below, once)
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: laserdotplus-${{ github.sha }}
-          path: |
-            LaserdotPlus.dmg
-            selftest/
+          path: selftest/
           if-no-files-found: ignore
       - name: Keep the tested disk image for the release
         uses: actions/upload-artifact@v4
