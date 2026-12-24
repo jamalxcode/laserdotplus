@@ -75,6 +75,7 @@ side panel shows the space each clean-up could free here. Click, ⌘-click, ⇧-
   UUID, damaged indexes and checksum lists reported, Undo that names what couldn't go back. Released 23 December 2026.
 - 0.1.44: a second code review's fixes — junk checked on the disk before it goes, clean-up lists that follow the
   place, Select All and Last Opened that never drop files silently, the whole app built for Intel too.
+- 0.1.48: a chosen kind stays as a ticked button.
 - 0.1.47: the redesign — drives with fullness and health, filters as drop-downs, Preview with a filmstrip,
   an action bar with keys, copies tags, clickable path, folding side panel.
 - 0.1.46: easier to use — named toolbar buttons, one row of choices, one Check button, plain dates, clearer

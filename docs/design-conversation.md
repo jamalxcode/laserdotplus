@@ -700,3 +700,10 @@ buttons, zoom in the preview, "2 copies" tags, a red bar on a nearly full drive,
 suggestions, related files by kind, an open review tray. Drive Health reads what the disk itself reports
 (`diskutil`); many USB drives don't pass it on, and it says so.
 
+## 66. A chosen kind stays ticked (0.1.48)
+
+After 0.1.47 the owner was told that choosing a kind (Images) left it only as a pill in the search box, and said
+"fix it". The kind buttons and the drop-downs are now built from every choice, the chosen ones included, so Images
+stays in the row as a ticked button (click it again to take it off) and a drop-down keeps its ticks. The self-test
+checks it (`kind_ticked`). Released as 0.1.48.
+

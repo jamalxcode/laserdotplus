@@ -11,7 +11,7 @@ plugged in. See what a file is when its name doesn't say, clear out junk, and re
   "Indexed" dot or how long indexing has left, a red bar and a link to the biggest folders when a drive is over 90%
   full, and the tools (Compare Places, Clean Up, **Drive Health** — whether each disk says it is healthy).
 - **Filters as drop-downs** (Folder, Type, Resolution, Length, Camera…, each with counts), the kinds as big buttons
-  (Videos 183 · Images 2,491), "+ More" for every choice, and Clear filters.
+  (Videos 183 · Images 2,491; a chosen one stays ticked), "+ More" for every choice, and Clear filters.
 - **Five ways to look:** a list with sortable columns, big thumbnails (videos flip through under the pointer), a
   contact sheet (a strip of frames per video), groups (by month, folder, kind, resolution, camera, artist… with how
   many files and how much space), and **Preview** — the file big in the middle with a strip of files under it; videos
