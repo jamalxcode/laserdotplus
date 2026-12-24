@@ -46,6 +46,9 @@ func FindJunk(root string, stop func() bool) []JunkItem { return findJunk(root, 
 type junkWatch struct {
 	found func(JunkItem)
 	dir   func(string)
+	// unreadable: what could not be read (a folder without permission, a
+	// drive that stopped answering) — the list may be incomplete, and says so.
+	unreadable func()
 }
 
 func findJunk(root string, stop func() bool, w *junkWatch) []JunkItem {
@@ -66,6 +69,9 @@ func findJunk(root string, stop func() bool, w *junkWatch) []JunkItem {
 			// neither it nor the folders above it are ever offered as empty.
 			nonEmpty[p] = true
 			nonEmpty[filepath.Dir(p)] = true
+			if w != nil && w.unreadable != nil {
+				w.unreadable()
+			}
 			if d != nil && d.IsDir() {
 				return filepath.SkipDir
 			}
@@ -94,16 +100,20 @@ func findJunk(root string, stop func() bool, w *junkWatch) []JunkItem {
 		info, err := d.Info()
 		if err != nil {
 			nonEmpty[filepath.Dir(p)] = true
+			if w != nil && w.unreadable != nil {
+				w.unreadable()
+			}
 			return nil
 		}
 		switch {
-		case keepJunk[lower]:
+		case keepJunk[lower], !info.Mode().IsRegular():
+			// A link, a device…: never junk, and the folder holds something.
 			nonEmpty[filepath.Dir(p)] = true
 		case scan.IsSystemJunk(name):
 			add(JunkItem{p, info.Size(), "system"})
 		case scan.IsPartialDownload(name) && info.ModTime().Before(dayAgo):
 			add(JunkItem{p, info.Size(), "partial"})
-		case info.Size() == 0 && info.Mode().IsRegular() && !strings.HasPrefix(name, "."):
+		case info.Size() == 0 && !strings.HasPrefix(name, "."):
 			add(JunkItem{p, 0, "empty_file"})
 		default:
 			nonEmpty[filepath.Dir(p)] = true
@@ -152,11 +162,22 @@ func (ld *Laserdot) Junk(root string) ([]JunkItem, error) {
 		}
 		ld.mu.RUnlock()
 	}
+	// One walk at a time: a walk still running (another place, chosen a moment
+	// ago) is stopped and waited for, so two walks never share the progress,
+	// the finds or the stop.
+	ld.junkStop.Store(true)
+	ld.junkRun.Lock()
+	defer ld.junkRun.Unlock()
 	ld.junkMu.Lock()
-	ld.junk = JunkProgress{Running: true, Items: []JunkItem{}}
+	ld.junk = JunkProgress{Running: true, Root: root, Items: []JunkItem{}}
 	ld.junkMu.Unlock()
 	ld.junkStop.Store(false)
 	w := &junkWatch{
+		unreadable: func() {
+			ld.junkMu.Lock()
+			ld.junk.Unreadable++
+			ld.junkMu.Unlock()
+		},
 		found: func(j JunkItem) {
 			ld.junkMu.Lock()
 			ld.junk.Items = append(ld.junk.Items, j)
@@ -175,8 +196,9 @@ func (ld *Laserdot) Junk(root string) ([]JunkItem, error) {
 			out = append(out, findJunk(r, ld.junkStop.Load, w)...)
 		}
 	}
+	// Kept once it ends: which walk it was and how much it could not read.
 	ld.junkMu.Lock()
-	ld.junk = JunkProgress{Items: []JunkItem{}}
+	ld.junk = JunkProgress{Root: root, Unreadable: ld.junk.Unreadable, Items: []JunkItem{}}
 	ld.junkMu.Unlock()
 	return out, nil
 }
@@ -190,6 +212,12 @@ type JunkProgress struct {
 	Items   []JunkItem `json:"items"` // the finds from From on
 	From    int        `json:"from"`
 	Total   int        `json:"total"` // finds so far
+	// Root: the place being walked (or the last one walked), so a find of an
+	// earlier walk is never taken for this one's.
+	Root string `json:"root"`
+	// Unreadable: files and folders that could not be read: the list may miss
+	// some junk there.
+	Unreadable int `json:"unreadable"`
 }
 
 // JunkFound: the running walk's progress and its finds from the from'th on
@@ -221,8 +249,10 @@ func (ld *Laserdot) JunkIndexed(root string) []JunkItem {
 		}
 	}
 	noted := ld.notedJunk(root) // system files and old downloads the walk noted
+	// Candidates from the index under the lock; the disk is read after it is
+	// released (a slow or stuck drive must not hold up indexing).
+	var check []JunkItem
 	ld.mu.RLock()
-	defer ld.mu.RUnlock()
 	out := noted
 	dayAgo := time.Now().Add(-24 * time.Hour).Unix()
 	stores := []*index.Store{ld.store}
@@ -253,18 +283,40 @@ func (ld *Laserdot) JunkIndexed(root string) []JunkItem {
 			case s.IsDir(id):
 				// The index may not have reached its files yet (still
 				// indexing, or a change not seen): checked on the disk.
-				if len(s.Children(id)) == 0 && !scan.IsHiddenPackage(name, scan.DefaultOptions()) && !junkSkipDirs[strings.ToLower(name)] && EmptyOnDisk(p) {
-					out = append(out, JunkItem{p, 0, "empty_folder"})
+				if len(s.Children(id)) == 0 && !scan.IsHiddenPackage(name, scan.DefaultOptions()) && !junkSkipDirs[strings.ToLower(name)] {
+					check = append(check, JunkItem{p, 0, "empty_folder"})
 				}
 			case keepJunk[strings.ToLower(name)]:
 			case scan.IsPartialDownload(name) && s.Modified(id) < dayAgo:
-				out = append(out, JunkItem{p, int64(s.Size(id)), "partial"})
+				check = append(check, JunkItem{p, int64(s.Size(id)), "partial"})
 			case s.Size(id) == 0 && !strings.HasPrefix(name, "."):
-				if fi, err := os.Lstat(p); err == nil && fi.Mode().IsRegular() && fi.Size() == 0 {
-					out = append(out, JunkItem{p, 0, "empty_file"})
-				}
+				check = append(check, JunkItem{p, 0, "empty_file"})
 			}
 		}
+	}
+	ld.mu.RUnlock()
+	// Each as it is on the disk now (the index may lag behind it).
+	for _, j := range check {
+		fi, err := os.Lstat(j.Path)
+		if err != nil {
+			continue
+		}
+		switch j.Why {
+		case "empty_folder":
+			if !EmptyOnDisk(j.Path) {
+				continue
+			}
+		case "partial":
+			if !fi.Mode().IsRegular() || fi.ModTime().After(time.Now().Add(-24*time.Hour)) {
+				continue // a download that went on since
+			}
+			j.Size = fi.Size()
+		case "empty_file":
+			if !fi.Mode().IsRegular() || fi.Size() != 0 {
+				continue
+			}
+		}
+		out = append(out, j)
 	}
 	return out
 }
@@ -281,7 +333,9 @@ func EmptyOnDisk(dir string) bool {
 		return false
 	}
 	for _, de := range des {
-		if !scan.IsSystemJunk(de.Name()) || keepJunk[strings.ToLower(de.Name())] {
+		// A system file by name and a plain file too: a folder named
+		// .DS_Store (which may hold anything) is not junk.
+		if !de.Type().IsRegular() || !scan.IsSystemJunk(de.Name()) || keepJunk[strings.ToLower(de.Name())] {
 			return false
 		}
 	}

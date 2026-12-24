@@ -36,9 +36,9 @@ struct DetailsView: View {
                 VStack(alignment: .leading, spacing: 10) {
                     Group {
                         if h.kind == "video" {
-                            ScrubThumb(path: h.path, size: edge - 8)
+                            ScrubThumb(path: h.path, size: edge - 8, version: "\(h.modified).\(h.size)")
                         } else {
-                            FileIcon(path: h.path, size: edge, thumbnail: true)
+                            FileIcon(path: h.path, size: edge, thumbnail: true, version: "\(h.modified).\(h.size)")
                         }
                     }
                     .frame(maxWidth: .infinity)

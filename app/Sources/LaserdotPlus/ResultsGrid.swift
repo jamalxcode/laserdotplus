@@ -36,12 +36,12 @@ struct ResultsGrid: View {
         return VStack(spacing: 4) {
             Group {
                 if h.kind == "video" {
-                    ScrubThumb(path: h.path, size: size)
+                    ScrubThumb(path: h.path, size: size, version: "\(h.modified).\(h.size)")
                 } else if h.isDir {
                     FolderCover(path: h.path, size: size, engine: model.engine)
                         .frame(width: size + 8, height: size * 0.92)
                 } else {
-                    FileIcon(path: h.path, size: size, thumbnail: h.kind == "image" || h.kind == "document")
+                    FileIcon(path: h.path, size: size, thumbnail: h.kind == "image" || h.kind == "document", version: "\(h.modified).\(h.size)")
                         .frame(width: size + 8, height: size * 0.92)
                 }
             }

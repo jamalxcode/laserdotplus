@@ -96,6 +96,10 @@ struct FileIcon: View {
     var thumbnail = false
     /// Unused (kept for the shared ScrubThumb).
     var large = false
+    /// The file's version as the index knows it (modified, size): when it
+    /// changes, the picture is made again (a file edited or replaced under the
+    /// same name, while its row is on screen).
+    var version = ""
     @State private var image: NSImage?
     @State private var imageFor: String?
     @State private var icon: NSImage?
@@ -107,7 +111,7 @@ struct FileIcon: View {
             .interpolation(.high)
             .aspectRatio(contentMode: .fit)
             .frame(width: size, height: size)
-            .task(id: "\(path)|\(Int(size / 64))") { await load() }
+            .task(id: "\(path)|\(Int(size / 64))|\(version)") { await load() }
     }
 
     private func load() async {
@@ -169,12 +173,14 @@ final class QuickLook: NSObject, QLPreviewPanelDataSource, QLPreviewPanelDelegat
 }
 
 
-/// What tells one version of a file from the next: change time (to the
-/// nanosecond), size and inode. Called off the main thread only (it reads the
+/// What tells one version of a file from the next: its disk and inode, size,
+/// and modification and change times to the nanosecond. Called off the main thread only (it reads the
 /// disk). "" when the file can't be read (nothing is cached for it then
 /// either way).
 func fileStamp(_ path: String) -> String {
     var st = stat()
     guard stat(path, &st) == 0 else { return "" }
-    return "\(st.st_mtimespec.tv_sec).\(st.st_mtimespec.tv_nsec).\(st.st_ctimespec.tv_sec).\(st.st_size).\(st.st_ino)"
+    // The disk too (st_dev): another drive at the same place may hold a file
+    // with the same inode.
+    return "\(st.st_dev).\(st.st_ino).\(st.st_size).\(st.st_mtimespec.tv_sec).\(st.st_mtimespec.tv_nsec).\(st.st_ctimespec.tv_sec).\(st.st_ctimespec.tv_nsec)"
 }

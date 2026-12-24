@@ -75,7 +75,9 @@ func (ld *Laserdot) junkOwner(p string) (file, stored string, ok bool) {
 			if err != nil {
 				return "", "", false
 			}
-			return filepath.Join(d.dir, junkListFile), rel, true
+			// Keyed by the drive itself too: another drive later mounted at
+			// the same place never gets (or is written) this one's list.
+			return openedListKey(filepath.Join(d.dir, junkListFile), d.identity()), rel, true
 		}
 	}
 	// On a drive that has left since the walk noted it: dropped, never filed
@@ -91,7 +93,7 @@ func (j *junkNotes) load(file string) map[string]struct{} {
 		return m
 	}
 	m := map[string]struct{}{}
-	if f, err := os.Open(file); err == nil {
+	if f, err := os.Open(openedListFileOf(file)); err == nil {
 		sc := bufio.NewScanner(f)
 		sc.Buffer(make([]byte, 64<<10), 64<<10)
 		for sc.Scan() {
@@ -131,19 +133,24 @@ func (ld *Laserdot) flushJunkNotes() {
 		j.mu.Unlock()
 		ld.mu.RUnlock()
 	}
+	held := ld.listsHeldNow(junkListFile)
 	j.mu.Lock()
 	defer j.mu.Unlock()
 	for file := range j.dirty {
+		// Only to its own drive, while attached; kept to write again if it
+		// could not be written.
+		real := writableList(file, held)
+		if real == "" {
+			continue
+		}
 		var b strings.Builder
 		for p := range j.lists[file] {
 			b.WriteString(p)
 			b.WriteByte('\n')
 		}
-		tmp := file + ".tmp"
-		if os.WriteFile(tmp, []byte(b.String()), 0o600) == nil {
-			os.Rename(tmp, file)
+		if writeList(real, []byte(b.String())) {
+			delete(j.dirty, file)
 		}
-		delete(j.dirty, file)
 	}
 }
 
@@ -157,7 +164,7 @@ func (ld *Laserdot) notedJunk(root string) []JunkItem {
 	var srcs []src
 	for _, d := range ld.drives {
 		if d.holdsDrive() {
-			srcs = append(srcs, src{filepath.Join(d.dir, junkListFile), d.mount})
+			srcs = append(srcs, src{openedListKey(filepath.Join(d.dir, junkListFile), d.identity()), d.mount})
 		}
 	}
 	srcs = append(srcs, src{filepath.Join(filepath.Dir(ld.dbPath), junkListFile), ""})

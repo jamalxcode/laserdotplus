@@ -20,7 +20,7 @@ struct ResultsList: View {
         Table(model.results, selection: $model.selection, sortOrder: $order, columnCustomization: $columns) {
             TableColumn(L("column.name"), value: \Hit.name) { h in
                 HStack(spacing: 6) {
-                    FileIcon(path: h.path, size: 18, thumbnail: h.kind == "image" || h.kind == "video")
+                    FileIcon(path: h.path, size: 18, thumbnail: h.kind == "image" || h.kind == "video", version: "\(h.modified).\(h.size)")
                     nameText(h).lineLimit(1).truncationMode(.middle)
                     if let why = whyText(h) {
                         Text(why).font(.caption).foregroundStyle(.secondary).lineLimit(1)

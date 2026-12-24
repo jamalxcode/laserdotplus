@@ -239,6 +239,7 @@
 "choices.remove" = "Take out";
 "results.selectAll" = "Select all %llu";
 "notice.selectingAll" = "Selecting every file…";
+"notice.selectAllAgain" = "The order changed while selecting: choose Select All again.";
 "notice.selectedSome" = "Selected the first %1$@ of %2$@ — Select All stops there. Narrow the search to reach the rest.";
 "notice.openedOrderPartial" = "In Last Opened order: the first %@; the rest follow in the usual order.";
 "menu.selectAll" = "Select All Files";
@@ -316,6 +317,9 @@
 "cleanup.junk.scanning" = "Looking through the folders… a big drive takes a while.";
 "cleanup.junk.none" = "No junk here.";
 "cleanup.junk.failed" = "The look for junk could not finish. Try again.";
+"cleanup.junk.partFailed" = "Part of the look for junk could not finish: there may be more. Try again.";
+"cleanup.junk.incomplete" = "%@ could not be read (no permission, or the drive stopped answering): there may be more junk there.";
+"cleanup.big.notLooked" = "%@ more matched but were not looked at: narrow the place or raise the size.";
 "cleanup.why.system" = "System file";
 "cleanup.why.partial" = "Unfinished download";
 "cleanup.why.empty_file" = "Empty file";
@@ -378,6 +382,7 @@
 "sweep.renameAll.none" = "No better names to suggest.";
 "sweep.renameAll.confirm" = "Rename %d files to their suggested names?";
 "sweep.renameAll.done" = "Renamed %d files. Edit ▸ Undo puts the names back.";
+"sweep.renameAll.unread" = "%@ could not be read, so they keep their names.";
 "sweep.renameAll.some" = "Renamed %d; %d could not be renamed (in use, or the drive is read-only). They are still here.";
 "sweep.renameAll.undoSome" = "%d names put back; %d could not be (a file with that name is there, or the file is gone).";
 "space.title" = "Space";

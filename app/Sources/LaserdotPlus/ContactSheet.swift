@@ -53,7 +53,7 @@ struct ContactSheet: View {
             if h.kind == "video" {
                 FrameStrip(path: h.path, count: 8, height: model.tileSize * 0.45)
             } else {
-                FileIcon(path: h.path, size: model.tileSize * 0.45, thumbnail: h.kind == "image" || h.kind == "document")
+                FileIcon(path: h.path, size: model.tileSize * 0.45, thumbnail: h.kind == "image" || h.kind == "document", version: "\(h.modified).\(h.size)")
             }
         }
         .padding(8)

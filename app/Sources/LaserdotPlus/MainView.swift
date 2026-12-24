@@ -341,7 +341,7 @@ struct BottomBar: View {
             // it, is hidden (0.1.40: the two repeated each other).
             let panel = model.showInspector && model.reviewIndex == nil
             if hits.count == 1, let h = hits.first, !panel {
-                FileIcon(path: h.path, size: 26, thumbnail: h.kind == "image" || h.kind == "video")
+                FileIcon(path: h.path, size: 26, thumbnail: h.kind == "image" || h.kind == "video", version: "\(h.modified).\(h.size)")
                 VStack(alignment: .leading, spacing: 1) {
                     HStack(spacing: 6) {
                         Text(h.name).fontWeight(.semibold).lineLimit(1).truncationMode(.middle)

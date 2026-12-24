@@ -53,7 +53,7 @@ func TestADrivesJunkListStaysOnTheDrive(t *testing.T) {
 		t.Fatal(err)
 	}
 	m.ld.jn.mu.Lock()
-	delete(m.ld.jn.lists, filepath.Join(card, ".laserdot", junkListFile))
+	clear(m.ld.jn.lists) // read again from the drive
 	m.ld.jn.mu.Unlock()
 	got := []string{}
 	for _, j := range m.ld.JunkIndexed("") {
@@ -158,8 +158,8 @@ func TestOpenedDatesFollowTheDriveNotTheMount(t *testing.T) {
 	a := []openedPlace{{mount, "", "uuid-a"}}
 	b := []openedPlace{{mount, "", "uuid-b"}}
 	p := filepath.Join(mount, "film.mkv")
-	ka, _ := m.ld.openedKey(a, p)
-	kb, _ := m.ld.openedKey(b, p)
+	ka, _, _ := m.ld.openedKey(a, p)
+	kb, _, _ := m.ld.openedKey(b, p)
 	if ka == kb {
 		t.Errorf("both drives keep their dates under %q", ka)
 	}

@@ -183,7 +183,9 @@ jobs:
           kc="$RUNNER_TEMP/sign.keychain-db"
           # The keychain list as it was (the owner's Mac is a runner): put back
           # by the step "Put the keychains back", whatever happens.
-          security list-keychains -d user | tr -d '"' | xargs > "$RUNNER_TEMP/keychains.before"
+          # One path per line, spaces kept (a keychain's path may have spaces).
+          security list-keychains -d user | sed -e 's/^[[:space:]]*"//' -e 's/"[[:space:]]*$//' > "$RUNNER_TEMP/keychains.before"
+          test -s "$RUNNER_TEMP/keychains.before"
           security create-keychain -p ci "$kc"
           security set-keychain-settings "$kc"
           security unlock-keychain -p ci "$kc"
@@ -226,9 +228,15 @@ jobs:
           test "$got" = "$v" || { echo "::error::expected $v, got $got"; exit 1; }
       - name: Self-test of the real app (index, search, filters, grid, details, trash and undo, a drive)
         # The same script the owner's Mac runs (ship-local.sh).
-        run: SELFTEST_KEEP=selftest app/scripts/selftest.sh
+        # A folder kept from an earlier run (the owner's Mac keeps its checkout)
+        # is removed first: only this run's screenshots, checked, are uploaded.
+        run: |
+          rm -rf selftest
+          SELFTEST_KEEP=selftest app/scripts/selftest.sh
       - name: Keep the screenshots (the disk image is kept below, once)
-        if: always()
+        # Only what this run's privacy check let through (selftest.sh fills the
+        # folder after it): nothing when the self-test stopped before.
+        if: always() && hashFiles('selftest/report.json') != ''
         uses: actions/upload-artifact@v4
         with:
           name: laserdotplus-${{ github.sha }}
@@ -244,6 +252,9 @@ jobs:
         if: always()
         run: |
           [ -f "$RUNNER_TEMP/keychains.before" ] || exit 0
-          security list-keychains -d user -s $(cat "$RUNNER_TEMP/keychains.before")
+          kcs=()
+          while IFS= read -r k; do [ -n "$k" ] && kcs+=("$k"); done < "$RUNNER_TEMP/keychains.before"
+          [ ${#kcs[@]} -gt 0 ] && security list-keychains -d user -s "${kcs[@]}"
+          security list-keychains -d user
           security delete-keychain "$RUNNER_TEMP/sign.keychain-db" 2>/dev/null || true
           rm -f "$RUNNER_TEMP/cert.p12" "$RUNNER_TEMP/notary.p8" "$RUNNER_TEMP/keychains.before"

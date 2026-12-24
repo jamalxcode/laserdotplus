@@ -106,9 +106,9 @@ struct GroupsView: View {
         let size = model.tileSize * 0.7
         return VStack(spacing: 2) {
             if h.kind == "video" {
-                ScrubThumb(path: h.path, size: size)
+                ScrubThumb(path: h.path, size: size, version: "\(h.modified).\(h.size)")
             } else {
-                FileIcon(path: h.path, size: size, thumbnail: h.kind == "image" || h.kind == "document")
+                FileIcon(path: h.path, size: size, thumbnail: h.kind == "image" || h.kind == "document", version: "\(h.modified).\(h.size)")
             }
             nameText(h).font(.caption2).lineLimit(1).truncationMode(.middle)
                 .foregroundStyle(selected ? Color.white : Color.primary)
@@ -259,7 +259,7 @@ struct RelatedStrip: View {
                 ForEach(items) { r in
                     Button { model.show(r.hit) } label: {
                         VStack(spacing: 2) {
-                            FileIcon(path: r.hit.path, size: 64, thumbnail: r.hit.kind == "image" || r.hit.kind == "video" || r.hit.kind == "document")
+                            FileIcon(path: r.hit.path, size: 64, thumbnail: r.hit.kind == "image" || r.hit.kind == "video" || r.hit.kind == "document", version: "\(r.hit.modified).\(r.hit.size)")
                             Text(r.hit.name).font(.caption2).lineLimit(1).truncationMode(.middle)
                             Text(L("related." + r.reason)).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
                         }

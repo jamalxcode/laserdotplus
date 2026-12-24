@@ -210,6 +210,22 @@
 - **Releases:** CI's app job builds the universal app with the CHANGELOG's version, runs every check and the
   self-test on it, and keeps that disk image (`release-dmg`); `release.yml` (on Linux) publishes exactly that file —
   no second build, about a minute after the check passes.
+- **0.1.45 (a third code review):** one junk walk at a time (`junkRun`: a new walk stops the running one and waits);
+  `JunkProgress` carries `root` (the app takes progress only for the place it walks) and `unreadable` (shown as "may
+  be incomplete", with or without finds). `JunkIndexed` reads the disk only after releasing the engine's lock.
+  `EmptyOnDisk` and the app's re-check count only plain system files; partial downloads are re-checked for a day's
+  quiet before the Trash; junk is moved deepest first. Drive lists (`opened.list`, `junk.list`) are keyed by the
+  drive's identity and written only while that drive is attached at that place (`listsHeldNow`); a path on a drive
+  that has left is filed nowhere; a list that failed to write stays dirty. `ByOpened` keeps its last order (3 minutes)
+  for the next pages. Thumbnails and video frames take the hit's `modified.size` as a version (task id), and
+  `fileStamp` adds the device and the change time's nanoseconds. Big & Old pages through every match (up to 100,000;
+  by last opened, up to the engine's ordered part) and says what it left. The updater checks the new copy with
+  `codesign --verify --deep --strict --all-architectures`, requires the running copy's team when it has one, refuses
+  to swap while the app still runs, and reports where both copies are if the rollback fails. `selftest.sh`: the drive
+  check fails closed (both lists present, LDPlus seen), `SELFTEST_KEEP` is emptied first and CI uploads screenshots
+  only when this run's report exists, settings are saved or the test doesn't run, the LDPlus check comes before the
+  clean-up trap, only an image it attached is detached, and an attach failure stops it. Keychain paths are saved one
+  per line. `build-ffmpeg.sh` rebuilds unless both tools are there.
 - **0.1.44 (a second code review):** the self-test runs with `LASERDOT_ONLY_VOLUMES=/Volumes/LDPlus`
   (`scan.ListVolumes` lists only those), so on the owner's Mac as the CI runner it never lists, indexes or
   screenshots the owner's drives; `selftest.sh` checks the report names no other drive before printing it or any

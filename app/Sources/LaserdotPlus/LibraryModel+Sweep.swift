@@ -50,17 +50,25 @@ extension LibraryModel {
         notice = L("sweep.renameAll.reading")
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             var plan: [(Hit, String)] = []
+            // Files whose details could not be read: counted and said, never
+            // passed over silently.
+            var unread = 0
             for h in items {
-                if let d = try? engine.details(path: h.path), let s = Self.suggestion(h, d) { plan.append((h, s)) }
+                guard let d = try? engine.details(path: h.path) else { unread += 1; continue }
+                if let s = Self.suggestion(h, d) { plan.append((h, s)) }
             }
             DispatchQueue.main.async {
                 guard let self else { return }
                 self.notice = nil
-                guard !plan.isEmpty else { self.notice = L("sweep.renameAll.none"); return }
+                let unreadNote = unread > 0 ? String(format: L("sweep.renameAll.unread"), countText(unread, "file")) : nil
+                guard !plan.isEmpty else {
+                    if let unreadNote { self.trouble = unreadNote } else { self.notice = L("sweep.renameAll.none") }
+                    return
+                }
                 let alert = NSAlert()
                 alert.messageText = String(format: L("sweep.renameAll.confirm"), plan.count)
                 alert.informativeText = plan.prefix(8).map { "\($0.0.name)  →  \($0.1)" }.joined(separator: "\n")
-                    + (plan.count > 8 ? "\n…" : "")
+                    + (plan.count > 8 ? "\n…" : "") + (unreadNote.map { "\n\n" + $0 } ?? "")
                 alert.addButton(withTitle: L("sweep.renameAll"))
                 alert.addButton(withTitle: L("action.cancel"))
                 guard alert.runFront() == .alertFirstButtonReturn else { return }
@@ -85,13 +93,29 @@ extension LibraryModel {
                     undo?.setActionName(L("sweep.renameAll"))
                 }
                 self.tellEngine(done.flatMap { [$0.from, $0.to] })
-                if failed == 0 {
+                if failed == 0 && unread == 0 {
                     self.notice = String(format: L("sweep.renameAll.done"), done.count)
                     self.sweep = nil
                     self.reviewIndex = nil
                 } else {
-                    // Said, and the review stays open on what is left.
-                    self.trouble = String(format: L("sweep.renameAll.some"), done.count, failed)
+                    // Said, and the review stays open on what is left: the
+                    // files renamed leave it (their old paths are gone).
+                    var parts: [String] = []
+                    if failed > 0 { parts.append(String(format: L("sweep.renameAll.some"), done.count, failed)) }
+                    if let unreadNote { parts.append(unreadNote) }
+                    self.trouble = parts.joined(separator: " ")
+                    let renamed = Set(done.map(\.from.path))
+                    if var s = self.sweep {
+                        s.removeAll { renamed.contains($0.path) }
+                        self.sweep = s.isEmpty ? nil : s
+                        if s.isEmpty {
+                            self.reviewIndex = nil
+                        } else {
+                            let i = min(self.reviewIndex ?? 0, s.count - 1)
+                            self.reviewIndex = i
+                            self.selectOne(s[i].path)
+                        }
+                    }
                 }
                 self.schedule(now: true, keepSelection: true)
                 }

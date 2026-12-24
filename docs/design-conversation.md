@@ -667,3 +667,12 @@ GitHub: the tested commit is pushed to `main` from the cloud session (a fast-for
 and `release.yml` publishes the disk image the owner's Mac built for that commit. 0.1.44 was released on
 24 Dec 2026. Then: "update repo convo design ideas readme".
 
+## 63. A third code review (0.1.45)
+
+The owner pasted a review of ce77688 (0.1.44): "fix below code based on below", 28 findings. All were checked against
+the code. Most were real and fixed; a few were real but narrower than written — item 22 (update signatures): releases
+are signed ad hoc for now, so the updater checks that the new copy's signature is intact and, once the app has a
+Developer ID, that it is the same team's; the download itself only ever comes from GitHub over HTTPS. Item 25 (Last
+Opened pages): the order is kept for three minutes per search, not forever, so a file opened meanwhile shows on the
+next first page.
+

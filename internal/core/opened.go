@@ -60,29 +60,79 @@ func (ld *Laserdot) openedPlaces() []openedPlace {
 		if d.holdsDrive() {
 			f = filepath.Join(d.dir, openedListFile)
 		}
-		id := d.uuid
-		if id == "" {
-			id = "dev:" + strconv.FormatUint(d.dev, 10)
-		}
-		out = append(out, openedPlace{d.mount, f, id})
+		out = append(out, openedPlace{d.mount, f, d.identity()})
 	}
 	return out
 }
 
+// identity: the drive itself (its volume UUID, else its device), so another
+// drive mounted at the same place never gets this one's records.
+func (d *drive) identity() string {
+	if d.uuid != "" {
+		return d.uuid
+	}
+	return "dev:" + strconv.FormatUint(d.dev, 10)
+}
+
 // openedKey: the list a path's date belongs to and how it is stored there.
-func (ld *Laserdot) openedKey(places []openedPlace, p string) (file, stored string) {
+// ok false: the path is on a drive that is no longer attached — its date is
+// kept nowhere (a drive's paths are never filed in this Mac's list).
+func (ld *Laserdot) openedKey(places []openedPlace, p string) (file, stored string, ok bool) {
 	for _, pl := range places {
 		if within(p, pl.mount) {
 			if pl.file == "" {
-				return openedListKey("", pl.id), p
+				return openedListKey("", pl.id), p, true
 			}
 			if rel, err := filepath.Rel(pl.mount, p); err == nil {
-				return openedListKey(pl.file, pl.id), rel
+				return openedListKey(pl.file, pl.id), rel, true
 			}
-			return openedListKey("", pl.id), p
+			return openedListKey("", pl.id), p, true
 		}
 	}
-	return filepath.Join(filepath.Dir(ld.dbPath), openedListFile), p
+	if ld.volumes.Dir != "" && within(p, ld.volumes.Dir) {
+		return "", "", false
+	}
+	return filepath.Join(filepath.Dir(ld.dbPath), openedListFile), p, true
+}
+
+// listsHeldNow: the drive lists that may be written now — "<file>\x00<id>"
+// for each drive attached at this moment and holding its own records. A list
+// whose drive has left (or another drive now sits at its place) is not
+// written: its records would land on the wrong disk.
+func (ld *Laserdot) listsHeldNow(name string) map[string]bool {
+	ld.mu.RLock()
+	defer ld.mu.RUnlock()
+	out := map[string]bool{}
+	for _, d := range ld.drives {
+		if d.holdsDrive() {
+			out[openedListKey(filepath.Join(d.dir, name), d.identity())] = true
+		}
+	}
+	return out
+}
+
+// writableList: the file to write a list key to now ("" none: in memory only,
+// or its drive is not the one attached there now).
+func writableList(key string, held map[string]bool) string {
+	file, _, hasID := strings.Cut(key, "\x00")
+	if file == "" || (hasID && !held[key]) {
+		return ""
+	}
+	return file
+}
+
+// writeList writes a list (temp file + rename); false when it could not.
+func writeList(file string, data []byte) bool {
+	tmp := file + ".tmp"
+	if os.WriteFile(tmp, data, 0o600) != nil {
+		os.Remove(tmp)
+		return false
+	}
+	if os.Rename(tmp, file) != nil {
+		os.Remove(tmp)
+		return false
+	}
+	return true
 }
 
 func (o *openedDates) load(file string) map[string]int64 {
@@ -124,7 +174,11 @@ func (ld *Laserdot) openedDatesOf(paths []string) (dates []int64, ok []bool, fro
 	o := &ld.od
 	o.mu.Lock()
 	for i, p := range paths {
-		file, stored := ld.openedKey(places, p)
+		file, stored, keep := ld.openedKey(places, p)
+		if !keep {
+			missing = append(missing, i)
+			continue
+		}
 		if v, had := o.load(file)[stored]; had {
 			dates[i], ok[i], fromMemory = v, true, true
 		} else {
@@ -154,7 +208,10 @@ func (ld *Laserdot) rememberOpened(places []openedPlace, paths []string, read ma
 		if strings.ContainsAny(paths[i], "\n\r\t") {
 			continue
 		}
-		file, stored := ld.openedKey(places, paths[i])
+		file, stored, keep := ld.openedKey(places, paths[i])
+		if !keep {
+			continue
+		}
 		m := o.load(file)
 		if old, had := m[stored]; (!had && len(m) < maxOpenedPerList) || (had && old != v) {
 			m[stored] = v
@@ -192,7 +249,10 @@ func (ld *Laserdot) refreshOpened(paths []string) {
 		if len(gone) > 0 {
 			o.mu.Lock()
 			for _, i := range gone {
-				file, stored := ld.openedKey(places, paths[i])
+				file, stored, keep := ld.openedKey(places, paths[i])
+				if !keep {
+					continue
+				}
 				if m := o.load(file); m != nil {
 					if _, had := m[stored]; had {
 						delete(m, stored)
@@ -207,15 +267,20 @@ func (ld *Laserdot) refreshOpened(paths []string) {
 	}()
 }
 
-// saveOpened writes the lists that changed (not the in-memory one).
+// saveOpened writes the lists that changed (not the in-memory one), each only
+// to its own drive while that drive is attached; one that could not be
+// written stays to be written the next time.
 func (ld *Laserdot) saveOpened() {
+	held := ld.listsHeldNow(openedListFile)
 	o := &ld.od
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	for file := range o.dirty {
-		delete(o.dirty, file)
-		real := openedListFileOf(file)
+		real := writableList(file, held)
 		if real == "" {
+			if openedListFileOf(file) == "" {
+				delete(o.dirty, file) // in memory only: nothing to write
+			}
 			continue
 		}
 		var b strings.Builder
@@ -225,9 +290,8 @@ func (ld *Laserdot) saveOpened() {
 			b.WriteString(p)
 			b.WriteByte('\n')
 		}
-		tmp := real + ".tmp"
-		if os.WriteFile(tmp, []byte(b.String()), 0o600) == nil {
-			os.Rename(tmp, real)
+		if writeList(real, []byte(b.String())) {
+			delete(o.dirty, file)
 		}
 	}
 }

@@ -8,6 +8,9 @@ import SwiftUI
 struct ScrubThumb: View {
     let path: String
     let size: CGFloat
+    /// The file's version as the index knows it (modified, size): when it
+    /// changes, the frames are read again (a file replaced under its name).
+    var version = ""
     @State private var frame: NSImage?
     /// The resting picture: a frame a tenth of the way in, for every format.
     @State private var poster: NSImage?
@@ -27,7 +30,7 @@ struct ScrubThumb: View {
                     .frame(width: size, height: size * 0.92)
                     .clipShape(RoundedRectangle(cornerRadius: 4))
             } else {
-                FileIcon(path: path, size: size, thumbnail: true)
+                FileIcon(path: path, size: size, thumbnail: true, version: version)
             }
             if bucket >= 0 {
                 // Where in the video the pointer is.
@@ -56,7 +59,13 @@ struct ScrubThumb: View {
         }
         .onDisappear { prefetch?.cancel() }
         .accessibilityHidden(true)
-        .task(id: "\(path)|\(Int(size / 64))") {
+        .task(id: "\(path)|\(Int(size / 64))|\(version)") {
+            // Another file, or this one changed: nothing of the last one's.
+            prefetch?.cancel()
+            prefetch = nil
+            cache = [:]
+            frame = nil
+            poster = nil
             // Not for a tile only passing by while scrolling.
             try? await Task.sleep(nanoseconds: 200_000_000)
             if Task.isCancelled { return }

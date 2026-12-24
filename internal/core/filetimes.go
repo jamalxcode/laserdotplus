@@ -2,6 +2,8 @@ package core
 
 import (
 	"sort"
+	"sync"
+	"time"
 
 	"github.com/jamalxcode/laserdotplus/internal/index"
 	"github.com/jamalxcode/laserdotplus/internal/scan"
@@ -54,11 +56,18 @@ var byOpenedCap = ByOpenedLimit
 // search, not just a page (the critique: the Last Opened column sorted only
 // the rows loaded). One attribute read per match, up to ByOpenedLimit.
 func (ld *Laserdot) ByOpened(q string, offset, limit int, reverse bool) (*SearchResults, error) {
+	// The next pages of the same list reuse the order the first page made (a
+	// few minutes at most): one read of every match per list, not per page,
+	// and pages that agree with each other while dates are read again.
+	if offset > 0 {
+		if r, ok := ld.openedOrderFor(q, reverse); ok {
+			return ld.openedPage(q, r, offset, limit)
+		}
+	}
 	r, err := ld.search(q, SearchOptions{Page: index.Page{Limit: byOpenedCap}})
 	if err != nil || r == nil {
 		return r, err
 	}
-	total := r.Total
 	paths := make([]string, len(r.Hits))
 	for i := range r.Hits {
 		paths[i] = r.Hits[i].Path
@@ -80,6 +89,46 @@ func (ld *Laserdot) ByOpened(q string, offset, limit int, reverse bool) (*Search
 		}
 		return r.Hits[i].Opened > r.Hits[j].Opened
 	})
+	ld.keepOpenedOrder(q, reverse, r)
+	return ld.openedPage(q, r, offset, limit)
+}
+
+// lastOpenedOrder: the last last-opened order made, for its next pages.
+type lastOpenedOrder struct {
+	mu      sync.Mutex
+	q       string
+	reverse bool
+	at      time.Time
+	r       *SearchResults
+}
+
+const openedOrderKept = 3 * time.Minute
+
+func (ld *Laserdot) keepOpenedOrder(q string, reverse bool, r *SearchResults) {
+	o := &ld.openedOrder
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	c := *r
+	c.Hits = append([]Hit(nil), r.Hits...)
+	o.q, o.reverse, o.at, o.r = q, reverse, time.Now(), &c
+}
+
+func (ld *Laserdot) openedOrderFor(q string, reverse bool) (*SearchResults, bool) {
+	o := &ld.openedOrder
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	if o.r == nil || o.q != q || o.reverse != reverse || time.Since(o.at) > openedOrderKept {
+		return nil, false
+	}
+	c := *o.r
+	c.Hits = append([]Hit(nil), o.r.Hits...)
+	return &c, true
+}
+
+// openedPage cuts one page out of a last-opened order (r: the ordered matches,
+// r.Total the whole search's count).
+func (ld *Laserdot) openedPage(q string, r *SearchResults, offset, limit int) (*SearchResults, error) {
+	total := r.Total
 	// Past the matches put in order, the rest follow in the search's own
 	// order: every match is still there (the count is the whole search's,
 	// and Select All gets them all), and OrderedUpTo says where the

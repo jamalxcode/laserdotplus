@@ -780,6 +780,13 @@ final class LibraryModel: ObservableObject {
                 // Select All — the 40,000-file self-test caught it).
                 guard let self, q == self.effectiveQuery else { return }
                 _ = gen
+                // The order changed while the pages were read (another sort
+                // chosen): pages of two orders would miss some files and
+                // repeat others — none is taken, and it says so.
+                guard sort == self.sort, reverse == self.reverse, opened == self.openedOrder else {
+                    self.notice = L("notice.selectAllAgain")
+                    return
+                }
                 let have = Set(self.results.map(\.path))
                 self.results += more.filter { !have.contains($0.path) }
                 self.selection = Set(self.results.map(\.path))

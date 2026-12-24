@@ -112,8 +112,12 @@ public struct JunkProgress: Decodable, Sendable {
     /// `items` start at this find; `total` finds so far.
     public var from: Int
     public var total: Int
+    /// The place being walked (or last walked): a find of another walk is not this one's.
+    public var root: String
+    /// Files and folders the walk could not read: its list may miss junk there.
+    public var unreadable: Int
 
-    enum CodingKeys: String, CodingKey { case running, folders, current, items, from, total }
+    enum CodingKeys: String, CodingKey { case running, folders, current, items, from, total, root, unreadable }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -123,6 +127,8 @@ public struct JunkProgress: Decodable, Sendable {
         items = (try? c.decode([JunkItem].self, forKey: .items)) ?? []
         from = (try? c.decode(Int.self, forKey: .from)) ?? 0
         total = (try? c.decode(Int.self, forKey: .total)) ?? 0
+        root = (try? c.decode(String.self, forKey: .root)) ?? ""
+        unreadable = (try? c.decode(Int.self, forKey: .unreadable)) ?? 0
     }
 }
 

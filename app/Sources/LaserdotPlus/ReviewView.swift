@@ -32,7 +32,7 @@ struct ReviewView: View {
                             }
                             .frame(width: edge, height: edge * 0.92 + 68)
                         } else if h.kind == "video" {
-                            ScrubThumb(path: h.path, size: edge)
+                            ScrubThumb(path: h.path, size: edge, version: "\(h.modified).\(h.size)")
                                 .overlay {
                                     Button { playing = h.path } label: {
                                         Image(systemName: "play.circle.fill").font(.system(size: 56))
@@ -43,7 +43,7 @@ struct ReviewView: View {
                                 }
                             FrameStrip(path: h.path, count: 10, height: 60)
                         } else {
-                            FileIcon(path: h.path, size: edge, thumbnail: true)
+                            FileIcon(path: h.path, size: edge, thumbnail: true, version: "\(h.modified).\(h.size)")
                         }
                     }
                     .frame(width: g.size.width, height: g.size.height)

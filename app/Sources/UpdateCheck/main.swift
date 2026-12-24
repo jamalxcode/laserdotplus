@@ -99,6 +99,31 @@ func run(_ tool: String, _ args: [String]) -> Int32 {
     return p.terminationStatus
 }
 
+/// What a tool prints (stdout and stderr), and how it ended.
+func output(_ tool: String, _ args: [String]) -> (status: Int32, text: String) {
+    let p = Process()
+    p.executableURL = URL(fileURLWithPath: tool)
+    p.arguments = args
+    let pipe = Pipe()
+    p.standardOutput = pipe
+    p.standardError = pipe
+    guard (try? p.run()) != nil else { return (-1, "") }
+    let data = pipe.fileHandleForReading.readDataToEndOfFile()
+    p.waitUntilExit()
+    return (p.terminationStatus, String(decoding: data, as: UTF8.self))
+}
+
+/// An app's signature: whether it is intact (every file it covers, every
+/// program inside, both chips) and whose it is (its team; nil when signed
+/// ad hoc).
+func signature(_ app: URL) -> (intact: Bool, team: String?) {
+    let intact = output("/usr/bin/codesign", ["--verify", "--deep", "--strict", "--all-architectures", app.path]).status == 0
+    let shown = output("/usr/bin/codesign", ["-dv", app.path]).text
+    let team = shown.split(separator: "\n").first { $0.hasPrefix("TeamIdentifier=") }
+        .map { String($0.dropFirst("TeamIdentifier=".count)) }
+    return (intact, team == "not set" ? nil : team)
+}
+
 func info(_ app: URL, _ key: String) -> String? {
     NSDictionary(contentsOf: app.appendingPathComponent("Contents/Info.plist"))?[key] as? String
 }
@@ -140,6 +165,18 @@ func install(version: String, app: URL, pid: pid_t) -> Never {
         run("/usr/bin/hdiutil", ["detach", "-force", mnt.path])
         fail("the disk image does not hold Laserdot+ \(version)")
     }
+    // Its signature: intact (nothing in it changed since it was signed), and
+    // from the same team as the copy running now when that one has a team
+    // (a Developer ID): an update is never taken from anyone else.
+    let now = signature(app), new = signature(fresh)
+    guard new.intact else {
+        run("/usr/bin/hdiutil", ["detach", "-force", mnt.path])
+        fail("the new version's signature is broken: not installed")
+    }
+    if let team = now.team, new.team != team {
+        run("/usr/bin/hdiutil", ["detach", "-force", mnt.path])
+        fail("the new version is not signed by the same developer (\(new.team ?? "none")): not installed")
+    }
 
     // 3. Copied next to the old app (same disk, so the swap is one rename).
     let staged = app.deletingLastPathComponent().appendingPathComponent(".Laserdot+ \(version).app")
@@ -154,6 +191,12 @@ func install(version: String, app: URL, pid: pid_t) -> Never {
 
     // 4. Once Laserdot+ has quit: the old copy to the Trash, the new one in.
     for _ in 0..<600 where kill(pid, 0) == 0 { usleep(100_000) }
+    // Never swapped under a running copy: still running after a minute, the
+    // update stops here and the copy made is removed.
+    guard kill(pid, 0) != 0 else {
+        try? fm.removeItem(at: staged)
+        fail("Laserdot+ did not quit: not installed (try again)")
+    }
     // Where the old copy went: the Trash, or (if the Trash would not take
     // it) aside next to it, on the same disk — never in the temporary
     // folder, which is removed on the way out.
@@ -177,10 +220,19 @@ func install(version: String, app: URL, pid: pid_t) -> Never {
     do {
         try fm.moveItem(at: staged, to: app)
     } catch {
-        // Put the old one back, from wherever it went.
-        if let back = (trashed as URL?) ?? aside { try? fm.moveItem(at: back, to: app) }
-        try? fm.removeItem(at: staged)
-        fail("could not put the new version in place: \(error.localizedDescription)")
+        // Put the old one back, from wherever it went — and say where it is
+        // when that fails too (never left without a word).
+        let back = (trashed as URL?) ?? aside
+        var restored = false
+        if let back { restored = (try? fm.moveItem(at: back, to: app)) != nil }
+        if restored {
+            try? fm.removeItem(at: staged)
+            fail("could not put the new version in place (\(error.localizedDescription)); the old one is back")
+        }
+        // Neither: the new copy stays where it was staged, so one copy can
+        // be opened, and where both are is said.
+        fail("could not put the new version in place (\(error.localizedDescription)), nor the old one back: "
+             + "the old one is at \(back?.path ?? "?"), the new one at \(staged.path)")
     }
     if let aside { // in place: the old copy goes to the Trash now if it can (a test's copy is simply removed)
         var out: NSURL?

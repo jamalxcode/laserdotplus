@@ -16,19 +16,48 @@ cd "$(dirname "$0")/../.."
 APP="app/build/Laserdot+.app"
 test -x "$APP/Contents/MacOS/LaserdotPlus" || { echo "build the app first (bundle.sh)" >&2; exit 1; }
 
+# Checked before anything is set up (and before the clean-up below could
+# eject it): a drive called LDPlus that is not this test's is left alone.
+[ -d /Volumes/LDPlus ] && { echo "/Volumes/LDPlus is in use: eject it first" >&2; exit 1; }
+# SELFTEST_KEEP: replaced only if it is an earlier self-test's output (or
+# empty), and emptied now, so nothing from an earlier run is left in it
+# whatever happens to this one.
+if [ -n "${SELFTEST_KEEP:-}" ]; then
+  if [ -d "$SELFTEST_KEEP" ] && [ -n "$(ls -A "$SELFTEST_KEEP")" ] && [ ! -f "$SELFTEST_KEEP/report.json" ]; then
+    echo "SELFTEST_KEEP=$SELFTEST_KEEP holds other files: not replaced" >&2; exit 1
+  fi
+  rm -rf "$SELFTEST_KEEP"
+fi
+
 work=$(mktemp -d)
 prefs="$work/prefs.plist"
-defaults export app.laserdot.LaserdotPlus "$prefs" 2>/dev/null || rm -f "$prefs"
+# The app's settings, saved to be put back. When there are some and they
+# can't be saved, the test does not run (it would lose them).
+had_prefs=false
+if defaults read app.laserdot.LaserdotPlus >/dev/null 2>&1; then
+  defaults export app.laserdot.LaserdotPlus "$prefs" && [ -s "$prefs" ] || { echo "could not save the app's settings: not run" >&2; rm -rf "$work"; exit 1; }
+  had_prefs=true
+fi
+attached=false
 cleanup() {
-  hdiutil detach /Volumes/LDPlus -force >/dev/null 2>&1 || true
+  # Only the disk image this test attached.
+  if $attached; then hdiutil detach /Volumes/LDPlus -force >/dev/null 2>&1 || true; fi
   # Always, CI included: CI runs on the owner's Mac too (MAC_RUNNER).
-  if [ -f "$prefs" ]; then defaults import app.laserdot.LaserdotPlus "$prefs"; else defaults delete app.laserdot.LaserdotPlus >/dev/null 2>&1 || true; fi
+  if $had_prefs; then
+    defaults import app.laserdot.LaserdotPlus "$prefs" || echo "::error::the app's settings could not be put back: they are in $prefs" >&2
+  else
+    defaults delete app.laserdot.LaserdotPlus >/dev/null 2>&1 || true
+  fi
   # Only this test's engine (started with --db in $work), never the owner's own Laserdot+.
   pkill -f -- "--db $work/data/index.db" 2>/dev/null || true
-  rm -rf "$work"
+  # The settings stay on the disk if they could not be put back.
+  if $had_prefs && [ "$(defaults read app.laserdot.LaserdotPlus >/dev/null 2>&1 && echo y)" != y ]; then
+    rm -rf "$work/fixtures" "$work/drive.sparseimage" "$work/selftest" "$work/data"
+  else
+    rm -rf "$work"
+  fi
 }
 trap cleanup EXIT
-[ -d /Volumes/LDPlus ] && { echo "/Volumes/LDPlus is in use: eject it first" >&2; exit 1; }
 
 fx="$work/fixtures"
 mkdir -p "$fx/Trips/2023" "$fx/Trips/2024" "$fx/Photos" "$fx/Films" "$fx/Docs"
@@ -53,7 +82,11 @@ mkdir -p "$fx/Old/Empty"
 # most portable drives (the owner's T5 EVO): no reliable file events, ._
 # files, no inodes to trust.
 hdiutil create -type SPARSE -size 1g -fs ExFAT -volname LDPlus "$work/drive" >/dev/null
-for i in 1 2 3 4 5; do hdiutil attach "$work/drive.sparseimage" >/dev/null && break; sleep $((i * 3)); done
+for i in 1 2 3 4 5; do
+  if hdiutil attach "$work/drive.sparseimage" >/dev/null; then attached=true; break; fi
+  sleep $((i * 3))
+done
+$attached && [ -d /Volumes/LDPlus ] || { echo "::error::the test drive could not be attached"; exit 1; }
 mkdir -p /Volumes/LDPlus/Movies && cp internal/media/testdata/vp9.webm /Volumes/LDPlus/Movies/holiday.webm
 cp internal/media/testdata/vp9.webm /Volumes/LDPlus/Movies/spare.webm   # deleted behind the app's back
 
@@ -78,22 +111,25 @@ echo "--- the drive's own folder (its index lives there):"; ls -la /Volumes/LDPl
 test -f "$out/report.json" || { echo "no report"; exit 1; }
 # Before the report or any screenshot leaves this Mac (the job log and artifacts of a public
 # repository): the app saw no drive but the test's own.
-python3 - "$out/report.json" <<'PY' || { echo "::error::the self-test saw a drive other than LDPlus: no screenshots kept"; exit 1; }
+# Fails closed: a report without both lists (or not lists of names) passes
+# nothing on.
+python3 - "$out/report.json" <<'PY' || { echo "::error::the self-test's drive check failed (another drive seen, or the report lacks its drive lists): no report or screenshots kept"; exit 1; }
 import json, sys
 r = json.load(open(sys.argv[1]))
-seen = set(r.get("drives", [])) | set(r.get("space_drives", []))
-sys.exit(0 if seen <= {"LDPlus"} else 1)
+seen = set()
+for key in ("drives", "space_drives"):
+    v = r.get(key)
+    if not isinstance(v, list) or not all(isinstance(x, str) for x in v):
+        sys.exit(1)
+    seen |= set(v)
+sys.exit(0 if seen <= {"LDPlus"} and "LDPlus" in seen else 1)
 PY
 cat "$out/report.json" || { cat "$work/app.log"; exit 1; }
 if [ -n "${CI:-}" ]; then
   for f in "$out"/*.png; do echo "=== SCREENSHOT $(basename "$f")"; base64 -i "$f" | tr -d '\n'; echo; done
 fi
 if [ -n "${SELFTEST_KEEP:-}" ]; then
-  # Replaced only if it is an earlier self-test's output (or empty): never
-  # a folder that holds anything else.
-  if [ -d "$SELFTEST_KEEP" ] && [ -n "$(ls -A "$SELFTEST_KEEP")" ] && [ ! -f "$SELFTEST_KEEP/report.json" ]; then
-    echo "SELFTEST_KEEP=$SELFTEST_KEEP holds other files: not replaced" >&2; exit 1
-  fi
-  rm -rf "$SELFTEST_KEEP" && mkdir -p "$SELFTEST_KEEP" && cp -R "$out"/* "$SELFTEST_KEEP"/
+  # Emptied at the start; filled only now, after the drive check.
+  mkdir -p "$SELFTEST_KEEP" && cp -R "$out"/* "$SELFTEST_KEEP"/
 fi
 python3 app/scripts/check-selftest.py "$out/report.json" /Volumes/LDPlus "$(dirname "$LASERDOT_DB")"

@@ -16,7 +16,7 @@ ARCHS="${FFMPEG_ARCHS:-$(lipo -archs build/go/laserdotd 2>/dev/null || uname -m)
 # the chips, or this script (its configure flags, the network switches) —
 # not only the version.
 STAMP="$VERSION $ARCHS $(shasum -a 256 "$SELF" | cut -c1-16)"
-if [ -x "$OUT/ffprobe" ] && [ "$(cat "$OUT/STAMP" 2>/dev/null)" = "$STAMP" ]; then
+if [ -x "$OUT/ffprobe" ] && [ -x "$OUT/ffmpeg" ] && [ "$(cat "$OUT/STAMP" 2>/dev/null)" = "$STAMP" ]; then
   echo "ffmpeg $VERSION already built ($ARCHS)"
   exit 0
 fi

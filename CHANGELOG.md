@@ -2,7 +2,30 @@
 
 What's new in each version, in plain words. A new `## x.y.z` section is released when CI passes on main.
 
-## 0.1.44
+## 0.1.45
+
+Fixes from a third code review:
+
+- **Clean Up ▸ Junk:** a download that went on since the look is never moved to the Trash; a folder that holds a
+  folder named like a system file (`.DS_Store`) is not "empty"; empty folders inside empty folders go in one
+  clean-up; folders that couldn't be read are said ("there may be more junk there"), even when junk was found; a look
+  at one drive never mixes with a look still ending at another; and looking no longer holds up indexing on a slow
+  drive.
+- **Big & Old** looks at every match (up to 100,000) instead of the first 5,000, and says when some weren't looked at.
+- **Pictures** shown for a file update when the file changes, while it is on screen.
+- **What Is This? ▸ Rename All:** files whose details couldn't be read are said, and after a partial rename the
+  review keeps only the files still to do.
+- **Select All** never mixes two orders when the sort changes while it runs.
+- **Last Opened:** the next pages of a list reuse its order (no second read of every file), dates that couldn't be
+  saved are saved later, and a drive's dates are never written to another drive at the same place, nor to this Mac.
+  The same for junk notes.
+- **Updates:** the new version's signature is checked before it is installed (and must be the same developer's when
+  the running copy has one); the update never replaces a copy that is still running; and a failed swap says where
+  both copies are.
+- **For the owner's Mac as the test machine:** no screenshot from an earlier run can be uploaded, the drive check
+  fails closed, the app's settings are never lost, an LDPlus drive that isn't the test's is never ejected, keychain
+  paths with spaces are put back, and a test drive that won't attach stops the test.
+
 
 Fixes from a second code review:
 

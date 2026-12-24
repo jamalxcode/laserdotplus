@@ -175,6 +175,9 @@ type Laserdot struct {
 	junkMu   sync.Mutex
 	junk     JunkProgress
 	junkStop atomic.Bool
+	junkRun  sync.Mutex // one walk at a time
+	// openedOrder: the last last-opened order, for its next pages.
+	openedOrder lastOpenedOrder
 	// fpKey: this Mac's key that signs the fingerprints kept on drives.
 	fpKeyOnce  sync.Once
 	fpKeyBytes []byte
