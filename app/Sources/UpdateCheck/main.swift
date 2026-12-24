@@ -159,7 +159,11 @@ func install(version: String, app: URL, pid: pid_t) -> Never {
     // folder, which is removed on the way out.
     var trashed: NSURL?
     var aside: URL?
-    if (try? fm.trashItem(at: app, resultingItemURL: &trashed)) == nil {
+    // The test of the swap (CI, ship-local.sh — on the owner's Mac too)
+    // swaps a temporary copy: it never goes through the Trash (an app in the
+    // Trash makes AppCleaner and the like pop up, at every test run).
+    let testRun = ProcessInfo.processInfo.environment["LASERDOTPLUS_UPDATE_NO_OPEN"] != nil
+    if testRun || (try? fm.trashItem(at: app, resultingItemURL: &trashed)) == nil {
         let old = app.deletingLastPathComponent().appendingPathComponent(".Laserdot+ previous.app")
         try? fm.removeItem(at: old)
         do {
@@ -178,9 +182,9 @@ func install(version: String, app: URL, pid: pid_t) -> Never {
         try? fm.removeItem(at: staged)
         fail("could not put the new version in place: \(error.localizedDescription)")
     }
-    if let aside { // in place: the old copy goes to the Trash now if it can
+    if let aside { // in place: the old copy goes to the Trash now if it can (a test's copy is simply removed)
         var out: NSURL?
-        if (try? fm.trashItem(at: aside, resultingItemURL: &out)) == nil { try? fm.removeItem(at: aside) }
+        if testRun || (try? fm.trashItem(at: aside, resultingItemURL: &out)) == nil { try? fm.removeItem(at: aside) }
     }
     if ProcessInfo.processInfo.environment["LASERDOTPLUS_UPDATE_NO_OPEN"] == nil { // CI checks the swap only
         run("/usr/bin/open", [app.path])

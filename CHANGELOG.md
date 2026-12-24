@@ -24,7 +24,8 @@ Fixes from a second code review:
 - **Intel Macs:** the whole app, its ffmpeg included, is now built for both Intel and Apple silicon (before, only the
   engine was).
 - **For the owner's Mac as the test machine:** the self-test sees only its own test drive (never the drives plugged
-  into that Mac), checks that before any screenshot is kept, and puts the app's settings back.
+  into that Mac), checks that before any screenshot is kept, and puts the app's settings back. Its test of the
+  updater no longer puts a copy of Laserdot+ in the Trash at every run (AppCleaner popped up each time).
 
 ## 0.1.43
 
