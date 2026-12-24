@@ -138,6 +138,10 @@ Contains Part of This Video is still the costliest.
 
 ## To do later
 
+- **A chosen kind as a ticked button** (seen in 0.1.47's screenshots): choosing Images shows it only as a pill in
+  the search box; the Images button leaves the row instead of staying ticked. The engine lists a chosen kind without
+  a count; keep it in the row, ticked.
+
 - **Switching views with 40,000 files selected** (found in 0.1.39's first CI run): the list redraws its selection and
   the window can stall over 2 s. The self-test now switches views with one file chosen; Select All alone is still
   checked. Look at keeping the selection out of the view switch.
@@ -177,3 +181,13 @@ and do as much as possible locally".
   app in the Trash (AppCleaner's SmartDelete popped up at every run).
 - **ffmpeg built once per recipe** — *done in 0.1.44*: rebuilt only when its version, chips or script change; the
   first universal build took about 2 minutes on greyM3, later runs reuse it.
+
+## The redesign (0.1.47)
+
+From the owner's mock-up ("The File Workshop"). Built: the sidebar with each drive's fullness, indexing time left and
+a red bar when nearly full; Drive Health; filter drop-downs and kind buttons; the sort and view bar; Preview with a
+filmstrip and double-click zoom; the action bar with keys and counts; Compare (six side by side); "2 copies" tags;
+rename suggestions; related files by reason; the review tray that opens; the folding side panel; the clickable path
+with Undo. Left out at the owner's word ("dont do 9 11 12"): lens, aperture, shutter and ISO (the engine does not
+read them yet), a map picture (it would need the network), and the lamp drawing and "The File Workshop" title.
+

@@ -6,14 +6,22 @@ plugged in. See what a file is when its name doesn't say, clear out junk, and re
 **[⬇ Download Laserdot+ (latest version)](https://github.com/jamalxcode/laserdotplus/releases/latest/download/LaserdotPlus.dmg)**
 — macOS 14 or later, Intel or Apple silicon · [what's new and all versions](https://github.com/jamalxcode/laserdotplus/releases)
 
-- **One window, centred on the files:** search at the top (places and choice bands with counts, as in Laserdot, each
-  folded to one line until you open it), a slim right pane with the preview and everything about the selected file —
-  a storyboard of twelve frames for a video, its tracks, languages and subtitles, a photo's camera and place, a document's author, a spreadsheet's
-  columns, every date the file carries (all written one way: "14/12/26 06:25", or "Today 06:25") — and a bottom bar with its
-  full path. Drag the edges to resize.
-- **Four ways to look:** a list with sortable columns, big thumbnails (videos flip through under the pointer), a
-  contact sheet of the pictures and videos (a strip of frames per video, to tell films apart at a glance) and groups — by month, folder, kind,
-  resolution, camera, artist, album… each with how many files and how much space, folded with a click.
+- **One window, three parts:** drives on the left, the files in the middle, everything about the chosen file on the
+  right. The left side shows This Mac and each connected drive with how full it is ("583 GB of 994 GB used"), a green
+  "Indexed" dot or how long indexing has left, a red bar and a link to the biggest folders when a drive is over 90%
+  full, and the tools (Compare Places, Clean Up, **Drive Health** — whether each disk says it is healthy).
+- **Filters as drop-downs** (Folder, Type, Resolution, Length, Camera…, each with counts), the kinds as big buttons
+  (Videos 183 · Images 2,491), "+ More" for every choice, and Clear filters.
+- **Five ways to look:** a list with sortable columns, big thumbnails (videos flip through under the pointer), a
+  contact sheet (a strip of frames per video), groups (by month, folder, kind, resolution, camera, artist… with how
+  many files and how much space), and **Preview** — the file big in the middle with a strip of files under it; videos
+  play, double-click a picture for full size, ← → step through.
+- **An action bar** for the chosen files: Keep K · Rename R · Find Similar F · Compare C (up to six side by side) ·
+  Mark for Review M · Move to Trash T, with how many files and how big. Rename offers a name from the file's date
+  and place. A **"2 copies"** tag marks files with a same-name, same-size copy elsewhere.
+- **The side panel** folds into parts — File (with the full path and exact size), Photo, Video, Dates, Frames,
+  Related files (narrow them to the same shoot, same place, looks alike, beside it). A **clickable path** at the
+  bottom opens any folder above the file; Undo sits beside it.
 - **Where a photo was taken:** at the top of the side panel, under Where, a short place ("29.376, 47.977" — click it
   for the files taken nearby) and **Map ↗**, which opens Google Maps at that spot in your web browser (only when you
   click it; Laserdot+ itself sends nothing).
@@ -24,8 +32,8 @@ plugged in. See what a file is when its name doesn't say, clear out junk, and re
   only those files); **What These Have in Common** for several files; and **Find Similar ▸** by look (pictures that
   look alike, wherever they are), shoot, place, length, size or name.
 - **Review, one file at a time:** K keeps it, T moves it to the Trash at once (Edit ▸ Undo brings it back), Space
-  plays a video right in the window, M marks it for the clean-up tray ("1 file for the Trash · 30 bytes"), ← → step
-  back and forth.
+  plays a video right in the window, M marks it for the review tray (open it to see the files, take any back out),
+  ← → step back and forth.
 - **What Is This?** goes through the files whose names say nothing (`IMG_1234`, `Untitled`…) and suggests a name from
   what is inside — when a photo was taken, its title, the camera, the artist or album; R renames. When there is
   nothing to go on, it says so rather than make a name up.
