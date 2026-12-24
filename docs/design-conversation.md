@@ -604,3 +604,42 @@ The first CI run's screenshot showed the place far down the side panel, under Re
 the top facts, under Where, and left out of the Photo section (a section left empty is not shown). Released as 0.1.42
 on 14 December 2026 (21:29 Kuwait time). The owner then asked: "once done update readme specs repo design rules
 convo".
+
+## 60. A code review, all of it (0.1.43)
+
+The owner pasted a 28-item code review of 0.1.42 (nine high priority, eleven functional, eight performance): "review
+below issues and confirm they are issues, if true issues, fix them". 26 were real and fixed; the rest were narrowed
+as far as they go. The main ones: exact duplicates are compared byte for byte with the kept copy right before they
+move (a cached fingerprint can no longer make two files look the same), and a copy replaced since the scan (another
+inode) is left alone; keep choices and the protected folder survive the end of a scan; similar pictures and videos
+group only when each is like every other (no chains); a drive is known by its volume UUID, and one swapped for
+another at the same mount point is noticed; a damaged encrypted index or checksum list is reported, never written
+over; Undo names what could not go back; the watcher no longer moves past a failed change. Two limits stayed: a file
+can still change between the last check and the move (the gap is now a moment), and Go's picture decoding can't be
+stopped half way (ffmpeg now can).
+
+The first Mac run failed on macOS only: a test drive is a folder, and asking a folder for its volume UUID gives its
+disk's, so every test drive shared one key. A UUID is now read only where a volume is mounted. The owner: "merge it
+to main when CI passes". GitHub then gave no Mac for about half an hour, twice; the release came at 23:28 UTC on
+23 December 2026.
+
+## 61. Faster: the owner's Mac instead of GitHub's (no release)
+
+While waiting, the owner asked "give me 10 suggestions on making this faster ?", then "do all 10". Done: one Mac job
+per commit (the engine's macOS tests moved into the app job), a watchdog that restarts a run left waiting 8 minutes
+for a Mac, Swift builds kept in the Actions cache, `Ship-when-green: yes` in a commit message (main and the release
+follow by themselves when CI passes), documents-only pushes build nothing (already so), and the owner's Mac as an
+optional runner. Building for one chip on branches was left out: the release reuses the branch's universal build. A
+second Mac pool (`macos-15`) for retries was tried and dropped: no Mac came sooner, and the self-test fails on its
+smaller screen.
+
+Then: "lets make things faster for next time, i want to avoid the gthub wait and do as much as possible locally".
+The self-test moved into `app/scripts/selftest.sh` (CI and the Mac run the same script), and
+`app/scripts/ship-local.sh` runs every CI check on the owner's Mac, marks the commit `local-mac` on GitHub (CI and
+the release workflow then stand down), publishes the release if the CHANGELOG has a new version, and fast-forwards
+main. The owner installed Xcode and ran it: everything passed in 6 minutes. Then the owner's Mac (greyM3) became
+the CI runner (`MAC_RUNNER`): a push is tested there in about 4 minutes with no queue (the first run spent 7 more
+minutes uploading caches, so a self-hosted Mac now keeps its builds in place and uploads none). Last, the owner
+shared the Laserdot+ folder with `claude remote-control`, so a session can run on that Mac itself. A cloud session
+already running did not get the folder; a new session started on greyM3 ▸ laserdotplus does. The owner then asked:
+"update repo convo design ideas readme".

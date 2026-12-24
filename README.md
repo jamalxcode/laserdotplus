@@ -72,3 +72,6 @@ To test, merge and release from your own Mac (no waiting for GitHub's Macs): add
 `CHANGELOG.md`, commit, then run `app/scripts/ship-local.sh` on the branch. It runs every check CI runs, the
 self-test included, marks the commit tested on GitHub so CI doesn't test it again, fast-forwards `main` and
 publishes the release. It needs Xcode, Go, Python 3 and the GitHub CLI signed in (`gh auth login`).
+
+CI tests every push on the owner's Mac (a self-hosted runner, set with the repository variable `MAC_RUNNER`) in
+about 4 minutes; without it, on GitHub's Macs. `gh variable delete MAC_RUNNER` switches back.

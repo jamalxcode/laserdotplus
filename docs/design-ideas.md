@@ -153,3 +153,22 @@ Contains Part of This Video is still the costliest.
   `drive.info.files`, `drive.info.indexOn`, `drive.info.indexMac`, `views.moveLeft`, `views.moveRight`. Also code
   only the tests call: `core.FindJunk`, `index.ReplaceRoot`, `query.All`, `media.FromFFprobe` and
   `media.HasHDR10Plus` (move into the tests), and the app's unused `Engine.retire()` (delete). No visible change.
+
+## Faster development (2026-12-23 and 24)
+
+The owner: "give me 10 suggestions on making this faster ?", then "do all 10", then "i want to avoid the gthub wait
+and do as much as possible locally".
+
+- ~~One Mac per commit~~ — *done*: the engine's macOS tests run in the app job.
+- ~~The owner's Mac as the runner~~ — *done 2026-12-24* (`MAC_RUNNER`, greyM3): about 4 minutes a push, no queue.
+- ~~A watchdog for Macs that never come~~ — *done*: restarts a run after 8 minutes of waiting.
+- ~~A second Mac pool on retry~~ — *tried and dropped* (`macos-15`: no sooner, and the self-test fails there).
+- ~~Swift build cache~~ — *done* (on GitHub's Macs; the owner's Mac keeps its builds in place).
+- ~~Ship when green~~ — *done*: `Ship-when-green: yes` in a commit message.
+- ~~Documents build nothing~~ — *was already so*.
+- ~~Ship from the owner's Mac~~ — *done*: `app/scripts/ship-local.sh` (tests, marks, releases, main in about 6 min).
+- ~~Sessions on the owner's Mac~~ — *done*: `claude remote-control` in `~/laserdotplus`.
+- **One chip on branches** — *not done*: the release reuses the branch's universal build, and the owner's Mac makes
+  the time small anyway.
+- **Keep the Mac awake** (suggested, the owner's choice): `sudo pmset -c sleep 0`, so a push is never held until it
+  wakes.

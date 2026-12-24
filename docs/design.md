@@ -71,6 +71,9 @@ side panel shows the space each clean-up could free here. Click, ⌘-click, ⇧-
   tray and toolbar in plain words, What Is This? only with a suggestion, one Done for Clean Up, media-only contact
   sheet, clearer empty screens.
 - 0.1.42: a photo's place, under Where, links to Google Maps in the browser ("Map ↗"). Released 14 December 2026.
+- 0.1.43: a code review's fixes — duplicates compared byte for byte before they move, drives known by their volume
+  UUID, damaged indexes and checksum lists reported, Undo that names what couldn't go back. Released 23 December 2026.
+- Since 0.1.43: built and tested on the owner's Mac (`ship-local.sh`, the CI runner), GitHub's Macs only as fallback.
 - Next: folder covers, tabs, places (GPS groups), saved views (on their drive); then Phase 3.
 
 ## Phases
