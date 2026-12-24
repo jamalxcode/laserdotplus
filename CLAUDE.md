@@ -62,7 +62,8 @@ app/scripts/build-go.sh                      # laserdotd (macOS; `universal` for
 (cd app && swift build && LASERDOTD=$PWD/build/go/laserdotd swift test)
 VERSION=0.1.0 app/scripts/bundle.sh          # → app/build/Laserdot+.app
 app/scripts/make-dmg.sh out/LaserdotPlus-0.1.0.dmg
-app/scripts/release-local.sh [--quick]     # on the owner's Mac: test, build, publish the CHANGELOG's newest version (minutes)
+app/scripts/ship-local.sh                  # on the owner's Mac: every CI check + self-test, then main + release (no GitHub Mac)
+app/scripts/selftest.sh                    # the self-test alone (CI and ship-local.sh both run it)
 ```
 
 Swift compiles only on macOS (CI). The self-test (`LASERDOT_SELFTEST`, `SelfTest.swift`) drives the real app in CI
@@ -70,6 +71,10 @@ and prints screenshots base64 in the job log (`=== SCREENSHOT name.png`); extend
 
 ## Conventions
 
+- **Local first** (the owner: "i want to avoid the github wait and do as much as possible locally"): when the owner's
+  Mac is attached to the session, test, merge and release with `app/scripts/ship-local.sh` there, not GitHub's Macs.
+  It marks the commit with the `local-mac` status, so CI skips the Mac job and `release.yml` stands down. GitHub's
+  Macs are the fallback when the Mac is away.
 - Work on a branch; fast-forward `main` to a commit whose CI passed (a commit is tested once). When the owner says
   "merge when CI passes", put a `Ship-when-green: yes` line in the commit message: `ship.yml` fast-forwards main and
   starts the release as soon as that commit's CI passes (not for commits that change workflow files — merge those by

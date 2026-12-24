@@ -209,8 +209,16 @@
   them — a safety net for drives whose file events go missing (exFAT).
 - **Releases:** CI's app job builds the universal app with the CHANGELOG's version, runs every check and the
   self-test on it, and keeps that disk image (`release-dmg`); `release.yml` (on Linux) publishes exactly that file —
-  no second build, about a minute after the check passes. `app/scripts/release-local.sh` still releases from the
-  owner's Mac, and is the fastest way when the owner is at it (no queue for a Mac; `--quick` skips the slow checks).
+  no second build, about a minute after the check passes.
+- **Shipping from the owner's Mac** (`app/scripts/ship-local.sh`, the first choice since 2026-12-24): every check of
+  `ci.yml` on that Mac (gofmt, vet, `go test -race`, the 300,000-file scale test, the privacy greps, the universal
+  build, Swift tests, ffmpeg's protocols, the updater's swap, the self-test via `app/scripts/selftest.sh`, the same
+  script CI runs). Then the commit gets the status `local-mac` (pushed first under `local-tested/<sha>`, a name CI
+  ignores, because GitHub takes a status only for a commit it has). The release is published before main moves, and
+  main is fast-forwarded. On GitHub, `ci.yml`'s `tested` job sees the status and skips everything, and `release.yml`
+  stands down for such a commit. The self-test uses its own index and a disk image as the drive, stops only its own
+  engine, and puts the app's settings back. `--no-main` tests and marks only, `--no-release` skips the release,
+  `--skip-tests` skips the Go and Swift tests.
 - **CI speed (0.1.43's follow-up):** one Mac per commit — the engine's macOS tests run at the start of the app job
   (`test` is Linux only). `watchdog` cancels a run whose app job waited 8 minutes for a Mac; `retry.yml` starts it
   again at once, on `macos-latest` again (`macos-15` was tried as a second pool on 2026-12-23: no Mac came sooner, and

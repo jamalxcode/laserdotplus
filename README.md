@@ -68,6 +68,7 @@ app/scripts/build-go.sh
 VERSION=0.1.0 app/scripts/bundle.sh && app/scripts/make-dmg.sh out/LaserdotPlus-0.1.0.dmg
 ```
 
-To release from your own Mac in a few minutes (no waiting for GitHub's Macs): add a `## x.y.z` section to
-`CHANGELOG.md`, commit it on `main`, then run `app/scripts/release-local.sh` (`--quick` skips the tests).
-It needs Xcode's command-line tools, Go and the GitHub CLI signed in (`gh auth login`).
+To test, merge and release from your own Mac (no waiting for GitHub's Macs): add a `## x.y.z` section to
+`CHANGELOG.md`, commit, then run `app/scripts/ship-local.sh` on the branch. It runs every check CI runs, the
+self-test included, marks the commit tested on GitHub so CI doesn't test it again, fast-forwards `main` and
+publishes the release. It needs Xcode, Go, Python 3 and the GitHub CLI signed in (`gh auth login`).
