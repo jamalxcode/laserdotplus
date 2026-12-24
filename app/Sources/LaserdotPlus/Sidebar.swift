@@ -62,7 +62,9 @@ struct Sidebar: View {
                     // What Saved is for (0.1.46: an empty section and a "+").
                     Text(L("views.emptyHint"))
                         .font(.caption).foregroundStyle(.secondary)
+                        .lineLimit(3)
                         .fixedSize(horizontal: false, vertical: true)
+                        .help(L("views.emptyHint"))
                         .selectionDisabled()
                 }
             } header: {
