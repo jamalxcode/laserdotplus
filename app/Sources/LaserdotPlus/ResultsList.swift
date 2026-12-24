@@ -60,13 +60,18 @@ struct ResultsList: View {
             // The folder it is in, whole; the full path on hover (0.1.40: the
             // path's start was cut, "…xtures › Docs").
             TableColumn(L("column.where")) { h in
-                Text(((h.path as NSString).deletingLastPathComponent as NSString).lastPathComponent)
-                    .foregroundStyle(.secondary).lineLimit(1)
+                // The drive and the folders (0.1.46: "2023" alone said
+                // nothing), shortened in the middle.
+                Text(whereText(h.path))
+                    .foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
                     .help(friendlyPath((h.path as NSString).deletingLastPathComponent))
             }
-                .width(min: 50, ideal: 140)
+                .width(min: 50, ideal: 200)
                 .customizationID("where")
         }
+        // Plain rows: the stripes went on below the last file and looked
+        // like more loading (0.1.46).
+        .alternatingRowBackgrounds(.disabled)
         // Sorted by a hidden date: its column shows.
         .onChange(of: model.openedOrder != nil) { _, on in if on { columns[visibility: "opened"] = .visible } }
         .onChange(of: model.sort) { _, k in if k == .created { columns[visibility: "created"] = .visible } }

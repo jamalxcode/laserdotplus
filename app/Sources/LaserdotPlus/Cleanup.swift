@@ -95,7 +95,7 @@ final class JunkModel: ObservableObject {
     /// What indexing noted — instant, any drive size (the critique: Junk walked
     /// the whole 8 TB drive each time). `deeper` also walks every folder, for
     /// what indexing has not seen (a drive indexed by an older version).
-    func scan(roots: [String], deeper: Bool = false) {
+    func scan(roots: [String], deeper: Bool = true) {
         guard phase != .scanning else { return }
         phase = .scanning
         walked = deeper
@@ -347,20 +347,13 @@ struct CleanupView: View {
     private var junkView: some View {
         VStack(spacing: 0) {
             ModeHeader(symbol: "trash.slash", title: L("cleanup.junk"), detail: model.placeTitle, done: nil) {
+                // One button (0.1.46: Look, Look Again and Look Deeper side by
+                // side): what the index knows shows at once, then every folder
+                // is gone through, with Stop.
                 Button(junk.phase == .idle ? L("cleanup.find") : L("dupes.again")) { model.worthLookedAt = model.place; junk.scan(roots: model.junkRoots) }
-                    .disabled(junk.phase == .scanning)
-                Button(L("cleanup.junk.deeper")) { model.worthLookedAt = model.place; junk.scan(roots: model.junkRoots, deeper: true) }
-                    .help(L("cleanup.junk.deeper.help"))
                     .disabled(junk.phase == .scanning)
             }
             Divider()
-            if junk.phase == .done && !junk.walked {
-                // Quick look: say what it covered, and how to look further.
-                Text(L("cleanup.junk.quick"))
-                    .font(.caption).foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 12).padding(.vertical, 5)
-            }
             if junk.phase == .scanning && junk.walked {
                 // How far it has got, what it is reading, and Stop.
                 HStack(spacing: 10) {

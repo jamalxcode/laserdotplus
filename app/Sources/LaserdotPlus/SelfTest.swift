@@ -548,11 +548,10 @@ final class SelfTestRunner {
         // The kinds' colour-blind-safe colours: each its own; file types take their kind's.
         report["kind_colors"] = Set(["video", "image", "audio", "document", "folder", "archive"].map { "\(Palette.kind($0))" }).count
         report["type_kinds"] = ["mp4", "png", "txt", "csv", "mp3", "zip"].map(Palette.kind(ofExtension:))
-        // Equal dates said once (0.1.40); "not recorded" ones stay.
-        let merged = DetailsView.mergedDates([("Created", "12/12/26 06:24", nil), ("Modified", "12/12/26 06:24", nil),
-                                              ("Last opened", L("details.notRecorded"), nil), ("Added", "12/12/26 06:24", nil)])
-        report["merged_dates"] = merged.map { $0.label + "=" + $0.value }
         report["range_flat_text"] = RangesBar.flatText("duration", nil)
+        // 0.1.46's words: every view named, the new hints written.
+        report["ease_words"] = (ViewMode.shown.map { "view." + $0.word } + ["details.chooseFile", "views.emptyHint", "cleanup.noneChosen"])
+            .filter { L($0) == $0 }
         // One way of writing dates (0.1.41, the owner: "ddmmyy 24 hours time").
         report["date_text"] = dateText(1_700_000_000) // 14/11/23, 22:13 UTC
         report["date_today"] = dateText(Int64(Date().timeIntervalSince1970))
@@ -694,7 +693,7 @@ final class SelfTestRunner {
                         self.model.selectAll()
                         self.waitFor(30, { self.model.selection.count >= 40_000 }) { _ in
                             self.report["scale_selected"] = self.model.selection.count
-                            self.model.junk.scan(roots: [dir.path])
+                            self.model.junk.scan(roots: [dir.path], deeper: false)
                             self.waitFor(120, { self.model.junk.phase == .done }) { _ in
                                 self.report["scale_junk"] = self.model.junk.items.count
                                 self.scaleBrowse(dir)

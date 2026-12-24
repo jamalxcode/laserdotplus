@@ -210,6 +210,16 @@
 - **Releases:** CI's app job builds the universal app with the CHANGELOG's version, runs every check and the
   self-test on it, and keeps that disk image (`release-dmg`); `release.yml` (on Linux) publishes exactly that file —
   no second build, about a minute after the check passes.
+- **0.1.46 (ease of use, the owner chose 15 of 20):** the toolbar's view picker is a menu labelled with the view's name
+  (`ViewMode.word`/`symbol`), the sort menu shows its key, the tile slider is in the bottom bar. The subtitle names the
+  place only when the sidebar is hidden (`NavigationSplitView(columnVisibility:)`); the side panel's place heading is
+  gone, and while Clean Up shows it says "Choose a file to see it here." `ChoiceBands` shows the first live band and
+  any with a choice made until More choices (its count includes the folded bands' groups). The sidebar's drive state
+  wraps to two lines; empty Saved shows a hint. Where = `whereText` (drive › … › folder), middle-truncated; tables have
+  no alternating rows. Junk's scan is always deeper (index first, then the walk); Look Deeper and the "indexed before
+  0.1.30" line are gone; Check / Check Again / Check All. Reasons shortened with a tooltip. Dates are plain rows
+  (`mergedDates` removed). Move to Trash is a labelled button under Find Similar. A chosen grid tile has a 3-pt
+  outline and a tick.
 - **0.1.45 (a third code review):** one junk walk at a time (`junkRun`: a new walk stops the running one and waits);
   `JunkProgress` carries `root` (the app takes progress only for the place it walks) and `unreadable` (shown as "may
   be incomplete", with or without finds). `JunkIndexed` reads the disk only after releasing the engine's lock.

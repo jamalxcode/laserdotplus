@@ -58,6 +58,13 @@ struct Sidebar: View {
                         .tag(SidebarItem.view(v.name))
                         .contextMenu { viewMenu(v) }
                 }
+                if views.views.isEmpty {
+                    // What Saved is for (0.1.46: an empty section and a "+").
+                    Text(L("views.emptyHint"))
+                        .font(.caption).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .selectionDisabled()
+                }
             } header: {
                 HStack {
                     Text(L("sidebar.saved"))
@@ -102,7 +109,9 @@ struct Sidebar: View {
                 .frame(width: 18)
             VStack(alignment: .leading, spacing: 2) {
                 Text(d.name).lineLimit(1)
-                Text(drives.stateText(d)).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                // Whole, on up to two lines (0.1.46: "Starting to ind…").
+                Text(drives.stateText(d)).font(.caption2).foregroundStyle(.secondary)
+                    .lineLimit(2).fixedSize(horizontal: false, vertical: true)
                 if d.totalBytes > 0 {
                     // How full it is, at a glance.
                     GeometryReader { g in
@@ -116,10 +125,8 @@ struct Sidebar: View {
                 }
             }
             Spacer(minLength: 4)
-            if d.indexing || drives.isWaiting(d) {
-                // Work going on: say so (the owner saw only a beachball).
-                ProgressView().controlSize(.small).help(drives.stateText(d))
-            }
+            // Work going on shows in the icon (hourglass) and the words under
+            // the name: no spinner squeezing them (0.1.46).
             Button { drives.eject(d) } label: { Image(systemName: "eject") }
                 .buttonStyle(.borderless)
                 .help(L("drive.eject"))

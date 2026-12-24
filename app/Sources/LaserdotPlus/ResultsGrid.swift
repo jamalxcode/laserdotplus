@@ -58,8 +58,19 @@ struct ResultsGrid: View {
         }
         .padding(6)
         .frame(width: size + 24, alignment: .top)
-        .background(RoundedRectangle(cornerRadius: 8).fill(selected ? Color.accentColor.opacity(0.15) : Color.clear))
-        .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(selected ? Color.accentColor : Color.clear, lineWidth: 2))
+        // Chosen: a clear outline and a tick (0.1.46: a faint tint was lost
+        // on light pictures).
+        .background(RoundedRectangle(cornerRadius: 8).fill(selected ? Color.accentColor.opacity(0.22) : Color.clear))
+        .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(selected ? Color.accentColor : Color.clear, lineWidth: 3))
+        .overlay(alignment: .topTrailing) {
+            if selected {
+                Image(systemName: "checkmark.circle.fill")
+                    .font(.title3)
+                    .symbolRenderingMode(.palette)
+                    .foregroundStyle(.white, Color.accentColor)
+                    .padding(4)
+            }
+        }
         .contentShape(Rectangle())
         .contextMenu { FileMenu(model: model, hits: model.targets(h.path), undo: undo) }
         .tileFrame(h.path)

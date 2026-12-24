@@ -2,6 +2,25 @@
 
 What's new in each version, in plain words. A new `## x.y.z` section is released when CI passes on main.
 
+## 0.1.46
+
+Easier to use, from a look at the app's own screens:
+
+- **The toolbar says what its buttons do:** the view is a menu with its name ("List", "Thumbnails"…), the sort shows
+  its order ("Modified"), and nothing is cut off. The tile size slider moved to the bottom bar, beside the tiles.
+- **"Everywhere" is said once**, in the sidebar (the window title adds the place only when the sidebar is hidden).
+- **One row of choices** above the files at first; More choices opens the rest.
+- **Drives say their state in full**, on two lines if needed, without a spinner squeezed in.
+- **Where** shows the drive and the folders ("T5 EVO › Trips › 2023"), shortened in the middle.
+- **No empty stripes** below the last file.
+- **Clean Up:** the counts show in one place (the side panel no longer repeats them while Clean Up is open); one
+  Check / Check Again button, and Junk always goes through every folder after showing what the index knows; shorter
+  reasons, whole on hover; and "tick the files you want to move to the Trash" when nothing is ticked.
+- **Dates each on their own row** in the side panel.
+- **Move to Trash is named** and sits apart from Open and Show in Finder.
+- **A chosen tile shows clearly:** a bold outline and a tick.
+- **Saved explains itself** when empty: "Save a search here to come back to it".
+
 ## 0.1.45
 
 Fixes from a third code review:

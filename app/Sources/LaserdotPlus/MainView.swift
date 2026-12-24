@@ -11,6 +11,8 @@ import SwiftUI
 struct MainView: View {
     @ObservedObject var model: LibraryModel
     @ObservedObject var drives: DrivesModel
+    @State private var columns = NavigationSplitViewVisibility.all
+    private var sidebarShown: Bool { columns != .detailOnly }
 
     /// The inspector shows unless Review or Clean Up takes the window.
     private var inspector: Binding<Bool> {
@@ -22,7 +24,7 @@ struct MainView: View {
         // Finder's layout (the owner chose it): the places in a sidebar, the
         // files in the middle, the file's preview and details in an inspector,
         // the controls in the window's toolbar.
-        NavigationSplitView {
+        NavigationSplitView(columnVisibility: $columns) {
             Sidebar(model: model, drives: drives, views: model.views)
                 .navigationSplitViewColumnWidth(min: 150, ideal: 190, max: 320)
         } detail: {
@@ -65,8 +67,11 @@ struct MainView: View {
     /// Where you are and how much is there, under the title (as in Finder).
     private var subtitle: String {
         let busy = model.status?.indexing != nil || drives.drives.contains(where: \.indexing)
-        // The count is in the bottom bar only (0.1.40: it was in three places).
-        return model.placeTitle + (busy ? " · " + L("status.indexingShort") : "")
+        // The count is in the bottom bar only (0.1.40: it was in three places);
+        // the place is in the sidebar (0.1.46: "Everywhere" was said three
+        // times) — here only when the sidebar is hidden or a saved view shows.
+        let place = sidebarShown ? "" : model.placeTitle
+        return [place, busy ? L("status.indexingShort") : ""].filter { !$0.isEmpty }.joined(separator: " · ")
     }
 }
 
@@ -77,19 +82,22 @@ struct MainToolbar: ToolbarContent {
 
     var body: some ToolbarContent {
         ToolbarItemGroup(placement: .primaryAction) {
-            Picker(L("menu.view"), selection: $model.viewMode) {
-                Label(L("view.list"), systemImage: "list.bullet").tag(ViewMode.list)
-                Label(L("view.grid"), systemImage: "square.grid.2x2").tag(ViewMode.grid)
-                Label(L("view.sheet"), systemImage: "film.stack").tag(ViewMode.sheet)
-                Label(L("view.groups"), systemImage: "rectangle.grid.1x2").tag(ViewMode.groups)
+            // How the files are shown, by name (0.1.46, the owner chose "words
+            // on the toolbar buttons": four bare pictures said nothing). One
+            // menu, so the toolbar fits and no name is cut off.
+            Menu {
+                Picker(L("menu.view"), selection: $model.viewMode) {
+                    ForEach(ViewMode.shown, id: \.self) { m in
+                        Label(L("view." + m.word), systemImage: m.symbol).tag(m)
+                    }
+                }
+                .pickerStyle(.inline)
+            } label: {
+                Label(L("view." + model.viewMode.word), systemImage: model.viewMode.symbol)
+                    .labelStyle(.titleAndIcon)
             }
-            .pickerStyle(.segmented)
+            .fixedSize()
             .help(L("menu.view"))
-            if model.viewMode != .list {
-                Slider(value: $model.tileSize, in: 96...320)
-                    .frame(width: 80)
-                    .help(L("view.size"))
-            }
             Menu {
                 // The usual sorts; Last Opened (dates read from the files)
                 // shows as chosen in its own line (the critique: nothing said
@@ -107,8 +115,11 @@ struct MainToolbar: ToolbarContent {
                                                             if model.openedOrder != nil { model.sortByOpened(reverse: r) } else { model.reverse = r }
                                                         }))
             } label: {
-                Label(model.openedOrder != nil ? L("sort.opened") : L("sort.by"), systemImage: "arrow.up.arrow.down")
+                // The order in words: "Modified", "Last Opened"…
+                Label(model.openedOrder != nil ? L("sort.opened") : L("sort." + model.sort.rawValue), systemImage: "arrow.up.arrow.down")
+                    .labelStyle(.titleAndIcon)
             }
+            .fixedSize()
             .help(L("sort.by"))
             // Range sliders over the choices (size, length, date, height).
             Toggle(isOn: $model.showRanges) { Label(L("ranges.toggle"), systemImage: "chart.bar.xaxis") }
@@ -424,6 +435,16 @@ struct BottomBar: View {
                 Label(L("drive.notAnswering"), systemImage: "exclamationmark.triangle")
                     .foregroundStyle(.orange).lineLimit(1)
                     .help(L("drive.notAnswering.help"))
+            }
+            // Tile size, beside the tiles (0.1.46: in the toolbar it pushed
+            // the other buttons' names off).
+            if model.viewMode != .list && model.reviewIndex == nil && !model.showDupes {
+                Image(systemName: "photo").font(.caption2).foregroundStyle(.secondary)
+                Slider(value: $model.tileSize, in: 96...320)
+                    .frame(width: 90)
+                    .controlSize(.small)
+                    .help(L("view.size"))
+                Image(systemName: "photo").font(.callout).foregroundStyle(.secondary)
             }
         }
         .font(.callout)

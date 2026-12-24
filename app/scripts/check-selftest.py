@@ -85,6 +85,7 @@ check(r.get("place_pill") == "This Mac", f"the chosen place is a pill in the sea
 check(r.get("this_mac_count", 0) >= 1, f"This Mac shows this Mac's files (got {r.get('this_mac_count')})")
 check("LDPlus" in r.get("drives", []), f"the plugged-in drive is listed (got {r.get('drives')})")
 check(set(r.get("drives", [])) <= {"LDPlus"}, f"no drive but the test's own is seen (got {r.get('drives')})")
+check(r.get("ease_words") == [], f"every view has a name and every new hint is written (missing {r.get('ease_words')})")
 check(r.get("cleanup_forgotten") is True, "choosing another place forgets the last place's clean-up lists")
 check(r.get("tray_count") == 1 and r.get("review_index") == 2, f"review mode: T marks one for the tray, K keeps (got {r.get('tray_count')}, {r.get('review_index')})")
 check(r.get("external_listed") is True and r.get("external_delete") is True,
@@ -108,8 +109,7 @@ for s in ("list", "dark", "highlight"):
 check(re.fullmatch(r"1[45]/11/23 \d\d:\d\d", r.get("date_text", "")) is not None
       and re.fullmatch(r"Today \d\d:\d\d", r.get("date_today", "")) is not None,
       f"dates read dd/MM/yy HH:mm, and Today HH:mm (got {r.get('date_text')!r}, {r.get('date_today')!r})")
-check(r.get("merged_dates") == ["Created=12/12/26 06:24\nalso modified, added", "Last opened=Not recorded"],
-      f"dates that are the same are said once (got {r.get('merged_dates')})")
+
 check(r.get("range_flat_text") == "Length: none", f"a measure with nothing to chart is a line of words (got {r.get('range_flat_text')!r})")
 check(r.get("cleanup_tabs") == ["duplicates", "space", "worth"], f"Clean Up has three tabs (got {r.get('cleanup_tabs')})")
 wf = r.get("worth_found", {})

@@ -40,18 +40,21 @@ struct CleanupTable: View {
             }
             .width(min: 140, ideal: 280)
             TableColumn(L("column.where")) { r in
-                Text(whereText(r.path)).foregroundStyle(.secondary).lineLimit(1).truncationMode(.head)
+                Text(whereText(r.path)).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                    .help(friendlyPath(r.path))
             }
             .width(min: 60, ideal: 200)
             TableColumn(L("column.why")) { r in
-                Text(r.note).foregroundStyle(.secondary).lineLimit(1)
+                // Short reasons, whole on hover (0.1.46: "Video in a folder of pictu…").
+                Text(r.note).foregroundStyle(.secondary).lineLimit(1).help(r.note)
             }
-            .width(min: 60, ideal: 160)
+            .width(min: 60, ideal: 200)
             TableColumn(L("column.size")) { r in
                 Text(r.isDir ? "" : bytesText(r.size)).monospacedDigit().foregroundStyle(.secondary)
             }
             .width(min: 50, ideal: 80)
         }
+        .alternatingRowBackgrounds(.disabled)
         .onChange(of: picked) { _, p in
             guard let p, let r = rows.first(where: { $0.path == p }) else { return }
             model.inspect(p, size: r.size)

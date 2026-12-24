@@ -17,6 +17,11 @@ struct DetailsView: View {
                 one(h)
             } else if hits.count > 1 {
                 many(hits)
+            } else if model.showDupes {
+                // Clean Up shows each list's count itself (0.1.46: the same
+                // numbers were in the side panel and in Clean Up).
+                Text(L("details.chooseFile")).font(.callout).foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading).padding(14)
             } else {
                 PlaceSummary(model: model, dupes: model.dupes)
             }
@@ -92,8 +97,6 @@ struct DetailsView: View {
             HStack {
                 Button(L("action.open")) { model.open(hits) }
                 Button(L("action.reveal")) { model.reveal(hits) }
-                Button(role: .destructive) { model.trash(hits, undo: undo) } label: { Image(systemName: "trash") }
-                    .help(L("action.trash"))
             }
             // Find Similar ▸ by… for one file (0.1.39, the review: it was
             // only in the right-click menu).
@@ -108,6 +111,12 @@ struct DetailsView: View {
                 .fixedSize()
                 .help(L("similar.help"))
             }
+            // Named and apart from Open (0.1.46: a bare trash can beside Open
+            // was easy to click by mistake).
+            Button(role: .destructive) { model.trash(hits, undo: undo) } label: {
+                Label(L("action.trash"), systemImage: "trash").labelStyle(.titleAndIcon)
+            }
+            .padding(.top, 4)
         }
         .controlSize(.small)
     }
@@ -133,7 +142,9 @@ struct DetailsView: View {
                 locationRow(L("details.key.photo.location"), loc.value, filter: loc.filter, url: url)
             }
             Divider().gridCellColumns(2)
-            ForEach(Array(Self.mergedDates(dateRows(h, loaded: loaded, date: date, link: link)).enumerated()), id: \.offset) { _, d in
+            // Each date on its own row (0.1.46, the owner chose plain rows:
+            // "also modified, added to folder" was hard to read).
+            ForEach(Array(dateRows(h, loaded: loaded, date: date, link: link).enumerated()), id: \.offset) { _, d in
                 row(d.label, d.value, filter: d.filter)
             }
         }
@@ -155,26 +166,6 @@ struct DetailsView: View {
             if let c = date("dates.changed") { rows.append((L("details.key.dates.changed"), c, nil)) }
         }
         return rows
-    }
-
-    /// Dates that are the same are said once (0.1.40: a copied file showed
-    /// one time on three rows): the first row keeps its label and adds "also
-    /// modified, added to folder"; "not recorded" rows stay as they are.
-    static func mergedDates(_ rows: [DateRow]) -> [DateRow] {
-        var out: [DateRow] = []
-        var also: [Int: [String]] = [:]
-        for r in rows {
-            let real = r.value != L("details.notRecorded") && r.value != "…"
-            if real, let i = out.firstIndex(where: { $0.value == r.value }) {
-                also[i, default: []].append(r.label.lowercased())
-            } else {
-                out.append(r)
-            }
-        }
-        for (i, labels) in also {
-            out[i].value += "\n" + String(format: L("details.alsoDates"), labels.joined(separator: ", "))
-        }
-        return out
     }
 
     private func section(_ s: DetailSection) -> some View {
@@ -329,9 +320,8 @@ struct PlaceSummary: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
-                // The place's name; how many files and how big are in the
-                // bottom bar (0.1.40: they were said three times).
-                Text(String(format: L("summary.title"), model.placeTitle)).font(.headline)
+                // No heading: the place is in the sidebar, how many files and
+                // how big in the bottom bar (0.1.46: "Everywhere" three times).
                 FreeSpaceList(model: model, dupes: dupes, junk: model.junk, big: model.bigOld,
                               broken: model.broken, unwanted: model.unwanted, odd: model.odd)
                 if case let .drive(name) = model.place {

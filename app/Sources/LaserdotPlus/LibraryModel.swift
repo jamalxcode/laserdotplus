@@ -2,7 +2,20 @@ import AppKit
 import LaserdotKit
 import SwiftUI
 
-enum ViewMode: String, CaseIterable { case list, grid, sheet, groups }
+enum ViewMode: String, CaseIterable {
+    case list, grid, sheet, groups
+    static let shown: [ViewMode] = [.list, .grid, .sheet, .groups]
+    /// Its name's key ("view.list"…) and its picture.
+    var word: String { rawValue }
+    var symbol: String {
+        switch self {
+        case .list: return "list.bullet"
+        case .grid: return "square.grid.2x2"
+        case .sheet: return "film.stack"
+        case .groups: return "rectangle.grid.1x2"
+        }
+    }
+}
 
 /// Where the window looks: everything plugged in, this Mac, or one drive.
 enum Place: Hashable {

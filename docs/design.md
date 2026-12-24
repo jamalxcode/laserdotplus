@@ -75,6 +75,8 @@ side panel shows the space each clean-up could free here. Click, ⌘-click, ⇧-
   UUID, damaged indexes and checksum lists reported, Undo that names what couldn't go back. Released 23 December 2026.
 - 0.1.44: a second code review's fixes — junk checked on the disk before it goes, clean-up lists that follow the
   place, Select All and Last Opened that never drop files silently, the whole app built for Intel too.
+- 0.1.46: easier to use — named toolbar buttons, one row of choices, one Check button, plain dates, clearer
+  selection.
 - 0.1.45: a third code review's fixes — downloads in progress never trashed, Big & Old over every match, update
   signatures checked, drive records written only to their own drive.
 - Since 0.1.43: built and tested on the owner's Mac (`ship-local.sh`, the CI runner), GitHub's Macs only as fallback.

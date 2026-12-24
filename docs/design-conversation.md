@@ -676,3 +676,15 @@ Developer ID, that it is the same team's; the download itself only ever comes fr
 Opened pages): the order is kept for three minutes per search, not forever, so a file opened meanwhile shows on the
 next first page.
 
+## 64. Ease of use (0.1.46)
+
+The owner asked to "critique the app, how can the user experience be made better, give me 20 suggestions", then
+said of the answer: "none of the suggestions are user expereince and ease of use issues, try again". The first list
+was new features. The second came from the self-test's screenshots of the real window: bare toolbar pictures, names
+cut off, "Everywhere" three times, choices over a quarter of the screen, "Starting to ind…", "Where" as one folder,
+stripes past the last file, the same clean-up counts twice, four Look buttons, version talk, cut-off reasons, no hint
+when nothing is ticked, two ways to trash in Review, an icon instead of the file, "also modified, added to folder", a
+bare trash can, a faint selection, an empty Saved. The owner chose "do 1 2 3 4 6 7 8 10 11 13 14 17 18 19 20";
+left for later: 5 (plainer search hint), 9 (Clean Up's layers), 12 (version talk — gone anyway with Look Deeper),
+15 (Review's two ways to trash) and 16 (a preview of the file in Review).
+

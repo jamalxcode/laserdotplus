@@ -43,8 +43,14 @@ struct ChoiceBands: View, Equatable {
             // The top area scrolls (it can be made smaller or bigger).
             Group {
                 let all = RefineLogic.bands(calm.shown)
-                let liveBands = all.filter { $0.groups.contains(where: Self.hasLive) }
-                let quietBands = all.filter { !$0.groups.contains(where: Self.hasLive) }
+                let everyLive = all.filter { $0.groups.contains(where: Self.hasLive) }
+                // One band at first (0.1.46: the bands took a quarter of the
+                // window before any file): the first, and any with a choice
+                // made; More choices opens the rest.
+                let liveBands = allChoices ? everyLive : everyLive.enumerated()
+                    .filter { $0.offset == 0 || $0.element.groups.contains { chosen.contains($0.id) } }.map(\.element)
+                let foldedGroups = everyLive.filter { b in !liveBands.contains { $0.family == b.family } }.reduce(0) { $0 + $1.groups.count }
+                let quietBands = allChoices ? all.filter { !$0.groups.contains(where: Self.hasLive) } : []
                 VStack(alignment: .leading, spacing: 4) {
                     ForEach(liveBands, id: \.family) { band in
                         let isOpen = unfolded.contains(band.family) || allChoices
@@ -125,8 +131,8 @@ struct ChoiceBands: View, Equatable {
                             .lineLimit(2)
                             .padding(.leading, 6)
                     }
-                    if calm.hidden > 0 || allChoices {
-                        Button(allChoices ? L("choices.fewer") : String(format: L("choices.more"), calm.hidden)) {
+                    if calm.hidden + foldedGroups > 0 || allChoices {
+                        Button(allChoices ? L("choices.fewer") : String(format: L("choices.more"), calm.hidden + foldedGroups)) {
                             model.allChoices.toggle()
                         }
                         .buttonStyle(.link)
