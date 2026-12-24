@@ -172,3 +172,8 @@ and do as much as possible locally".
   the time small anyway.
 - **Keep the Mac awake** (suggested, the owner's choice): `sudo pmset -c sleep 0`, so a push is never held until it
   wakes.
+- ~~The owner's Mac stays private as the runner~~ — *done in 0.1.44*: the self-test sees only its test drive, checks
+  the report before anything leaves the Mac, puts settings and keychains back, and no longer drops a test copy of the
+  app in the Trash (AppCleaner's SmartDelete popped up at every run).
+- **ffmpeg built once per recipe** — *done in 0.1.44*: rebuilt only when its version, chips or script change; the
+  first universal build took about 2 minutes on greyM3, later runs reuse it.

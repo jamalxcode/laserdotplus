@@ -654,3 +654,16 @@ and artifacts of this public repository would have shown them. The self-test now
 nothing unreadable counts as empty, an empty folder is checked on the disk, and every item again right before the
 Trash. The app is now universal in full (before, only the engine was, so an Intel Mac could not run it).
 
+Two of the first three Mac runs failed in the new ffmpeg script, not the app (it looked for itself after changing
+folder; macOS's bash 3.2 treats an empty list as unset). Lesson: a script that runs only on the Mac gets
+`bash -n` here, but nothing more — read it for bash 3.2 and for `cd` before pushing.
+
+While it was tested, the owner asked: "why does my appcleaner app keep popping up and how do i stop it ?" The cause
+was the new runner: the updater's swap test moved a copy of Laserdot+.app to the owner's Trash at every run, and
+AppCleaner's SmartDelete offers to clean up after any app that lands there. Answer: Cancel (Remove could take the real
+Laserdot+'s settings), empty the Trash, optionally switch SmartDelete off; and the fix — a test run removes its own
+copy — went into 0.1.44. The owner said "Merge and release"; asked "is merge done on github.com or locally ?" — on
+GitHub: the tested commit is pushed to `main` from the cloud session (a fast-forward, no pull request, no new commit),
+and `release.yml` publishes the disk image the owner's Mac built for that commit. 0.1.44 was released on
+24 Dec 2026. Then: "update repo convo design ideas readme".
+

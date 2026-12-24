@@ -4,7 +4,7 @@ A Mac app for reviewing a large collection of files — movies, pictures, docume
 plugged in. See what a file is when its name doesn't say, clear out junk, and remove duplicates to save space.
 
 **[⬇ Download Laserdot+ (latest version)](https://github.com/jamalxcode/laserdotplus/releases/latest/download/LaserdotPlus.dmg)**
-— macOS 14 or later · [what's new and all versions](https://github.com/jamalxcode/laserdotplus/releases)
+— macOS 14 or later, Intel or Apple silicon · [what's new and all versions](https://github.com/jamalxcode/laserdotplus/releases)
 
 - **One window, centred on the files:** search at the top (places and choice bands with counts, as in Laserdot, each
   folded to one line until you open it), a slim right pane with the preview and everything about the selected file —
@@ -74,4 +74,6 @@ self-test included, marks the commit tested on GitHub so CI doesn't test it agai
 publishes the release. It needs Xcode, Go, Python 3 and the GitHub CLI signed in (`gh auth login`).
 
 CI tests every push on the owner's Mac (a self-hosted runner, set with the repository variable `MAC_RUNNER`) in
-about 4 minutes; without it, on GitHub's Macs. `gh variable delete MAC_RUNNER` switches back.
+about 4 minutes; without it, on GitHub's Macs. `gh variable delete MAC_RUNNER` switches back. On that Mac the
+self-test sees only its own test drive (`LASERDOT_ONLY_VOLUMES`), never the drives plugged in, and keeps no report or
+screenshot that names another; its test of the updater leaves nothing in the Trash.
