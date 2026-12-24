@@ -103,8 +103,8 @@ const (
 	OpRelated       = "related"
 	// OpCopies (0.1.48): for each of Paths, how many other indexed files have
 	// its name and size (map[path]count; nothing is read).
-	OpCopies = "copies"
-	OpLooksLike     = "looks_like"
+	OpCopies    = "copies"
+	OpLooksLike = "looks_like"
 	// Exploring (0.1.38): OpHistogram spreads Query's files over By (fsize,
 	// duration, modified, height); OpCommon is what Paths share
 	// ([]core.Shared). OpSimilar takes By (place, shoot, length, size, name,
