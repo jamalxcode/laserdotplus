@@ -20,7 +20,7 @@
 "place.thisMac" = "This Mac";
 "sidebar.places" = "Places";
 "sidebar.filters" = "Filters";
-"filters.clear" = "Clear";
+"filters.clear" = "Clear filters";
 "filters.none" = "Nothing to filter yet.";
 "column.name" = "Name";
 "column.kind" = "Kind";
@@ -738,3 +738,10 @@
 "preview.zoomIn" = "Double-click to see it at full size";
 "preview.zoomOut" = "Double-click to fit it in the window";
 "details.fold.format" = "Format";
+"rename.suggested" = "Suggested from what is in the file. Its name now: %@";
+"related.by" = "Related by";
+"related.all" = "All related";
+"filters.more" = "More (%d)";
+"filters.more.help" = "Show every kind of choice, as rows";
+"filters.clearOne" = "Clear this filter";
+"filters.menu.help" = "Choose by %@";

@@ -248,14 +248,29 @@ struct FolderSummaryView: View {
 struct RelatedStrip: View {
     @ObservedObject var model: LibraryModel
     let items: [TaggedHit]
+    /// Which way of being related shows ("" all; 0.1.49, the owner's
+    /// redesign: "Same day, Same place, Looks alike, Same folder" tabs).
+    @State private var way = ""
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        let ways = items.reduce(into: [String]()) { if !$0.contains($1.reason) { $0.append($1.reason) } }
+        let shown = way.isEmpty || !ways.contains(way) ? items : items.filter { $0.reason == way }
+        VStack(alignment: .leading, spacing: 6) {
+            if ways.count > 1 {
+                Picker(L("related.by"), selection: $way) {
+                    Text(L("related.all")).tag("")
+                    ForEach(ways, id: \.self) { w in Text(L("related." + w)).tag(w) }
+                }
+                .pickerStyle(.menu)
+                .labelsHidden()
+                .fixedSize()
+                .controlSize(.small)
+            }
             // A grid that wraps to the pane's width (0.1.39, the review: a
             // sideways strip cut the third one off).
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 76, maximum: 110), spacing: 8, alignment: .top)],
                       alignment: .leading, spacing: 8) {
-                ForEach(items) { r in
+                ForEach(shown) { r in
                     Button { model.show(r.hit) } label: {
                         VStack(spacing: 2) {
                             FileIcon(path: r.hit.path, size: 64, thumbnail: r.hit.kind == "image" || r.hit.kind == "video" || r.hit.kind == "document", version: "\(r.hit.modified).\(r.hit.size)")

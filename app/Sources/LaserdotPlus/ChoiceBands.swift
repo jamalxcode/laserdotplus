@@ -15,8 +15,112 @@ struct ChoicesArea: View {
     @ObservedObject var model: LibraryModel
 
     var body: some View {
-        ChoiceBands(model: model, open: model.openGroups, allChoices: model.allChoices,
-                    chosen: Set(model.filters.filter { !$0.value.isEmpty }.keys)).equatable()
+        let chosen = Set(model.filters.filter { !$0.value.isEmpty }.keys)
+        // Drop-down filters and the kinds as big buttons (0.1.49, the owner's
+        // redesign); More opens every choice as bands, as before.
+        FilterMenus(model: model, open: model.openGroups, allChoices: model.allChoices, chosen: chosen,
+                    hasFilters: model.hasFilters).equatable()
+        if model.allChoices {
+            ChoiceBands(model: model, open: model.openGroups, allChoices: true, chosen: chosen).equatable()
+        }
+    }
+}
+
+/// A row of drop-downs, one per kind of choice (Folder, Date, Size, Camera…,
+/// each listing what can be chosen with how many files), "+ More" and Clear
+/// filters; under it the kinds (Photos 2,491 · Videos 183…) as big buttons.
+struct FilterMenus: View, Equatable {
+    let model: LibraryModel
+    let open: [RefineGroup]
+    let allChoices: Bool
+    let chosen: Set<String>
+    let hasFilters: Bool
+
+    static func == (a: FilterMenus, b: FilterMenus) -> Bool {
+        a.open == b.open && a.allChoices == b.allChoices && a.chosen == b.chosen && a.hasFilters == b.hasFilters
+    }
+
+    static let maxMenus = 7
+
+    var body: some View {
+        let groups = RefineLogic.arranged(open).filter { $0.options.contains(where: ChoiceBands.isLive) }
+        let kinds = groups.first { $0.id == "kind" }
+        let menus = groups.filter { $0.id != "kind" }
+        VStack(alignment: .leading, spacing: 6) {
+            if !menus.isEmpty || hasFilters {
+                HStack(spacing: 6) {
+                    ForEach(menus.prefix(Self.maxMenus), id: \.id) { g in menu(g) }
+                    if menus.count > Self.maxMenus || allChoices {
+                        Button(allChoices ? L("choices.fewer") : "+ " + String(format: L("filters.more"), menus.count - Self.maxMenus)) {
+                            model.allChoices.toggle()
+                        }
+                        .help(L("filters.more.help"))
+                    }
+                    Spacer(minLength: 4)
+                    if hasFilters {
+                        Button(L("filters.clear")) { model.clearFilters() }.buttonStyle(.link)
+                    }
+                }
+                .controlSize(.regular)
+            }
+            if let kinds {
+                HStack(spacing: 8) {
+                    ForEach(kinds.options.filter(ChoiceBands.isLive).prefix(8), id: \.token) { o in kindButton(o, in: kinds) }
+                }
+            }
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 6)
+    }
+
+    private func menu(_ g: RefineGroup) -> some View {
+        let picked = g.options.filter { $0.selected == true }.count
+        return Menu {
+            ForEach(g.options.filter(ChoiceBands.isLive).prefix(40), id: \.token) { o in
+                let label = ChoiceBands.label(o)
+                Toggle(isOn: Binding(get: { o.selected == true }, set: { _ in model.toggle(g.id, o.token, label: label) })) {
+                    Text(o.count > 0 ? "\(label)   \(o.count)" : label)
+                }
+            }
+            if picked > 0 {
+                Divider()
+                Button(L("filters.clearOne")) {
+                    for o in g.options where o.selected == true { model.toggle(g.id, o.token, label: ChoiceBands.label(o)) }
+                }
+            }
+        } label: {
+            Text(ChoiceBands.groupTitle(g.id) + (picked > 0 ? " · \(picked)" : ""))
+                .fontWeight(picked > 0 ? .semibold : .regular)
+        }
+        .fixedSize()
+        .tint(picked > 0 ? .accentColor : nil)
+        .help(String(format: L("filters.menu.help"), ChoiceBands.groupTitle(g.id)))
+    }
+
+    private func kindButton(_ o: RefineOption, in g: RefineGroup) -> some View {
+        let label = ChoiceBands.label(o)
+        let on = o.selected == true
+        let kind = Palette.kind(ofToken: o.token)
+        let color = kind.map { Palette.kind($0) } ?? Color.accentColor
+        return Button {
+            if NSEvent.modifierFlags.contains(.option) { model.exclude(g.id, o.token, label: label) } else { model.toggle(g.id, o.token, label: label) }
+        } label: {
+            HStack(spacing: 6) {
+                if on { Image(systemName: "checkmark").font(.caption.weight(.bold)) }
+                else if let kind { Image(systemName: Palette.kindIcon(kind)).foregroundStyle(color) }
+                Text(label).font(.callout.weight(.medium))
+                Text(o.count.formatted()).font(.caption.monospacedDigit())
+                    .padding(.horizontal, 6).padding(.vertical, 1)
+                    .background(Capsule().fill(on ? Color.white.opacity(0.25) : Color.secondary.opacity(0.15)))
+            }
+            .padding(.horizontal, 12).padding(.vertical, 5)
+            .foregroundStyle(on ? Color.white : Color.primary)
+            .background(Capsule().fill(on ? color : Color.secondary.opacity(0.08)))
+            .overlay(Capsule().strokeBorder(on ? Color.clear : Color.secondary.opacity(0.3)))
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .help(String(format: L("choices.help"), label))
     }
 }
 

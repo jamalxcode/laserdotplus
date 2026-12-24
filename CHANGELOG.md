@@ -2,6 +2,29 @@
 
 What's new in each version, in plain words. A new `## x.y.z` section is released when CI passes on main.
 
+## 0.1.47
+
+A new look: drives on the left, the files in the middle, their details on the right.
+
+- **Sidebar:** All Places, This Mac and each connected drive, with how much is used ("583 GB of 994 GB used"),
+  a green "Indexed" dot or how far indexing has got and how long is left. A drive over 90% full turns red, with a
+  link to its biggest folders. Compare Places, Clean Up and Drive Health are at the bottom.
+- **Drive Health:** what each disk reports about itself (healthy, failing, or not reported — many USB drives don't
+  say), how it is connected, SSD or hard disk, file system and space.
+- **Filters as drop-downs:** Folder, Date, Size, Camera… each lists what you can choose, with counts; the kinds are
+  big buttons (Photos 2,491 · Videos 183); More shows every choice as before; Clear filters.
+- **Sort and view bar:** "Sort: Date modified" on the left; List · Thumbnails · Contact sheet · Groups · Preview.
+- **Preview:** the chosen file big in the middle — a picture (double-click for full size, to check it is sharp), a
+  video that plays — with a strip of the files under it; ← → step through them.
+- **Action bar** under the files: Keep, Rename, Find Similar, Compare (up to six side by side), Mark for Review and
+  Move to Trash, each with its key (K R F C M T) and, for several files, how many and how big.
+- **"2 copies"** on a thumbnail when a file with the same name and size is elsewhere on this Mac or a drive.
+- **Rename** offers a name from the file's date and place; Return takes it.
+- **Review tray** opens into a strip of its files; take any one back out. "Clear" is now "Empty List".
+- **Side panel:** parts that fold (File with the full path and exact size, Photo, Video, Dates, Frames, Related
+  files), a ⋯ menu, and Related files can be narrowed (Same shoot, Same place, Looks alike, Beside it).
+- **Clickable path** at the bottom ("LDPlus › Movies › 2024"): click a folder to see its files. Undo is beside it.
+
 ## 0.1.46
 
 Easier to use, from a look at the app's own screens:

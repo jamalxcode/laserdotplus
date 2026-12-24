@@ -210,6 +210,22 @@
 - **Releases:** CI's app job builds the universal app with the CHANGELOG's version, runs every check and the
   self-test on it, and keeps that disk image (`release-dmg`); `release.yml` (on Linux) publishes exactly that file —
   no second build, about a minute after the check passes.
+- **0.1.47 (the owner's redesign, from a mock-up):** Sidebar: This Mac's space (read once, off the main thread),
+  each drive's `usedOf` line, `FullBar` (red ≥ 90%, with "Almost full" → Clean Up ▸ Space on that drive), an
+  "Indexed" dot or `indexingDetail(under:)` (percent and time left from `status.indexing`); Tools section (Compare
+  Places, Clean Up, Drive Health). `DriveHealthView` runs `diskutil info -plist` per mount off the main thread
+  (SMARTStatus, MediaName, BusProtocol, SolidState, FilesystemName); nothing is kept. `FilterMenus`: one Menu per live
+  refine group (first 7; More toggles `allChoices`, which shows the old `ChoiceBands`), kinds as big buttons.
+  `ViewBar` holds the sort menu and the view picker (the toolbar keeps Ranges, Review, the inspector).
+  `ViewMode.preview` → `PreviewView`: `ZoomImage` (ImageIO thumbnail at the stage's pixel size; double-click loads the
+  whole picture at 1:1 in a scroll view; memory only), `MoviePlayer` (AVPlayer, not autoplaying), `Filmstrip`.
+  `ActionBar` (K R F C M T via a local key monitor when no text field has the keyboard; outside Review and Clean
+  Up); Compare → `FilesCompareView` (≤ 6). Engine op `copies` (`Ld.Copies`): for each path, other indexed files
+  with the same folded name and size, across this Mac and the drives; the app asks for the first 400 results
+  after each change and shows `CopiesTag`. Rename prefills `suggestedName`. `RelatedStrip` has a by-reason menu.
+  `TrayBar` opens into a strip with ✕ per file. Side panel: `Fold` sections (in-memory open state), File has the
+  full path and exact bytes; ⋯ menu instead of buttons. `PathCrumbs` maps the shown folder names back to real
+  prefixes and follows `in:` on click.
 - **0.1.46 (ease of use, the owner chose 15 of 20):** the toolbar's view picker is a menu labelled with the view's name
   (`ViewMode.word`/`symbol`), the sort menu shows its key, the tile slider is in the bottom bar. The subtitle names the
   place only when the sidebar is hidden (`NavigationSplitView(columnVisibility:)`); the side panel's place heading is

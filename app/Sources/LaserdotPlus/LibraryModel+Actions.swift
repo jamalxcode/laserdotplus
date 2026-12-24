@@ -27,7 +27,12 @@ extension LibraryModel {
     /// Rename… (File menu, right-click): asks the new name, then renames
     /// (undoable).
     func renamePrompt(_ h: Hit, undo: UndoManager?) {
-        guard let name = SavedViews.askName(L("rename.title"), current: h.name)?.trimmingCharacters(in: .whitespaces),
+        // A name from its date and place, ready to take with Return (0.1.49,
+        // the owner's redesign: "rename suggestions").
+        let suggested = suggestedName(h)
+        guard let name = SavedViews.askName(L("rename.title"), current: suggested ?? h.name,
+                                            info: suggested.map { _ in String(format: L("rename.suggested"), h.name) })?
+                .trimmingCharacters(in: .whitespaces),
               !name.isEmpty, name != h.name, !name.contains("/") else { return }
         rename(h, to: name, undo: undo)
     }

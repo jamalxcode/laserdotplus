@@ -688,3 +688,15 @@ bare trash can, a faint selection, an empty Saved. The owner chose "do 1 2 3 4 6
 left for later: 5 (plainer search hint), 9 (Clean Up's layers), 12 (version talk — gone anyway with Look Deeper),
 15 (Review's two ways to trash) and 16 (a preview of the file in Review).
 
+## 65. The redesign (0.1.47)
+
+The owner sent a mock-up ("Laserdot+ | The File Workshop": drives on the left, search and filter drop-downs on top,
+a large preview with a filmstrip in the middle, an inspector on the right, an action toolbar and a review tray) and
+asked "is it possible to modify the interface as shown above?". Answered: yes, except a map picture (it would be
+downloaded — no network), the lamp drawing and title, and lens/aperture/ISO (the engine does not read them yet).
+The owner: "dont do 9 11 12" (lens details, the map picture, the drawing), then asked for ten more ideas and chose
+all of them with the redesign: a clickable path, buttons that act on the whole selection with counts, keys on the
+buttons, zoom in the preview, "2 copies" tags, a red bar on a nearly full drive, time left while indexing, rename
+suggestions, related files by kind, an open review tray. Drive Health reads what the disk itself reports
+(`diskutil`); many USB drives don't pass it on, and it says so.
+

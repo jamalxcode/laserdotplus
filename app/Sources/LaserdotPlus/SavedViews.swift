@@ -76,9 +76,10 @@ final class SavedViews: ObservableObject {
         write()
     }
 
-    static func askName(_ title: String, current: String) -> String? {
+    static func askName(_ title: String, current: String, info: String? = nil) -> String? {
         let alert = NSAlert()
         alert.messageText = title
+        if let info { alert.informativeText = info }
         let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 260, height: 24))
         field.stringValue = current
         alert.accessoryView = field
