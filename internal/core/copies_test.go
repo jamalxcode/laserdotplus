@@ -9,7 +9,11 @@ import (
 // 0.1.48: a file with the same name and size elsewhere is a copy; one with
 // the same name but another size is not.
 func TestCopiesByNameAndSize(t *testing.T) {
-	dir := t.TempDir()
+	// macOS: /var is /private/var, and the index keeps the real path.
+	dir, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
 	ld := mustOpen(t, filepath.Join(t.TempDir(), "index.db"))
 	defer ld.Close()
 	write := func(rel, body string) string {
