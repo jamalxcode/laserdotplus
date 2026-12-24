@@ -1,6 +1,7 @@
 package core
 
 import (
+	"fmt"
 	"path/filepath"
 	"testing"
 	"time"
@@ -89,5 +90,39 @@ func TestByOpenedOrdersEveryMatch(t *testing.T) {
 	}
 	if more, _ := ld.ByOpened("txt", 2, 2, false); len(more.Hits) != 1 {
 		t.Errorf("second page: %+v", more)
+	}
+}
+
+// Past the matches put in last-opened order, the rest still come (the count
+// is the whole search's), each once.
+func TestByOpenedKeepsEveryMatchPastTheCap(t *testing.T) {
+	base, _ := filepath.EvalSymlinks(t.TempDir())
+	root := filepath.Join(base, "r")
+	for i := 0; i < 7; i++ {
+		writeAged(t, filepath.Join(root, fmt.Sprintf("f%d.txt", i)), []byte("x"))
+	}
+	ld, _ := Open(filepath.Join(base, "data", "i.db"))
+	defer ld.Close()
+	if _, err := ld.Index(root); err != nil {
+		t.Fatal(err)
+	}
+	old := byOpenedCap
+	byOpenedCap = 3
+	defer func() { byOpenedCap = old }()
+	seen := map[string]bool{}
+	for off := 0; off < 7; off += 2 {
+		r, err := ld.ByOpened("txt", off, 2, false)
+		if err != nil || r.Total != 7 || r.OrderedUpTo != 3 {
+			t.Fatalf("offset %d: %v total %d ordered %d", off, err, r.Total, r.OrderedUpTo)
+		}
+		for _, h := range r.Hits {
+			if seen[h.Path] {
+				t.Errorf("%s twice", h.Path)
+			}
+			seen[h.Path] = true
+		}
+	}
+	if len(seen) != 7 {
+		t.Errorf("got %d of 7 matches", len(seen))
 	}
 }

@@ -239,6 +239,8 @@
 "choices.remove" = "Take out";
 "results.selectAll" = "Select all %llu";
 "notice.selectingAll" = "Selecting every file…";
+"notice.selectedSome" = "Selected the first %1$@ of %2$@ — Select All stops there. Narrow the search to reach the rest.";
+"notice.openedOrderPartial" = "In Last Opened order: the first %@; the rest follow in the usual order.";
 "menu.selectAll" = "Select All Files";
 "drive.index" = "Index This Drive";
 "updates.install" = "Install and Relaunch";
@@ -313,6 +315,7 @@
 "cleanup.junk.intro" = "Find what nobody needs in this place: the files macOS and Windows leave in folders (.DS_Store, ._ files, Thumbs.db), downloads that never finished, empty files and empty folders. They go to the Trash after a preview.";
 "cleanup.junk.scanning" = "Looking through the folders… a big drive takes a while.";
 "cleanup.junk.none" = "No junk here.";
+"cleanup.junk.failed" = "The look for junk could not finish. Try again.";
 "cleanup.why.system" = "System file";
 "cleanup.why.partial" = "Unfinished download";
 "cleanup.why.empty_file" = "Empty file";
@@ -375,6 +378,8 @@
 "sweep.renameAll.none" = "No better names to suggest.";
 "sweep.renameAll.confirm" = "Rename %d files to their suggested names?";
 "sweep.renameAll.done" = "Renamed %d files. Edit ▸ Undo puts the names back.";
+"sweep.renameAll.some" = "Renamed %d; %d could not be renamed (in use, or the drive is read-only). They are still here.";
+"sweep.renameAll.undoSome" = "%d names put back; %d could not be (a file with that name is there, or the file is gone).";
 "space.title" = "Space";
 "space.up" = "Up";
 "space.showFiles" = "Show These Files";

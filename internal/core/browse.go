@@ -117,11 +117,19 @@ func (ld *Laserdot) Groups(q, by string, per int) ([]Group, error) {
 		a.g.Bytes += ps[p].s.Size(id)
 		a.refs = append(a.refs, ref{p, id})
 	}
+	// A place the query can't run on (a folder filter naming a folder on
+	// another drive) is skipped; it fails only when no place could run it.
+	var firstErr error
+	ran := 0
 	for pi, p := range ps {
 		hits, err := queryHits(p.s, q)
 		if err != nil {
-			return nil, err
+			if firstErr == nil {
+				firstErr = err
+			}
+			continue
 		}
+		ran++
 		if by != "kind" {
 			hits = filesOnly(p.s, hits)
 		}
@@ -200,6 +208,9 @@ func (ld *Laserdot) Groups(q, by string, per int) ([]Group, error) {
 				put("", "", "", pi, it.Next())
 			}
 		}
+	}
+	if ran == 0 && firstErr != nil {
+		return nil, firstErr
 	}
 	out := make([]*acc, 0, len(groups))
 	for _, a := range groups {

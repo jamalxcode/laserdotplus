@@ -465,9 +465,11 @@ public enum Wire {
         public var typoFallback: Bool
         public var warnings: [Warning]
         public var elapsedUs: UInt64
+        /// Last-opened order: how many matches are in it (0: all).
+        public var orderedUpTo: UInt64
 
         enum CodingKeys: String, CodingKey {
-            case total, hits, typoFallback = "typo_fallback", warnings, elapsedUs = "elapsed_us"
+            case total, hits, typoFallback = "typo_fallback", warnings, elapsedUs = "elapsed_us", orderedUpTo = "ordered_up_to"
         }
 
         public init(from decoder: Decoder) throws {
@@ -477,6 +479,7 @@ public enum Wire {
             typoFallback = try c.value(.typoFallback, or: false)
             warnings = try c.value(.warnings, or: [])
             elapsedUs = try c.value(.elapsedUs, or: 0)
+            orderedUpTo = try c.value(.orderedUpTo, or: 0)
         }
     }
 

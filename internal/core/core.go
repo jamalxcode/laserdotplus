@@ -92,6 +92,10 @@ type SearchResults struct {
 	TypoFallback bool            `json:"typo_fallback"`
 	Warnings     []query.Warning `json:"warnings"`
 	ElapsedUS    uint64          `json:"elapsed_us"`
+	// OrderedUpTo: in a last-opened order (ByOpened), how many of the
+	// matches are in that order; those after follow in the search's order.
+	// 0 when all are.
+	OrderedUpTo uint64 `json:"ordered_up_to,omitempty"`
 }
 
 // Stats describes the loaded index.

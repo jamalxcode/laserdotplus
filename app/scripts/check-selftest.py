@@ -84,6 +84,8 @@ check(set(r.get("junk_whys", [])) >= {"system", "partial", "empty_folder"}, f"Cl
 check(r.get("place_pill") == "This Mac", f"the chosen place is a pill in the search box (got {r.get('place_pill')!r})")
 check(r.get("this_mac_count", 0) >= 1, f"This Mac shows this Mac's files (got {r.get('this_mac_count')})")
 check("LDPlus" in r.get("drives", []), f"the plugged-in drive is listed (got {r.get('drives')})")
+check(set(r.get("drives", [])) <= {"LDPlus"}, f"no drive but the test's own is seen (got {r.get('drives')})")
+check(r.get("cleanup_forgotten") is True, "choosing another place forgets the last place's clean-up lists")
 check(r.get("tray_count") == 1 and r.get("review_index") == 2, f"review mode: T marks one for the tray, K keeps (got {r.get('tray_count')}, {r.get('review_index')})")
 check(r.get("external_listed") is True and r.get("external_delete") is True,
       "a file deleted outside Laserdot+ (as in Finder) leaves the list by itself")

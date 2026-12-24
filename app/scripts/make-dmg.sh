@@ -10,7 +10,13 @@ ditto "build/Laserdot+.app" "$STAGE/Laserdot+.app"
 ln -s /Applications "$STAGE/Applications"
 mkdir -p "$(dirname "$OUT")"
 rm -f "$OUT"
-for i in 1 2 3; do hdiutil create -volname "Laserdot+" -srcfolder "$STAGE" -ov -format UDZO "$OUT" >/dev/null && break; sleep 5; done
+made=false
+for i in 1 2 3; do
+  if hdiutil create -volname "Laserdot+" -srcfolder "$STAGE" -ov -format UDZO "$OUT" >/dev/null; then made=true; break; fi
+  sleep 5
+done
+# Three failed tries are a failure, not a disk image.
+$made && [ -s "$OUT" ] && hdiutil imageinfo "$OUT" >/dev/null || { echo "could not make $OUT" >&2; exit 1; }
 # Notarized by Apple when the keys are there (an App Store Connect API key:
 # NOTARY_KEY_PATH, NOTARY_KEY_ID, NOTARY_ISSUER), so it opens without the
 # right-click step. Only the disk image's checksum is sent to Apple, by

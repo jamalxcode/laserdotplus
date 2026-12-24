@@ -21,9 +21,8 @@ prefs="$work/prefs.plist"
 defaults export app.laserdot.LaserdotPlus "$prefs" 2>/dev/null || rm -f "$prefs"
 cleanup() {
   hdiutil detach /Volumes/LDPlus -force >/dev/null 2>&1 || true
-  if [ -z "${CI:-}" ]; then
-    if [ -f "$prefs" ]; then defaults import app.laserdot.LaserdotPlus "$prefs"; else defaults delete app.laserdot.LaserdotPlus >/dev/null 2>&1 || true; fi
-  fi
+  # Always, CI included: CI runs on the owner's Mac too (MAC_RUNNER).
+  if [ -f "$prefs" ]; then defaults import app.laserdot.LaserdotPlus "$prefs"; else defaults delete app.laserdot.LaserdotPlus >/dev/null 2>&1 || true; fi
   # Only this test's engine (started with --db in $work), never the owner's own Laserdot+.
   pkill -f -- "--db $work/data/index.db" 2>/dev/null || true
   rm -rf "$work"
@@ -60,6 +59,9 @@ cp internal/media/testdata/vp9.webm /Volumes/LDPlus/Movies/spare.webm   # delete
 
 out="$work/selftest"
 export LASERDOT_DB="$work/data/index.db"
+# Only the test drive: the drives plugged into this Mac (the owner's, when it
+# is the CI runner) are never listed, indexed, shown or screenshotted.
+export LASERDOT_ONLY_VOLUMES=/Volumes/LDPlus
 LASERDOT_SELFTEST="$out" LASERDOT_SELFTEST_FOLDER="$fx" "$APP/Contents/MacOS/LaserdotPlus" > "$work/app.log" 2>&1 &
 app=$!
 # A run that hangs is sampled (where every thread is stuck), then stopped.
@@ -73,9 +75,25 @@ if kill -0 "$app" 2>/dev/null; then
   exit 1
 fi
 echo "--- the drive's own folder (its index lives there):"; ls -la /Volumes/LDPlus/.laserdot || true
+test -f "$out/report.json" || { echo "no report"; exit 1; }
+# Before the report or any screenshot leaves this Mac (the job log and artifacts of a public
+# repository): the app saw no drive but the test's own.
+python3 - "$out/report.json" <<'PY' || { echo "::error::the self-test saw a drive other than LDPlus: no screenshots kept"; exit 1; }
+import json, sys
+r = json.load(open(sys.argv[1]))
+seen = set(r.get("drives", [])) | set(r.get("space_drives", []))
+sys.exit(0 if seen <= {"LDPlus"} else 1)
+PY
 cat "$out/report.json" || { cat "$work/app.log"; exit 1; }
 if [ -n "${CI:-}" ]; then
   for f in "$out"/*.png; do echo "=== SCREENSHOT $(basename "$f")"; base64 -i "$f" | tr -d '\n'; echo; done
 fi
-if [ -n "${SELFTEST_KEEP:-}" ]; then rm -rf "$SELFTEST_KEEP" && mkdir -p "$SELFTEST_KEEP" && cp -R "$out"/* "$SELFTEST_KEEP"/; fi
+if [ -n "${SELFTEST_KEEP:-}" ]; then
+  # Replaced only if it is an earlier self-test's output (or empty): never
+  # a folder that holds anything else.
+  if [ -d "$SELFTEST_KEEP" ] && [ -n "$(ls -A "$SELFTEST_KEEP")" ] && [ ! -f "$SELFTEST_KEEP/report.json" ]; then
+    echo "SELFTEST_KEEP=$SELFTEST_KEEP holds other files: not replaced" >&2; exit 1
+  fi
+  rm -rf "$SELFTEST_KEEP" && mkdir -p "$SELFTEST_KEEP" && cp -R "$out"/* "$SELFTEST_KEEP"/
+fi
 python3 app/scripts/check-selftest.py "$out/report.json" /Volumes/LDPlus "$(dirname "$LASERDOT_DB")"

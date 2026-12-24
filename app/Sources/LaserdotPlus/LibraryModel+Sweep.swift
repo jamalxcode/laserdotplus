@@ -78,17 +78,21 @@ extension LibraryModel {
                     }
                     if (try? FileManager.default.moveItem(at: from, to: to)) != nil { done.append((from, to)) }
                 }
+                let failed = plan.count - done.count
                 DispatchQueue.main.async {
-                undo?.registerUndo(withTarget: self) { m in
-                    for d in done.reversed() { try? FileManager.default.moveItem(at: d.to, to: d.from) }
-                    m.tellEngine(done.flatMap { [$0.from, $0.to] })
-                    m.schedule(now: true, keepSelection: true)
+                if !done.isEmpty {
+                    undo?.registerUndo(withTarget: self) { m in m.undoRenames(done) }
+                    undo?.setActionName(L("sweep.renameAll"))
                 }
-                undo?.setActionName(L("sweep.renameAll"))
-                self.notice = String(format: L("sweep.renameAll.done"), done.count)
                 self.tellEngine(done.flatMap { [$0.from, $0.to] })
-                self.sweep = nil
-                self.reviewIndex = nil
+                if failed == 0 {
+                    self.notice = String(format: L("sweep.renameAll.done"), done.count)
+                    self.sweep = nil
+                    self.reviewIndex = nil
+                } else {
+                    // Said, and the review stays open on what is left.
+                    self.trouble = String(format: L("sweep.renameAll.some"), done.count, failed)
+                }
                 self.schedule(now: true, keepSelection: true)
                 }
                 }
@@ -125,5 +129,23 @@ extension LibraryModel {
             if s.isEmpty { reviewIndex = nil } else { reviewIndex = min(i, s.count - 1); selectOne(s[reviewIndex!].path) }
         }
         schedule(now: true, keepSelection: true)
+    }
+
+    /// Undo of Rename All: the names put back off the main thread (thousands
+    /// of renames on a slow drive froze the window); what could not go back
+    /// is said.
+    func undoRenames(_ done: [(from: URL, to: URL)]) {
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            var back = 0
+            for d in done.reversed() where (try? FileManager.default.moveItem(at: d.to, to: d.from)) != nil { back += 1 }
+            DispatchQueue.main.async {
+                guard let self else { return }
+                self.tellEngine(done.flatMap { [$0.from, $0.to] })
+                if back < done.count {
+                    self.trouble = String(format: L("sweep.renameAll.undoSome"), back, done.count - back)
+                }
+                self.schedule(now: true, keepSelection: true)
+            }
+        }
     }
 }

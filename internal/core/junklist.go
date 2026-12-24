@@ -78,6 +78,11 @@ func (ld *Laserdot) junkOwner(p string) (file, stored string, ok bool) {
 			return filepath.Join(d.dir, junkListFile), rel, true
 		}
 	}
+	// On a drive that has left since the walk noted it: dropped, never filed
+	// in this Mac's own list (a drive's paths are never written to this Mac).
+	if ld.volumes.Dir != "" && within(p, ld.volumes.Dir) {
+		return "", "", false
+	}
 	return filepath.Join(filepath.Dir(ld.dbPath), junkListFile), p, true
 }
 
@@ -164,10 +169,33 @@ func (ld *Laserdot) notedJunk(root string) []JunkItem {
 	defer j.mu.Unlock()
 	for _, s := range srcs {
 		m := j.load(s.file)
+		realBase := s.base
+		if s.base != "" {
+			if r, err := filepath.EvalSymlinks(s.base); err == nil {
+				realBase = r
+			}
+		}
 		for stored := range m {
 			p := stored
 			if s.base != "" {
+				// A drive's list is untrusted (any drive can be plugged in):
+				// only paths inside that drive.
+				if !filepath.IsLocal(stored) {
+					delete(m, stored)
+					j.dirty[s.file] = true
+					continue
+				}
 				p = filepath.Join(s.base, stored)
+			} else if !filepath.IsAbs(p) {
+				continue
+			}
+			name := filepath.Base(p)
+			// Only what the walk itself would note: a system file or an
+			// unfinished download, by name; never any other file.
+			if !scan.IsSystemJunk(name) && !scan.IsPartialDownload(name) {
+				delete(m, stored)
+				j.dirty[s.file] = true
+				continue
 			}
 			if root != "" && !within(p, root) {
 				continue
@@ -178,7 +206,16 @@ func (ld *Laserdot) notedJunk(root string) []JunkItem {
 				j.dirty[s.file] = true
 				continue
 			}
-			name := filepath.Base(p)
+			// A plain file only (no folder, no link to elsewhere), and on
+			// that drive still (no folder on the way replaced by a link).
+			if !fi.Mode().IsRegular() {
+				continue
+			}
+			if s.base != "" {
+				if real, err := filepath.EvalSymlinks(p); err != nil || !within(real, realBase) {
+					continue
+				}
+			}
 			why := "system"
 			if !scan.IsSystemJunk(name) {
 				if fi.ModTime().After(dayAgo) {

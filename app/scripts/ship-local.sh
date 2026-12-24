@@ -73,8 +73,8 @@ if grep -rn 'QLThumbnailGenerator' app/Sources --include='*.swift'; then
 fi
 
 step "Build (universal)"
-app/scripts/build-ffmpeg.sh
 VERSION="$v" app/scripts/build-go.sh universal
+app/scripts/build-ffmpeg.sh   # for the chips laserdotd was built for
 (cd app && swift build)
 if $tests; then
   step "Swift tests"

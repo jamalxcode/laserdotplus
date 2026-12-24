@@ -112,6 +112,15 @@ func sameContainer(a, b string) bool {
 // folders as stand-in drives. Symlinks (/Volumes/Macintosh HD → /) are
 // skipped.
 func ListVolumes(dir string, mountsOnly bool) []Volume {
+	// The self-test on the owner's Mac (the CI runner) lists only its own
+	// test drive: the drives plugged into that Mac, their names and files,
+	// must never reach a report, a screenshot or an index the test makes.
+	only := map[string]bool{}
+	for _, m := range strings.Split(os.Getenv("LASERDOT_ONLY_VOLUMES"), ",") {
+		if m = strings.TrimSpace(m); m != "" {
+			only[filepath.Clean(m)] = true
+		}
+	}
 	parent, err := os.Stat(dir)
 	if err != nil {
 		return nil
@@ -123,6 +132,9 @@ func ListVolumes(dir string, mountsOnly bool) []Volume {
 	var out []Volume
 	for _, de := range des {
 		path := filepath.Join(dir, de.Name())
+		if len(only) > 0 && !only[path] {
+			continue
+		}
 		m, err := os.Lstat(path)
 		if err != nil || !m.IsDir() || (mountsOnly && devOf(m) == devOf(parent)) {
 			continue

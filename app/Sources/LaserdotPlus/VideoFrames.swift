@@ -88,7 +88,8 @@ enum VideoFrames {
 
     /// The frame at `fraction` (0…1) of the video, at most `edge` points wide.
     static func frame(_ path: String, at fraction: Double, edge: CGFloat) async -> NSImage? {
-        let key = "\(path)|\(Int(fraction * 1000))|\(Int(edge))" as NSString
+        // An edited or replaced video never shows the old frames (see fileStamp).
+        let key = "\(path)|\(fileStamp(path))|\(Int(fraction * 1000))|\(Int(edge))" as NSString
         if let img = cache.object(forKey: key) { return img }
         if Task.isCancelled { return nil }
         var img = await avFrame(path, fraction, edge)

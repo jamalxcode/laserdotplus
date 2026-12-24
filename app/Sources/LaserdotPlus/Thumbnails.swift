@@ -45,7 +45,10 @@ final class Thumbs {
     }
 
     func thumbnail(for path: String, edge: CGFloat) async -> NSImage? {
-        let key = "\(path)|\(Int(edge))" as NSString
+        // The file as it is now (its change time, size and identity) is part
+        // of the key: a file replaced or edited under the same name never
+        // shows the old picture. Read here, off the main thread.
+        let key = "\(path)|\(fileStamp(path))|\(Int(edge))" as NSString
         if let img = cache.object(forKey: key) { return img }
         if VideoFrames.isVideo(path) {
             let img = await VideoFrames.poster(path, edge: edge)
@@ -163,4 +166,15 @@ final class QuickLook: NSObject, QLPreviewPanelDataSource, QLPreviewPanelDelegat
         }
         return false
     }
+}
+
+
+/// What tells one version of a file from the next: change time (to the
+/// nanosecond), size and inode. Called off the main thread only (it reads the
+/// disk). "" when the file can't be read (nothing is cached for it then
+/// either way).
+func fileStamp(_ path: String) -> String {
+    var st = stat()
+    guard stat(path, &st) == 0 else { return "" }
+    return "\(st.st_mtimespec.tv_sec).\(st.st_mtimespec.tv_nsec).\(st.st_ctimespec.tv_sec).\(st.st_size).\(st.st_ino)"
 }

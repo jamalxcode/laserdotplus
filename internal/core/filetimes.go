@@ -46,15 +46,19 @@ func (ld *Laserdot) FileTimes(paths []string) []FileTime {
 // small read each).
 const ByOpenedLimit = 50_000
 
+// byOpenedCap is ByOpenedLimit (tests lower it).
+var byOpenedCap = ByOpenedLimit
+
 // ByOpened: the matches of q in order of when macOS says each was last opened
 // (newest first; reverse: oldest — never opened — first), over the whole
 // search, not just a page (the critique: the Last Opened column sorted only
 // the rows loaded). One attribute read per match, up to ByOpenedLimit.
 func (ld *Laserdot) ByOpened(q string, offset, limit int, reverse bool) (*SearchResults, error) {
-	r, err := ld.search(q, SearchOptions{Page: index.Page{Limit: ByOpenedLimit}})
+	r, err := ld.search(q, SearchOptions{Page: index.Page{Limit: byOpenedCap}})
 	if err != nil || r == nil {
 		return r, err
 	}
+	total := r.Total
 	paths := make([]string, len(r.Hits))
 	for i := range r.Hits {
 		paths[i] = r.Hits[i].Path
@@ -76,13 +80,27 @@ func (ld *Laserdot) ByOpened(q string, offset, limit int, reverse bool) (*Search
 		}
 		return r.Hits[i].Opened > r.Hits[j].Opened
 	})
-	if offset > len(r.Hits) {
-		offset = len(r.Hits)
+	// Past the matches put in order, the rest follow in the search's own
+	// order: every match is still there (the count is the whole search's,
+	// and Select All gets them all), and OrderedUpTo says where the
+	// last-opened order ends.
+	limit = max(limit, 1)
+	n := len(r.Hits)
+	offset = max(offset, 0)
+	page := []Hit{}
+	if offset < n {
+		page = append(page, r.Hits[offset:min(n, offset+limit)]...)
 	}
-	end := min(len(r.Hits), offset+max(limit, 1))
-	r.Hits = r.Hits[offset:end]
-	if r.Total > ByOpenedLimit {
-		r.Total = ByOpenedLimit
+	if len(page) < limit && uint64(n) < total {
+		rest, err := ld.search(q, SearchOptions{Page: index.Page{Offset: max(offset, n), Limit: limit - len(page)}})
+		if err == nil && rest != nil {
+			page = append(page, rest.Hits...)
+		}
+	}
+	r.Hits = page
+	r.Total = total
+	if uint64(n) < total {
+		r.OrderedUpTo = uint64(n)
 	}
 	return r, nil
 }

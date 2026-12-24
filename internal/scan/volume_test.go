@@ -46,3 +46,20 @@ func TestSameContainer(t *testing.T) {
 		}
 	}
 }
+
+func TestOnlyVolumesListsOnlyThose(t *testing.T) {
+	dir := t.TempDir()
+	for _, n := range []string{"LDPlus", "Personal"} {
+		if err := os.Mkdir(filepath.Join(dir, n), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := ListVolumes(dir, false); len(got) != 2 {
+		t.Fatalf("without the setting: %d volumes, want 2", len(got))
+	}
+	t.Setenv("LASERDOT_ONLY_VOLUMES", filepath.Join(dir, "LDPlus"))
+	got := ListVolumes(dir, false)
+	if len(got) != 1 || filepath.Base(got[0].Mount) != "LDPlus" {
+		t.Fatalf("with LASERDOT_ONLY_VOLUMES: %+v, want only LDPlus", got)
+	}
+}

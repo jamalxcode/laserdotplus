@@ -168,7 +168,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: app/build/ffmpeg
-          key: ffmpeg-7.1-lgpl-nonet-${{ runner.os }}-${{ runner.arch }}-v1
+          key: ffmpeg-${{ runner.os }}-${{ hashFiles('app/scripts/build-ffmpeg.sh') }}-universal
       - name: Build ffmpeg (only when not cached)
         run: app/scripts/build-ffmpeg.sh
       - name: Developer ID (only when the owner has added the certificate)
@@ -181,6 +181,9 @@ jobs:
         run: |
           [ -n "$CERT_P12" ] || { echo "no Developer ID: signed ad hoc"; exit 0; }
           kc="$RUNNER_TEMP/sign.keychain-db"
+          # The keychain list as it was (the owner's Mac is a runner): put back
+          # by the step "Put the keychains back", whatever happens.
+          security list-keychains -d user | tr -d '"' | xargs > "$RUNNER_TEMP/keychains.before"
           security create-keychain -p ci "$kc"
           security set-keychain-settings "$kc"
           security unlock-keychain -p ci "$kc"
@@ -237,3 +240,10 @@ jobs:
           name: release-dmg
           path: LaserdotPlus.dmg
           retention-days: 7
+      - name: Put the keychains back (the owner's Mac is a runner)
+        if: always()
+        run: |
+          [ -f "$RUNNER_TEMP/keychains.before" ] || exit 0
+          security list-keychains -d user -s $(cat "$RUNNER_TEMP/keychains.before")
+          security delete-keychain "$RUNNER_TEMP/sign.keychain-db" 2>/dev/null || true
+          rm -f "$RUNNER_TEMP/cert.p12" "$RUNNER_TEMP/notary.p8" "$RUNNER_TEMP/keychains.before"

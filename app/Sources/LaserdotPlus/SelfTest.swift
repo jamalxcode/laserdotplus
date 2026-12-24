@@ -578,7 +578,11 @@ final class SelfTestRunner {
     private func thisMac() {
         model.allChoices = true // the "place" screenshot shows all the choices
         report["inspector_shown"] = model.showInspector
+        let lookedForJunk = model.junk.phase == .done
         model.place = .thisMac
+        // Another place: the last place's clean-up lists are not shown again
+        // (0.1.44). Junk was looked for above, so its list was done.
+        report["cleanup_forgotten"] = lookedForJunk && model.junk.items.isEmpty && model.junk.phase == .idle
         let gone = folder + "/Trips/2023/rome trip.txt"
         // Matched by its end: the engine may spell the folder differently
         // (/var or /private/var).

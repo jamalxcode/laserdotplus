@@ -61,6 +61,14 @@ func findJunk(root string, stop func() bool, w *junkWatch) []JunkItem {
 	dayAgo := time.Now().Add(-24 * time.Hour)
 	_ = filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
+			// Something here could not be read (a folder without permission,
+			// a drive that stopped answering): what it holds is unknown, so
+			// neither it nor the folders above it are ever offered as empty.
+			nonEmpty[p] = true
+			nonEmpty[filepath.Dir(p)] = true
+			if d != nil && d.IsDir() {
+				return filepath.SkipDir
+			}
 			return nil
 		}
 		if stop != nil && stop() {
@@ -243,16 +251,39 @@ func (ld *Laserdot) JunkIndexed(root string) []JunkItem {
 			name := s.Name(id)
 			switch {
 			case s.IsDir(id):
-				if len(s.Children(id)) == 0 && !scan.IsHiddenPackage(name, scan.DefaultOptions()) && !junkSkipDirs[strings.ToLower(name)] {
+				// The index may not have reached its files yet (still
+				// indexing, or a change not seen): checked on the disk.
+				if len(s.Children(id)) == 0 && !scan.IsHiddenPackage(name, scan.DefaultOptions()) && !junkSkipDirs[strings.ToLower(name)] && EmptyOnDisk(p) {
 					out = append(out, JunkItem{p, 0, "empty_folder"})
 				}
 			case keepJunk[strings.ToLower(name)]:
 			case scan.IsPartialDownload(name) && s.Modified(id) < dayAgo:
 				out = append(out, JunkItem{p, int64(s.Size(id)), "partial"})
 			case s.Size(id) == 0 && !strings.HasPrefix(name, "."):
-				out = append(out, JunkItem{p, 0, "empty_file"})
+				if fi, err := os.Lstat(p); err == nil && fi.Mode().IsRegular() && fi.Size() == 0 {
+					out = append(out, JunkItem{p, 0, "empty_file"})
+				}
 			}
 		}
 	}
 	return out
+}
+
+// EmptyOnDisk reports a folder that holds nothing but system files (.DS_Store,
+// ._…), read from the disk now. One that can't be read is not empty.
+func EmptyOnDisk(dir string) bool {
+	fi, err := os.Lstat(dir)
+	if err != nil || !fi.IsDir() {
+		return false
+	}
+	des, err := os.ReadDir(dir)
+	if err != nil {
+		return false
+	}
+	for _, de := range des {
+		if !scan.IsSystemJunk(de.Name()) || keepJunk[strings.ToLower(de.Name())] {
+			return false
+		}
+	}
+	return true
 }

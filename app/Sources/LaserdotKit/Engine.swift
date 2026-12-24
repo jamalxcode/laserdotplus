@@ -153,7 +153,7 @@ public final class Engine: @unchecked Sendable {
         let r = try longCall(longJobConnection(), .byOpened(query: query, offset: offset, limit: limit, reverse: reverse),
                              as: Wire.SearchResults.self)
         return Results(total: r.total, hits: r.hits.map(Hit.init), elapsedMs: Double(r.elapsedUs) / 1000,
-                       typoFallback: r.typoFallback, notes: r.warnings.map(\.message))
+                       typoFallback: r.typoFallback, notes: r.warnings.map(\.message), orderedUpTo: r.orderedUpTo)
     }
 
     /// Files in `folder` were renamed, moved, trashed or made by the app:

@@ -86,8 +86,10 @@ extension Engine {
     /// is in (nil: an older engine, or no answer). On a connection of its own.
     /// The junk the index already knows under a folder ("" every place): at
     /// once, no disk read. The walk adds the system files.
-    public func junkIndexed(path: String) -> [JunkItem] {
-        ((try? longCall(longJobConnection(), .junkIndexed(path: path), as: [JunkItem]?.self)) ?? nil) ?? []
+    /// Throws when the engine could not answer (never an empty list for a
+    /// failed look: "No junk here" must be true).
+    public func junkIndexed(path: String) throws -> [JunkItem] {
+        (try longCall(longJobConnection(), .junkIndexed(path: path), as: [JunkItem]?.self)) ?? []
     }
 
     /// Only the finds from the from'th on (a big drive has tens of thousands).

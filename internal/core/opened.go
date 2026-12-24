@@ -39,7 +39,16 @@ type openedDates struct {
 
 type openedPlace struct {
 	mount, file string // file "": not written anywhere
+	// id: the drive itself (its volume UUID, else its device): another
+	// drive mounted at the same place never gets this one's dates.
+	id string
 }
+
+// A list's key: its file, and for a drive the drive's identity after a NUL
+// (file "" kept in memory only).
+func openedListKey(file, id string) string { return file + "\x00" + id }
+
+func openedListFileOf(key string) string { f, _, _ := strings.Cut(key, "\x00"); return f }
 
 // openedPlaces: where each drive's dates go, read once under the lock.
 func (ld *Laserdot) openedPlaces() []openedPlace {
@@ -51,7 +60,11 @@ func (ld *Laserdot) openedPlaces() []openedPlace {
 		if d.holdsDrive() {
 			f = filepath.Join(d.dir, openedListFile)
 		}
-		out = append(out, openedPlace{d.mount, f})
+		id := d.uuid
+		if id == "" {
+			id = "dev:" + strconv.FormatUint(d.dev, 10)
+		}
+		out = append(out, openedPlace{d.mount, f, id})
 	}
 	return out
 }
@@ -61,12 +74,12 @@ func (ld *Laserdot) openedKey(places []openedPlace, p string) (file, stored stri
 	for _, pl := range places {
 		if within(p, pl.mount) {
 			if pl.file == "" {
-				return "", p
+				return openedListKey("", pl.id), p
 			}
 			if rel, err := filepath.Rel(pl.mount, p); err == nil {
-				return pl.file, rel
+				return openedListKey(pl.file, pl.id), rel
 			}
-			return "", p
+			return openedListKey("", pl.id), p
 		}
 	}
 	return filepath.Join(filepath.Dir(ld.dbPath), openedListFile), p
@@ -81,8 +94,8 @@ func (o *openedDates) load(file string) map[string]int64 {
 		return m
 	}
 	m := map[string]int64{}
-	if file != "" {
-		if f, err := os.Open(file); err == nil {
+	if real := openedListFileOf(file); real != "" {
+		if f, err := os.Open(real); err == nil {
 			sc := bufio.NewScanner(f)
 			sc.Buffer(make([]byte, 64<<10), 64<<10)
 			for sc.Scan() && len(m) < maxOpenedPerList {
@@ -201,7 +214,8 @@ func (ld *Laserdot) saveOpened() {
 	defer o.mu.Unlock()
 	for file := range o.dirty {
 		delete(o.dirty, file)
-		if file == "" {
+		real := openedListFileOf(file)
+		if real == "" {
 			continue
 		}
 		var b strings.Builder
@@ -211,9 +225,9 @@ func (ld *Laserdot) saveOpened() {
 			b.WriteString(p)
 			b.WriteByte('\n')
 		}
-		tmp := file + ".tmp"
+		tmp := real + ".tmp"
 		if os.WriteFile(tmp, []byte(b.String()), 0o600) == nil {
-			os.Rename(tmp, file)
+			os.Rename(tmp, real)
 		}
 	}
 }

@@ -2,6 +2,30 @@
 
 What's new in each version, in plain words. A new `## x.y.z` section is released when CI passes on main.
 
+## 0.1.44
+
+Fixes from a second code review:
+
+- **Clean Up ▸ Junk is safer.** A folder is offered as empty only when it really is, read from the disk (not when the
+  index hasn't reached its files yet, and never when it can't be read), and each item is checked again right before
+  it moves to the Trash: a folder that got files since stays. A drive's junk list can no longer point at files
+  outside that drive, or at files that aren't junk. A look that fails says so instead of "No junk here".
+- **Clean Up follows the place.** Choosing another drive forgets the lists found for the last one.
+- **Select All says when it stops** (at 200,000 files) and follows the list's order, Last Opened included.
+  **Last Opened order** no longer drops files past the first 50,000: they follow in the usual order, and it says so.
+- **Quick Look** previews the file you chose in Groups, not the first one in the list.
+- **Rename All** says which files couldn't be renamed and keeps them in the review; its Undo no longer freezes the
+  window on a slow drive.
+- **Pictures and video frames** shown for a file that was replaced or edited are the new ones, not the old.
+- **Groups** for a folder on one drive no longer fail because another drive lacks it.
+- **Deleting a drive's index** keeps its saved views, checksum list and history.
+- **Privacy:** a drive that leaves while its junk notes are being saved never has them written to this Mac, and
+  last-opened dates of one drive are never shown for another at the same place.
+- **Intel Macs:** the whole app, its ffmpeg included, is now built for both Intel and Apple silicon (before, only the
+  engine was).
+- **For the owner's Mac as the test machine:** the self-test sees only its own test drive (never the drives plugged
+  into that Mac), checks that before any screenshot is kept, and puts the app's settings back.
+
 ## 0.1.43
 
 Fixes from a code review (safety first):

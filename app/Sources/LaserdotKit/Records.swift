@@ -97,6 +97,9 @@ public struct Results: Sendable {
     public var typoFallback: Bool
     /// Non-fatal notes, e.g. "`rez:` is not a filter".
     public var notes: [String]
+    /// Last-opened order: how many matches are in that order (0: all); the
+    /// rest follow in the usual order.
+    public var orderedUpTo: UInt64 = 0
 }
 
 public struct DaemonStatus: Sendable {

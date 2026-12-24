@@ -59,6 +59,9 @@ final class JunkModel: ObservableObject {
     enum Phase { case idle, scanning, done }
     @Published var phase = Phase.idle
     @Published var items: [JunkItem] = []
+    /// A look that could not be finished (the engine did not answer for a
+    /// place): said, never shown as "No junk here".
+    @Published var failed = false
     @Published var chosen: Set<String> = []
     let engine: Engine
     init(engine: Engine) { self.engine = engine }
@@ -96,6 +99,7 @@ final class JunkModel: ObservableObject {
         live = []
         known = []
         stopped = false
+        failed = false
         folders = 0
         current = ""
         let engine = self.engine
@@ -122,9 +126,13 @@ final class JunkModel: ObservableObject {
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             // First what the index knows — empty files and folders, old
             // partial downloads, the system files indexing passed — at once.
-            let indexed = roots.flatMap { engine.junkIndexed(path: $0) }
+            var indexed: [JunkItem] = [], failedIndexed = false
+            for r in roots {
+                do { indexed += try engine.junkIndexed(path: r) } catch { failedIndexed = true }
+            }
             DispatchQueue.main.async {
                 guard let self, self.phase == .scanning else { return }
+                if failedIndexed { self.failed = true }
                 self.known = indexed
                 self.take([], last: !deeper)
             }
@@ -132,7 +140,7 @@ final class JunkModel: ObservableObject {
             var found: [JunkItem] = []
             for r in roots {
                 if DispatchQueue.main.sync(execute: { self?.stopped ?? true }) { break }
-                found += (try? engine.junk(path: r)) ?? []
+                do { found += try engine.junk(path: r) } catch { DispatchQueue.main.async { self?.failed = true } }
                 let sofar = found
                 DispatchQueue.main.async { self?.earlier = sofar; self?.live = [] }
             }
@@ -330,7 +338,9 @@ struct CleanupView: View {
             case .idle: message("trash.slash", L("cleanup.junk.intro"))
             case .scanning where junk.items.isEmpty: busy(L("cleanup.junk.scanning"))
             case .scanning, .done:
-                if junk.items.isEmpty {
+                if junk.items.isEmpty && junk.failed {
+                    message("exclamationmark.triangle", L("cleanup.junk.failed"))
+                } else if junk.items.isEmpty {
                     message("checkmark.circle", L("cleanup.junk.none"))
                 } else {
                     CleanupTable(model: model,
@@ -341,7 +351,11 @@ struct CleanupView: View {
                     footer(count: junk.chosen.count, bytes: junk.chosenBytes, enabled: junk.phase == .done) {
                         // Off the main thread: thousands of files must not freeze the window.
                         let paths = Array(junk.chosen)
-                        model.trashInBackground(paths, undo: undo) { gone, _ in
+                        // Each checked again right before it moves: a folder
+                        // that got files since the look, a file that grew or
+                        // was replaced, stays (the look may be minutes old).
+                        let why = Dictionary(junk.items.map { ($0.path, $0.why) }, uniquingKeysWith: { a, _ in a })
+                        model.trashInBackground(paths, undo: undo, check: { JunkRecheck.stillJunk($0, why: why[$0] ?? "") }) { gone, _ in
                             junk.items.removeAll { gone.contains($0.path) }
                             junk.chosen.subtract(gone)
                         }
@@ -535,6 +549,37 @@ extension WorthReason {
         case .broken: return m.broken.phase == .scanning
         case .unwanted: return m.unwanted.phase == .scanning
         case .odd: return m.odd.phase == .scanning
+        }
+    }
+}
+
+
+/// Junk checked again on the disk right before it moves to the Trash.
+enum JunkRecheck {
+    /// The engine's system files (scan.SystemJunkNames, "._…"), minus those
+    /// that carry something the user sees (a folder's icon, its local name).
+    private static let system: Set<String> = [".ds_store", ".apdisk", ".com.apple.timemachine.donotpresent",
+                                              "thumbs.db", "ehthumbs.db", "desktop.ini", ".directory"]
+
+    static func isSystemFile(_ name: String) -> Bool {
+        (name.hasPrefix("._") && name.count > 2) || system.contains(name.lowercased())
+    }
+
+    static func stillJunk(_ path: String, why: String) -> Bool {
+        var st = stat()
+        guard lstat(path, &st) == 0 else { return false }
+        let kind = st.st_mode & 0o170000
+        switch why {
+        case "empty_folder":
+            guard kind == 0o040000,
+                  let names = try? FileManager.default.contentsOfDirectory(atPath: path) else { return false }
+            return names.allSatisfy(isSystemFile)
+        case "empty_file":
+            return kind == 0o100000 && st.st_size == 0
+        case "system", "partial":
+            return kind == 0o100000
+        default:
+            return false
         }
     }
 }

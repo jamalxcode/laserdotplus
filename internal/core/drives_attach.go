@@ -336,7 +336,37 @@ func (ld *Laserdot) DeleteDriveIndex(mount string) (bool, error) {
 	if !ok {
 		return false, nil
 	}
-	return true, os.RemoveAll(dir)
+	return true, removeIndexFiles(dir)
+}
+
+// keptWithTheIndex: what the owner keeps on a drive besides its index — the
+// saved views, the checksum list (to notice bit rot) and the fill history.
+// Deleting the index leaves them; the index, its fingerprints and its notes
+// (junk, last opened) go.
+var keptWithTheIndex = map[string]bool{
+	"views.json": true, checksumsFile: true, checksumsFile + ".damaged": true, "history.json": true,
+}
+
+func removeIndexFiles(dir string) error {
+	des, err := os.ReadDir(dir)
+	if err != nil {
+		return err
+	}
+	var errs []error
+	kept := false
+	for _, de := range des {
+		if keptWithTheIndex[de.Name()] {
+			kept = true
+			continue
+		}
+		if err := os.RemoveAll(filepath.Join(dir, de.Name())); err != nil {
+			errs = append(errs, err)
+		}
+	}
+	if !kept && len(errs) == 0 {
+		return os.Remove(dir)
+	}
+	return errors.Join(errs...)
 }
 
 // EjectDrive detaches the drive and ejects it (macOS).

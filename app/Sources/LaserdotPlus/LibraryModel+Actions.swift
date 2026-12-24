@@ -61,8 +61,13 @@ extension LibraryModel {
     func quickLook(_ hits: [Hit]? = nil) {
         let list = hits ?? selectedHits
         guard let first = list.first else { return }
-        let urls = results.map { URL(fileURLWithPath: $0.path) }
-        let i = results.firstIndex { $0.path == first.path } ?? 0
+        // The files as they are on screen (Groups shows its own), and the
+        // chosen file itself even when it is in none of them (a Clean Up
+        // row): never another file in its place.
+        var shown = shownHits
+        if !shown.contains(where: { $0.path == first.path }) { shown = [first] }
+        let urls = shown.map { URL(fileURLWithPath: $0.path) }
+        let i = shown.firstIndex { $0.path == first.path } ?? 0
         QuickLook.shared.toggle(urls, at: i)
     }
 
@@ -90,6 +95,7 @@ extension LibraryModel {
     /// `expect`: duplicates as the scan saw them — each is looked at again
     /// right before it moves, and one changed or replaced since stays.
     func trashInBackground(_ paths: [String], undo: UndoManager?, expect: [String: DuplicateFile] = [:],
+                           check: ((String) -> Bool)? = nil,
                            done: @escaping (Set<String>, Int) -> Void) {
         guard !paths.isEmpty else { return done([], 0) }
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
@@ -97,6 +103,10 @@ extension LibraryModel {
             var failed = 0
             for path in paths {
                 if let e = expect[path], !Self.stillAsScanned(path, e) {
+                    failed += 1
+                    continue
+                }
+                if let check, !check(path) {
                     failed += 1
                     continue
                 }

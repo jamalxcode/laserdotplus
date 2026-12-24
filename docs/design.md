@@ -73,6 +73,8 @@ side panel shows the space each clean-up could free here. Click, ⌘-click, ⇧-
 - 0.1.42: a photo's place, under Where, links to Google Maps in the browser ("Map ↗"). Released 14 December 2026.
 - 0.1.43: a code review's fixes — duplicates compared byte for byte before they move, drives known by their volume
   UUID, damaged indexes and checksum lists reported, Undo that names what couldn't go back. Released 23 December 2026.
+- 0.1.44: a second code review's fixes — junk checked on the disk before it goes, clean-up lists that follow the
+  place, Select All and Last Opened that never drop files silently, the whole app built for Intel too.
 - Since 0.1.43: built and tested on the owner's Mac (`ship-local.sh`, the CI runner), GitHub's Macs only as fallback.
 - Next: folder covers, tabs, places (GPS groups), saved views (on their drive); then Phase 3.
 

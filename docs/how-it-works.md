@@ -210,6 +210,26 @@
 - **Releases:** CI's app job builds the universal app with the CHANGELOG's version, runs every check and the
   self-test on it, and keeps that disk image (`release-dmg`); `release.yml` (on Linux) publishes exactly that file —
   no second build, about a minute after the check passes.
+- **0.1.44 (a second code review):** the self-test runs with `LASERDOT_ONLY_VOLUMES=/Volumes/LDPlus`
+  (`scan.ListVolumes` lists only those), so on the owner's Mac as the CI runner it never lists, indexes or
+  screenshots the owner's drives; `selftest.sh` checks the report names no other drive before printing it or any
+  screenshot, always restores the app's settings, and replaces `SELFTEST_KEEP` only if it holds an earlier report.
+  CI's signing step puts the keychain list back and deletes its keychain (`if: always()`). Junk: a walk error marks
+  the folder and its parent not empty; `JunkIndexed` checks an empty folder on the disk (`EmptyOnDisk`: only system
+  files) and an empty file's size; a drive's `junk.list` entry must be a local path, a system file or partial
+  download by name, a plain file, inside the drive after links; a note for a drive no longer attached is dropped,
+  never filed in this Mac's list. The app re-checks each junk item before the Trash (`JunkRecheck`) and shows a
+  failed look as failed. Changing the place replaces the clean-up models (`forgetCleanups`; a duplicate clean-up
+  that is moving files is kept). `ByOpened` keeps the whole total; past the 50,000 in last-opened order the rest
+  follow in search order, and `ordered_up_to` says where the order ends. Select All pages in the list's order
+  (`byOpened` when sorted by Last Opened) and says when it stops at 200,000. Quick Look uses the files shown (Groups
+  too). Rename All reports failures and keeps the review; its Undo runs off the main thread. Picture and frame
+  caches key on the file's stamp (mtime, ctime, size, inode, read off the main thread). `Groups` skips a place the
+  query can't run on. Last-opened lists are keyed by the drive's identity as well as the file. `DeleteDriveIndex`
+  keeps `views.json`, `checksums.bin` and `history.json`. Builds: `bundle.sh` builds the Swift programs for the
+  chips `laserdotd` has (universal: both) and checks every program inside; `build-ffmpeg.sh` builds each chip and
+  joins them (`lipo`), and rebuilds when its stamp (version, chips, the script's hash) changes; `make-dmg.sh` fails
+  when no disk image was made.
 - **Shipping from the owner's Mac** (`app/scripts/ship-local.sh`, the first choice since 2026-12-24): every check of
   `ci.yml` on that Mac (gofmt, vet, `go test -race`, the 300,000-file scale test, the privacy greps, the universal
   build, Swift tests, ffmpeg's protocols, the updater's swap, the self-test via `app/scripts/selftest.sh`, the same

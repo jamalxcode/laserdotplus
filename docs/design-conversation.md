@@ -643,3 +643,14 @@ minutes uploading caches, so a self-hosted Mac now keeps its builds in place and
 shared the Laserdot+ folder with `claude remote-control`, so a session can run on that Mac itself. A cloud session
 already running did not get the folder; a new session started on greyM3 ▸ laserdotplus does. The owner then asked:
 "update repo convo design ideas readme".
+
+## 62. A second code review (0.1.44)
+
+The owner pasted another review, of 70d6f67: "fix below code based on below", 26 findings. All were checked against
+the code and all were real. The first four came from making the owner's Mac the CI runner the same day: the self-test
+ran the real app there, so it could have listed, indexed and screenshotted the owner's own drives, and the job log
+and artifacts of this public repository would have shown them. The self-test now sees only its test drive
+(`LASERDOT_ONLY_VOLUMES`), and nothing leaves the Mac unless the report names no other drive. Junk got three layers:
+nothing unreadable counts as empty, an empty folder is checked on the disk, and every item again right before the
+Trash. The app is now universal in full (before, only the engine was, so an Intel Mac could not run it).
+

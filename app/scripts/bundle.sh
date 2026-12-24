@@ -13,8 +13,14 @@ VERSION="${VERSION:-0.1.0}"
 BUILD="${BUILD:-1}"
 DAEMON=build/go/laserdotd
 [ -x "$DAEMON" ] || { echo "missing $DAEMON: run app/scripts/build-go.sh first" >&2; exit 1; }
-swift build -c release
-BIN="$(swift build -c release --show-bin-path)"
+# The app is built for the same chips as laserdotd: a universal engine
+# (build-go.sh universal) means a universal app, so an Intel Mac runs every
+# piece of it, not only the engine.
+ARCHS=$(lipo -archs "$DAEMON" 2>/dev/null || uname -m)
+ARCH_FLAGS=()
+for a in $ARCHS; do ARCH_FLAGS+=(--arch "$a"); done
+swift build -c release "${ARCH_FLAGS[@]}"
+BIN="$(swift build -c release "${ARCH_FLAGS[@]}" --show-bin-path)"
 APP="build/Laserdot+.app"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
@@ -24,6 +30,12 @@ cp "$DAEMON" "$APP/Contents/MacOS/laserdotd"
 # release's version only).
 cp "$BIN/laserdotplus-update-check" "$APP/Contents/MacOS/laserdotplus-update-check"
 if [ -x build/ffmpeg/ffprobe ]; then
+  # Built for the same chips (build-ffmpeg.sh reads them from laserdotd).
+  for t in ffmpeg ffprobe; do
+    for a in $ARCHS; do
+      lipo -archs "build/ffmpeg/$t" | tr ' ' '\n' | grep -qx "$a" || { echo "build/ffmpeg/$t lacks $a: run app/scripts/build-ffmpeg.sh" >&2; exit 1; }
+    done
+  done
   cp build/ffmpeg/ffmpeg build/ffmpeg/ffprobe "$APP/Contents/MacOS/"
   mkdir -p "$APP/Contents/Resources/FFmpeg"
   cp build/ffmpeg/LICENSE.txt build/ffmpeg/README.txt "$APP/Contents/Resources/FFmpeg/"
@@ -59,4 +71,10 @@ else
   codesign --force --deep --sign - "$APP"
 fi
 codesign --verify --deep --strict "$APP"
-echo "built $APP ($VERSION, build $BUILD)"
+# Every program inside runs on every chip the engine was built for.
+for f in "$APP"/Contents/MacOS/*; do
+  for a in $ARCHS; do
+    lipo -archs "$f" | tr ' ' '\n' | grep -qx "$a" || { echo "$f is not built for $a" >&2; exit 1; }
+  done
+done
+echo "built $APP ($VERSION, build $BUILD, $ARCHS)"

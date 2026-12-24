@@ -59,6 +59,22 @@ final class LibraryModel: ObservableObject {
     /// finds only for that place).
     @Published var worthLookedAt: Place?
 
+    /// Another place chosen: the clean-up lists found for the last one go
+    /// (reopening Clean Up must never show another drive's files). A look
+    /// still running is stopped; a clean-up moving files keeps going.
+    func forgetCleanups() {
+        if junk.phase == .scanning { junk.stop() }
+        junk = JunkModel(engine: engine)
+        bigOld = BigOldModel(engine: engine)
+        broken = BrokenModel(engine: engine)
+        unwanted = UnwantedModel(engine: engine)
+        odd = OddModel(engine: engine)
+        if dupes.phase != .cleaning {
+            if dupes.phase == .scanning { dupes.stop() }
+            dupes = DupesModel(engine: engine)
+        }
+    }
+
     /// Open the Clean Up screen on one of its tabs.
     func openCleanup(_ tab: CleanupTab) {
         cleanupTab = tab
@@ -87,7 +103,7 @@ final class LibraryModel: ObservableObject {
     /// drive's name is not kept on this Mac (privacy).
     @Published var place: Place = UserDefaults.standard.string(forKey: "place") == "thisMac" ? .thisMac : .everywhere {
         didSet {
-            if place != oldValue { filters = [:]; activeView = nil; looks = nil; schedule(now: true) }
+            if place != oldValue { filters = [:]; activeView = nil; looks = nil; forgetCleanups(); schedule(now: true) }
             switch place {
             case .thisMac: UserDefaults.standard.set("thisMac", forKey: "place")
             default: UserDefaults.standard.set("everywhere", forKey: "place")
@@ -733,6 +749,9 @@ final class LibraryModel: ObservableObject {
     /// Every file in the current place and search — with a drive chosen,
     /// the whole drive (the owner: "a way to select the whole drive"): the
     /// rest is loaded first (up to 200,000 files).
+    /// Select All loads at most this many files (each one a row in memory).
+    static let selectAllLimit = 200_000
+
     func selectAll() {
         guard canLoadMore else {
             selection = Set(results.map(\.path))
@@ -740,16 +759,22 @@ final class LibraryModel: ObservableObject {
         }
         let gen = generation
         let q = effectiveQuery
-        let (sort, reverse, engine, start, total) = (self.sort, self.reverse, self.engine, results.count, self.total)
+        let (sort, reverse, engine, start, total, opened) = (self.sort, self.reverse, self.engine, results.count, self.total, self.openedOrder)
         notice = L("notice.selectingAll")
         searchQueue.async { [weak self] in
             var more: [Hit] = []
             var offset = start
-            while UInt64(offset) < total, offset < 200_000,
-                  let r = try? engine.search(query: q, limit: 5000, offset: offset, sort: sort, reverse: reverse), !r.hits.isEmpty {
+            // In the same order as the list (Last Opened included): pages of
+            // another order would skip some files and repeat others.
+            while UInt64(offset) < total, offset < Self.selectAllLimit,
+                  let r = (opened != nil
+                    ? (try? engine.byOpened(query: q, offset: offset, limit: 5000, reverse: opened ?? false))
+                    : (try? engine.search(query: q, limit: 5000, offset: offset, sort: sort, reverse: reverse))),
+                  !r.hits.isEmpty {
                 more += r.hits
                 offset += r.hits.count
             }
+            let short = UInt64(offset) < total
             DispatchQueue.main.async {
                 // Still the same search (a refresh in between must not undo
                 // Select All — the 40,000-file self-test caught it).
@@ -758,7 +783,10 @@ final class LibraryModel: ObservableObject {
                 let have = Set(self.results.map(\.path))
                 self.results += more.filter { !have.contains($0.path) }
                 self.selection = Set(self.results.map(\.path))
-                self.notice = nil
+                // Never a silent limit: what was left out is said.
+                self.notice = short
+                    ? String(format: L("notice.selectedSome"), countText(self.selection.count, "file"), countText(Int(total), "file"))
+                    : nil
             }
         }
     }
@@ -822,6 +850,10 @@ final class LibraryModel: ObservableObject {
                     self.fillOpened(r.hits.map(\.path), gen: gen)
                     self.total = r.total
                     self.problem = r.notes.first
+                    if r.orderedUpTo > 0, !keepSelection {
+                        // Said, not hidden: past this many, the files follow in the usual order.
+                        self.notice = String(format: L("notice.openedOrderPartial"), countText(Int(r.orderedUpTo), "file"))
+                    }
                     self.loadWays(q, found: r.total, gen: gen)
                     if let i = self.reviewIndex, i < self.reviewItems.count {
                         // Reviewing (or What Is This?): the file on screen stays
