@@ -429,6 +429,8 @@ func (s *Server) handle(req *ipc.Request) ipc.Response {
 		return result(s.ld.SummarizeFolder(req.Path))
 	case ipc.OpOdd:
 		return result(s.ld.OddOnesOut(req.Place))
+	case ipc.OpCopies:
+		return result(s.ld.Copies(req.Paths))
 	case ipc.OpRelated:
 		return result(s.ld.Related(req.Path))
 	case ipc.OpLooksLike:

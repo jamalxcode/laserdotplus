@@ -46,6 +46,7 @@ struct ResultsGrid: View {
                 }
             }
             .shadow(color: .black.opacity(0.12), radius: 2, y: 1)
+            .overlay(alignment: .bottomLeading) { CopiesTag(count: model.copies[h.path]).padding(4) }
             nameText(h)
                 .font(.caption)
                 .lineLimit(2)

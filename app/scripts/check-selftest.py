@@ -89,6 +89,7 @@ check(r.get("crumbs") == ["LDPlus=/Volumes/LDPlus", "Movies=/Volumes/LDPlus/Movi
 check(str(r.get("used_text", "")).endswith("(99%)"), f"a disk says how much of it is used (got {r.get('used_text')!r})")
 check(r.get("full_bar") == [True, False], f"a nearly full disk shows red (got {r.get('full_bar')})")
 check(bool(r.get("health_fs")), f"Drive Health reads this Mac's disk (got {r.get('health_fs')!r})")
+check(r.get("preview_mode") == "preview", f"the Preview view opens (got {r.get('preview_mode')!r})")
 check(r.get("ease_words") == [], f"every view has a name and every new hint is written (missing {r.get('ease_words')})")
 check(r.get("cleanup_forgotten") is True, "choosing another place forgets the last place's clean-up lists")
 check(r.get("tray_count") == 1 and r.get("review_index") == 2, f"review mode: T marks one for the tray, K keeps (got {r.get('tray_count')}, {r.get('review_index')})")
@@ -130,7 +131,7 @@ check({"kind", "ext", "folder"} <= set(r.get("common_fields", [])) and r.get("co
 check(r.get("common_applied") is True, "Show Files finds the files that share it")
 check(r.get("similar_name") == "img", f"Find Similar ▸ By Name finds the IMG_ family (got {r.get('similar_name')!r})")
 check("rome trip.txt" in r.get("similar_cannot", ""), f"a file that can't be compared that way says why (got {r.get('similar_cannot')!r})")
-for s in ("list", "filtered", "grid", "sheet", "groups", "link", "folder", "related", "looks", "odd", "map", "ranges", "common", "details", "review", "tray", "place", "marquee", "duplicates", "sweep", "dark", "junk", "worth", "space", "highlight", "suggest", "relax", "compare"):
+for s in ("list", "filtered", "grid", "sheet", "groups", "link", "folder", "related", "looks", "odd", "map", "ranges", "common", "details", "review", "tray", "place", "marquee", "duplicates", "sweep", "dark", "junk", "worth", "space", "preview", "highlight", "suggest", "relax", "compare"):
     check(s in r.get("screenshots", []), f"screenshot {s} taken")
 
 # Privacy, checked on the real Mac: the drive's index is on the drive, and

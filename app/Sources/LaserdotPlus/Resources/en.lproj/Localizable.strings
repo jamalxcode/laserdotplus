@@ -720,7 +720,7 @@
 "health.unknown" = "Not reported by this disk";
 "health.ssd" = "SSD";
 "health.hdd" = "Hard disk";
-"drive.usedOf" = "%@ used of %@ (%d%%)";
+"drive.usedOf" = "%@ of %@ used (%d%%)";
 "drive.indexed" = "Indexed";
 "drive.full.show" = "Almost full — see what's big";
 "details.name" = "Name";
@@ -732,3 +732,9 @@
 "details.fold.frames" = "Frames";
 "details.fold.related" = "Related files (%d)";
 "rename.menu" = "Rename…";
+"view.preview" = "Preview";
+"copies.tag" = "%d copies";
+"copies.help" = "Another file with the same name and size is indexed (on this Mac or a drive)";
+"preview.zoomIn" = "Double-click to see it at full size";
+"preview.zoomOut" = "Double-click to fit it in the window";
+"details.fold.format" = "Format";

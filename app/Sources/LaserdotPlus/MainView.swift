@@ -317,6 +317,7 @@ struct FilesArea: View {
                 case .groups:
                     // Looks Like This shows its pictures as thumbnails.
                     if model.looks != nil { ResultsGrid(model: model) } else { GroupsView(model: model) }
+                case .preview: PreviewView(model: model)
                 }
             }
         }
@@ -443,7 +444,7 @@ struct BottomBar: View {
             }
             // Tile size, beside the tiles (0.1.46: in the toolbar it pushed
             // the other buttons' names off).
-            if model.viewMode != .list && model.reviewIndex == nil && !model.showDupes {
+            if model.viewMode != .list && model.viewMode != .preview && model.reviewIndex == nil && !model.showDupes {
                 Image(systemName: "photo").font(.caption2).foregroundStyle(.secondary)
                 Slider(value: $model.tileSize, in: 96...320)
                     .frame(width: 90)

@@ -52,7 +52,8 @@ struct Sidebar: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(L("place.thisMac")).lineLimit(1)
                         if let s = macSpace, s.total > 0 {
-                            Text(Self.usedText(total: s.total, free: s.free)).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                            Text(Self.usedText(total: s.total, free: s.free)).font(.caption2).foregroundStyle(.secondary)
+                                .lineLimit(2).fixedSize(horizontal: false, vertical: true)
                             FullBar(total: s.total, free: s.free)
                         }
                     }
@@ -166,7 +167,8 @@ struct Sidebar: View {
                         .lineLimit(2).fixedSize(horizontal: false, vertical: true)
                 }
                 if d.totalBytes > 0 {
-                    Text(Self.usedText(total: d.totalBytes, free: d.freeBytes)).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                    Text(Self.usedText(total: d.totalBytes, free: d.freeBytes)).font(.caption2).foregroundStyle(.secondary)
+                        .lineLimit(2).fixedSize(horizontal: false, vertical: true)
                     FullBar(total: d.totalBytes, free: d.freeBytes)
                     if FullBar.isFull(total: d.totalBytes, free: d.freeBytes) && d.state == "attached" {
                         // Nearly full: its biggest folders, one click away (0.1.47).

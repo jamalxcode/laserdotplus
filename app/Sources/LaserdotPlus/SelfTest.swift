@@ -233,9 +233,16 @@ final class SelfTestRunner {
                             self.after(2) {
                                 self.shot("groups")
                                 self.report["group_labels"] = self.model.hitGroups.map(\.label)
-                                self.model.viewMode = .list
                                 self.model.groupBy = "month"
-                                self.details()
+                                // Preview (0.1.48): a picture big, the strip under it.
+                                self.model.viewMode = .preview
+                                if let img = self.model.results.first(where: { $0.kind == "image" }) { self.model.selectOne(img.path) }
+                                self.after(3) {
+                                    self.shot("preview")
+                                    self.report["preview_mode"] = self.model.viewMode.rawValue
+                                    self.model.viewMode = .list
+                                    self.details()
+                                }
                             }
                         }
                     }
@@ -558,7 +565,7 @@ final class SelfTestRunner {
         report["health_fs"] = DriveHealthView.read(mount: "/", name: "Mac").fs
         // 0.1.46's words: every view named, the new hints written.
         report["ease_words"] = (ViewMode.shown.map { "view." + $0.word } + ["details.chooseFile", "views.emptyHint", "cleanup.noneChosen",
-                                                                      "act.mark", "health.title", "drive.usedOf", "details.fold.file", "tray.title"])
+                                                                      "act.mark", "health.title", "drive.usedOf", "details.fold.file", "tray.title", "copies.tag", "view.preview"])
             .filter { L($0) == $0 }
         // One way of writing dates (0.1.41, the owner: "ddmmyy 24 hours time").
         report["date_text"] = dateText(1_700_000_000) // 14/11/23, 22:13 UTC

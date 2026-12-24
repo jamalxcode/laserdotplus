@@ -241,6 +241,12 @@ extension Engine {
     }
 
     /// What every file at `paths` shares, the most telling first.
+    /// For each file, how many other indexed files have its name and size
+    /// (only files with a copy are listed; nothing is read).
+    public func copies(paths: [String]) -> [String: Int] {
+        ((try? longCall(longJobConnection(), .copies(paths: paths), as: [String: Int]?.self)) ?? nil) ?? [:]
+    }
+
     public func common(paths: [String]) throws -> [SharedFact] {
         try longCall(longJobConnection(), .common(paths: paths), as: [SharedFact]?.self) ?? []
     }

@@ -139,6 +139,10 @@ func TestProtocol(t *testing.T) {
 	if err := c.Call(&ipc.Request{Op: ipc.OpRelated, Path: res.Hits[0].Path}, &related); err != nil || related == nil {
 		t.Errorf("related: %+v %v", related, err)
 	}
+	var copies map[string]int
+	if err := c.Call(&ipc.Request{Op: ipc.OpCopies, Paths: []string{res.Hits[0].Path}}, &copies); err != nil || copies == nil {
+		t.Errorf("copies: %+v %v", copies, err)
+	}
 	if err := c.Call(&ipc.Request{Op: ipc.OpLooksLike, Path: res.Hits[0].Path}, nil); err == nil {
 		t.Error("looks like: a pdf is not a picture")
 	}

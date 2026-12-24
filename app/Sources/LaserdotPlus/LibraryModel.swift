@@ -3,8 +3,8 @@ import LaserdotKit
 import SwiftUI
 
 enum ViewMode: String, CaseIterable {
-    case list, grid, sheet, groups
-    static let shown: [ViewMode] = [.list, .grid, .sheet, .groups]
+    case list, grid, sheet, groups, preview
+    static let shown: [ViewMode] = [.list, .grid, .sheet, .groups, .preview]
     /// Its name's key ("view.list"…) and its picture.
     var word: String { rawValue }
     var symbol: String {
@@ -13,6 +13,7 @@ enum ViewMode: String, CaseIterable {
         case .grid: return "square.grid.2x2"
         case .sheet: return "film.stack"
         case .groups: return "rectangle.grid.1x2"
+        case .preview: return "photo.on.rectangle"
         }
     }
 }
@@ -201,7 +202,28 @@ final class LibraryModel: ObservableObject {
         didSet { UserDefaults.standard.set(tileSize, forKey: "tileSize") }
     }
 
-    @Published var results: [Hit] = []
+    @Published var results: [Hit] = [] {
+        didSet { if results.map(\.path) != oldValue.map(\.path) { askCopies() } }
+    }
+    /// How many copies (same name and size) each shown file has elsewhere,
+    /// for the "2 copies" tag (0.1.48); asked of the engine off the main thread.
+    @Published var copies: [String: Int] = [:]
+    private var copiesAsked = 0
+
+    private func askCopies() {
+        copiesAsked += 1
+        let n = copiesAsked
+        let paths = results.prefix(400).filter { !$0.isDir && $0.size > 0 }.map(\.path)
+        let engine = self.engine
+        DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + 0.4) { [weak self] in
+            guard DispatchQueue.main.sync(execute: { self?.copiesAsked == n }) else { return }
+            let found = paths.isEmpty ? [:] : engine.copies(paths: paths)
+            DispatchQueue.main.async {
+                guard let self, self.copiesAsked == n else { return }
+                self.copies = found
+            }
+        }
+    }
     @Published var total: UInt64 = 0
     @Published private(set) var groups: [RefineGroup] = []
     @Published private(set) var searching = false

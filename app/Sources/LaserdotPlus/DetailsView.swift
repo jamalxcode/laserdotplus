@@ -36,7 +36,7 @@ struct DetailsView: View {
     /// A slim pane: the preview takes its width, the details are small.
     private func one(_ h: Hit) -> some View {
         GeometryReader { g in
-            let edge = max(120, g.size.width - 28)
+            let edge = model.viewMode == .preview ? 96 : max(120, g.size.width - 28)
             ScrollView {
                 VStack(alignment: .leading, spacing: 10) {
                     Group {
@@ -82,7 +82,7 @@ struct DetailsView: View {
                 Fold(L("details.fold.file"), "doc") { facts(h) }
                 if let d = model.details, d.path == h.path {
                     ForEach(d.sections.filter { $0.id != "dates" && $0.rows.contains { !Self.isMapped($0) } }, id: \.id) { s in
-                        Fold(title("details.section." + s.id, s.id), Self.symbol(s.id)) { section(s) }
+                        Fold(s.id == "file" ? L("details.fold.format") : title("details.section." + s.id, s.id), Self.symbol(s.id)) { section(s) }
                     }
                 } else if h.kind == "video" || h.kind == "audio" || h.kind == "image" || h.kind == "document" {
                     ProgressView().controlSize(.small)
@@ -158,7 +158,7 @@ struct DetailsView: View {
             row(L("details.kind"), kindText(h.kind))
             if !h.isDir {
                 // "6.8 MB (6,781,352 bytes)".
-                row(L("details.size"), bytesText(h.size) + " (" + String(format: L("details.bytes"), h.size.formatted()) + ")")
+                row(L("details.size"), bytesText(h.size) + (h.size >= 1000 ? " (" + String(format: L("details.bytes"), h.size.formatted()) + ")" : ""))
             }
             row(L("details.where"), whereText(h.path), filter: LibraryModel.inFolder((h.path as NSString).deletingLastPathComponent))
             row(L("details.fullPath"), h.path)

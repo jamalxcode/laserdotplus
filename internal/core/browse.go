@@ -779,3 +779,50 @@ func (ld *Laserdot) lookAlike(path, scope string, budget time.Duration, limit in
 	}
 	return out, nil
 }
+
+// MaxCopies is how many files one Copies call looks at (a screenful and more).
+const MaxCopies = 400
+
+// Copies says, for each file, how many other files indexed anywhere (this
+// Mac and every drive plugged in) have the same name and the same size: a
+// copy made by Finder or a backup keeps both (0.1.48, the owner's redesign:
+// "2 copies" on the thumbnails). Files of no size, folders and files with no
+// copy are left out. Nothing is read from the disks.
+func (ld *Laserdot) Copies(paths []string) (map[string]int, error) {
+	out := map[string]int{}
+	ld.mu.RLock()
+	defer ld.mu.RUnlock()
+	places := ld.placesFor("")
+	for i, path := range paths {
+		if i >= MaxCopies {
+			break
+		}
+		p, id, ok := ld.locate(path)
+		if !ok {
+			continue
+		}
+		h := p.hit(id)
+		if h.IsDir || h.Size == 0 {
+			continue
+		}
+		name := fold.Fold(filepath.Base(path))
+		q := quoteValue(filepath.Base(path))
+		n := 0
+		for _, x := range places {
+			bm, err := queryHits(x.s, q)
+			if err != nil {
+				continue
+			}
+			for it := bm.Iterator(); it.HasNext(); {
+				o := x.hit(it.Next())
+				if o.Path != path && !o.IsDir && o.Size == h.Size && fold.Fold(filepath.Base(o.Path)) == name {
+					n++
+				}
+			}
+		}
+		if n > 0 {
+			out[path] = n
+		}
+	}
+	return out, nil
+}

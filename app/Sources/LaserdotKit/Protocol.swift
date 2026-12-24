@@ -76,6 +76,7 @@ public enum DaemonRequest: Encodable, Sendable {
     /// one in one way (place, shoot, length, size, name, type).
     case histogram(query: String, field: String)
     case common(paths: [String])
+    case copies(paths: [String])
     case similarBy(path: String, by: String)
 
     /// The `op` tag.
@@ -126,6 +127,7 @@ public enum DaemonRequest: Encodable, Sendable {
         case .looksLike: return "looks_like"
         case .histogram: return "histogram"
         case .common: return "common"
+        case .copies: return "copies"
         case .similarBy: return "similar"
         }
     }
@@ -158,7 +160,7 @@ public enum DaemonRequest: Encodable, Sendable {
         case let .histogram(query, field):
             try c.encode(query, forKey: .query)
             try c.encode(field, forKey: .by)
-        case let .common(paths):
+        case let .common(paths), let .copies(paths):
             try c.encode(paths, forKey: .paths)
         case let .similarBy(path, by):
             try c.encode(path, forKey: .path)
