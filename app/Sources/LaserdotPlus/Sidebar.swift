@@ -15,6 +15,8 @@ struct Sidebar: View {
     @ObservedObject var drives: DrivesModel
     @ObservedObject var views: SavedViews
     @Environment(\.undoManager) private var undo
+    /// This Mac's disk: total and free (read once, off the main thread).
+    @State private var macSpace: (total: UInt64, free: UInt64)?
 
     private var selection: Binding<SidebarItem?> {
         Binding(get: {
@@ -45,7 +47,17 @@ struct Sidebar: View {
         List(selection: selection) {
             Section(L("sidebar.places")) {
                 Label(L("place.everywhere"), systemImage: "square.stack.3d.up").tag(SidebarItem.everywhere)
-                Label(L("place.thisMac"), systemImage: "laptopcomputer").tag(SidebarItem.thisMac)
+                HStack(spacing: 6) {
+                    Image(systemName: "laptopcomputer").foregroundStyle(Palette.place).frame(width: 22)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(L("place.thisMac")).lineLimit(1)
+                        if let s = macSpace, s.total > 0 {
+                            Text(Self.usedText(total: s.total, free: s.free)).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                            FullBar(total: s.total, free: s.free)
+                        }
+                    }
+                }
+                .tag(SidebarItem.thisMac)
             }
             if !drives.drives.isEmpty {
                 Section(L("sidebar.drives")) {
@@ -77,10 +89,38 @@ struct Sidebar: View {
                         .disabled(model.text.isEmpty && model.pills.allSatisfy(\.isPlace))
                 }
             }
+            // The tools (0.1.47, the owner's redesign: in the sidebar, under the places).
+            Section(L("sidebar.tools")) {
+                tool(L("tools.compare"), "arrow.left.arrow.right") { model.showCompare = true }
+                tool(L("cleanup.title"), "sparkles") { model.openCleanup(model.cleanupTab) }
+                tool(L("health.title"), "waveform.path.ecg") { model.showHealth = true }
+            }
         }
         .listStyle(.sidebar)
+        .task {
+            let space = await Task.detached(priority: .utility) { () -> (UInt64, UInt64)? in
+                let v = try? URL(fileURLWithPath: "/").resourceValues(forKeys: [.volumeTotalCapacityKey, .volumeAvailableCapacityForImportantUsageKey])
+                guard let t = v?.volumeTotalCapacity, let f = v?.volumeAvailableCapacityForImportantUsage else { return nil }
+                return (UInt64(max(t, 0)), UInt64(max(f, 0)))
+            }.value
+            if let space { macSpace = (space.0, space.1) }
+        }
         .onAppear { reloadViews() }
         .onChange(of: model.place) { _, _ in reloadViews() }
+    }
+
+    private func tool(_ title: String, _ symbol: String, _ action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Label(title, systemImage: symbol).frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .selectionDisabled()
+    }
+
+    /// "994.7 GB used of 1 TB (99%)".
+    static func usedText(total: UInt64, free: UInt64) -> String {
+        let used = total - min(free, total)
+        return String(format: L("drive.usedOf"), bytesText(used), bytesText(total), Int((Double(used) * 100 / Double(max(total, 1))).rounded()))
     }
 
     private func reloadViews() {
@@ -110,25 +150,38 @@ struct Sidebar: View {
                 .foregroundStyle(Palette.place)
                 .frame(width: 18)
             VStack(alignment: .leading, spacing: 2) {
-                Text(d.name).lineLimit(1)
-                // Whole, on up to two lines (0.1.46: "Starting to ind…").
-                Text(drives.stateText(d)).font(.caption2).foregroundStyle(.secondary)
-                    .lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                HStack(spacing: 5) {
+                    Text(d.name).lineLimit(1)
+                    Spacer(minLength: 2)
+                    status(d)
+                }
+                if d.indexing || drives.isWaiting(d) {
+                    // Whole, on up to two lines (0.1.46: "Starting to ind…"),
+                    // with how far and how long (0.1.47).
+                    Text([drives.stateText(d), model.indexingDetail(under: d.mount) ?? ""].filter { !$0.isEmpty }.joined(separator: " · "))
+                        .font(.caption2).foregroundStyle(.secondary)
+                        .lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                } else if d.state != "attached" {
+                    Text(drives.stateText(d)).font(.caption2).foregroundStyle(.secondary)
+                        .lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                }
                 if d.totalBytes > 0 {
-                    // How full it is, at a glance.
-                    GeometryReader { g in
-                        ZStack(alignment: .leading) {
-                            Capsule().fill(Color.secondary.opacity(0.25))
-                            Capsule().fill(Palette.place)
-                                .frame(width: g.size.width * CGFloat(Double(d.totalBytes - min(d.freeBytes, d.totalBytes)) / Double(d.totalBytes)))
+                    Text(Self.usedText(total: d.totalBytes, free: d.freeBytes)).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                    FullBar(total: d.totalBytes, free: d.freeBytes)
+                    if FullBar.isFull(total: d.totalBytes, free: d.freeBytes) && d.state == "attached" {
+                        // Nearly full: its biggest folders, one click away (0.1.47).
+                        Button(L("drive.full.show")) {
+                            model.showDupes = false
+                            model.place = .drive(d.name)
+                            model.openCleanup(.space)
                         }
+                        .buttonStyle(.link)
+                        .font(.caption2)
                     }
-                    .frame(height: 3)
                 }
             }
-            Spacer(minLength: 4)
-            // Work going on shows in the icon (hourglass) and the words under
-            // the name: no spinner squeezing them (0.1.46).
+            // Work going on shows in the icon (hourglass), the dot and the
+            // words under the name: no spinner squeezing them (0.1.46).
             Button { drives.eject(d) } label: { Image(systemName: "eject") }
                 .buttonStyle(.borderless)
                 .help(L("drive.eject"))
@@ -157,6 +210,19 @@ struct Sidebar: View {
         }
     }
 
+    /// A green dot and "Indexed", or a spinner and "Indexing…" (0.1.47).
+    @ViewBuilder private func status(_ d: Drive) -> some View {
+        if d.indexing || drives.isWaiting(d) {
+            ProgressView().controlSize(.mini)
+        } else if d.state == "attached" {
+            HStack(spacing: 3) {
+                Circle().fill(Color.green).frame(width: 6, height: 6)
+                Text(L("drive.indexed")).font(.caption2).foregroundStyle(.secondary)
+            }
+            .help(drives.stateText(d))
+        }
+    }
+
     @ViewBuilder private func viewMenu(_ v: SavedView) -> some View {
         Button(L("views.rename")) {
             if let n = SavedViews.askName(L("views.rename.title"), current: v.name) { views.rename(v.name, to: n) }
@@ -165,5 +231,26 @@ struct Sidebar: View {
         Button(L("views.moveDown")) { views.move(v.name, by: 1) }.disabled(views.views.last == v)
         Divider()
         Button(L("views.remove")) { views.remove(v.name) }
+    }
+}
+
+/// How full a disk is: a thin bar, red when nearly full (0.1.47).
+struct FullBar: View {
+    let total: UInt64
+    let free: UInt64
+
+    static func isFull(total: UInt64, free: UInt64) -> Bool {
+        total > 0 && Double(total - min(free, total)) / Double(total) >= 0.9
+    }
+
+    var body: some View {
+        GeometryReader { g in
+            ZStack(alignment: .leading) {
+                Capsule().fill(Color.secondary.opacity(0.25))
+                Capsule().fill(Self.isFull(total: total, free: free) ? Color.red : Palette.place)
+                    .frame(width: g.size.width * CGFloat(Double(total - min(free, total)) / Double(max(total, 1))))
+            }
+        }
+        .frame(height: 4)
     }
 }

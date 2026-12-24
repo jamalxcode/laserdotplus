@@ -549,8 +549,16 @@ final class SelfTestRunner {
         report["kind_colors"] = Set(["video", "image", "audio", "document", "folder", "archive"].map { "\(Palette.kind($0))" }).count
         report["type_kinds"] = ["mp4", "png", "txt", "csv", "mp3", "zip"].map(Palette.kind(ofExtension:))
         report["range_flat_text"] = RangesBar.flatText("duration", nil)
+        // 0.1.47, the redesign: the path's folders map to their real places,
+        // a disk's fullness, a nearly full one turns red, Drive Health reads
+        // this Mac's disk.
+        report["crumbs"] = PathCrumbs.crumbs("/Volumes/LDPlus/Movies/a.mp4").map { $0.name + "=" + $0.path }
+        report["used_text"] = Sidebar.usedText(total: 1000, free: 10)
+        report["full_bar"] = [FullBar.isFull(total: 100, free: 5), FullBar.isFull(total: 100, free: 50)]
+        report["health_fs"] = DriveHealthView.read(mount: "/", name: "Mac").fs
         // 0.1.46's words: every view named, the new hints written.
-        report["ease_words"] = (ViewMode.shown.map { "view." + $0.word } + ["details.chooseFile", "views.emptyHint", "cleanup.noneChosen"])
+        report["ease_words"] = (ViewMode.shown.map { "view." + $0.word } + ["details.chooseFile", "views.emptyHint", "cleanup.noneChosen",
+                                                                      "act.mark", "health.title", "drive.usedOf", "details.fold.file", "tray.title"])
             .filter { L($0) == $0 }
         // One way of writing dates (0.1.41, the owner: "ddmmyy 24 hours time").
         report["date_text"] = dateText(1_700_000_000) // 14/11/23, 22:13 UTC

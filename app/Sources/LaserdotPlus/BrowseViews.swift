@@ -251,7 +251,6 @@ struct RelatedStrip: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(L("related.title")).font(.headline)
             // A grid that wraps to the pane's width (0.1.39, the review: a
             // sideways strip cut the third one off).
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 76, maximum: 110), spacing: 8, alignment: .top)],

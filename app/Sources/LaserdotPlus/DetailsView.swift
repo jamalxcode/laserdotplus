@@ -56,23 +56,48 @@ struct DetailsView: View {
     }
 
     @ViewBuilder private func details(_ h: Hit) -> some View {
-                Text(h.name).font(.headline).textSelection(.enabled).lineLimit(3)
-                actions([h])
-                facts(h)
+                // The name, what it is and how big, and a ⋯ menu; the things
+                // to do are in the bar under the files (0.1.47, the redesign).
+                HStack(alignment: .top) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(h.name).font(.headline).textSelection(.enabled).lineLimit(3)
+                        Text([kindText(h.kind), h.isDir ? "" : bytesText(h.size)].filter { !$0.isEmpty }.joined(separator: " · "))
+                            .font(.callout).foregroundStyle(.secondary)
+                    }
+                    Spacer(minLength: 4)
+                    Menu {
+                        Button(L("action.open")) { model.open([h]) }
+                        Button(L("action.reveal")) { model.reveal([h]) }
+                        Button(L("rename.menu")) { model.renamePrompt(h, undo: undo) }
+                        Divider()
+                        Button(L("action.trash"), role: .destructive) { model.trash([h], undo: undo) }
+                    } label: { Image(systemName: "ellipsis.circle") }
+                        .menuStyle(.borderlessButton)
+                        .menuIndicator(.hidden)
+                        .fixedSize()
+                        .help(L("details.more"))
+                }
+                // Each part folds (0.1.47, the redesign): File, then what the
+                // engine read (Photo, Video…), Dates, Frames, Related files.
+                Fold(L("details.fold.file"), "doc") { facts(h) }
+                if let d = model.details, d.path == h.path {
+                    ForEach(d.sections.filter { $0.id != "dates" && $0.rows.contains { !Self.isMapped($0) } }, id: \.id) { s in
+                        Fold(title("details.section." + s.id, s.id), Self.symbol(s.id)) { section(s) }
+                    }
+                } else if h.kind == "video" || h.kind == "audio" || h.kind == "image" || h.kind == "document" {
+                    ProgressView().controlSize(.small)
+                }
+                Fold(L("details.fold.dates"), "calendar") { dates(h) }
                 if h.kind == "video" {
-                    Storyboard(path: h.path)
+                    Fold(L("details.fold.frames"), "film") { Storyboard(path: h.path) }
                 }
                 if h.isDir, let s = model.folderSummary, s.path == h.path {
                     FolderSummaryView(model: model, summary: s)
                 }
                 if !h.isDir, !model.related.isEmpty {
-                    RelatedStrip(model: model, items: model.related)
-                }
-                if let d = model.details, d.path == h.path {
-                    // The dates are in the facts above (the owner: they must show).
-                    ForEach(d.sections.filter { $0.id != "dates" && $0.rows.contains { !Self.isMapped($0) } }, id: \.id) { s in section(s) }
-                } else if h.kind == "video" || h.kind == "audio" || h.kind == "image" || h.kind == "document" {
-                    ProgressView().controlSize(.small)
+                    Fold(String(format: L("details.fold.related"), model.related.count), "square.stack.3d.up") {
+                        RelatedStrip(model: model, items: model.related)
+                    }
                 }
     }
 
@@ -128,25 +153,48 @@ struct DetailsView: View {
     /// does not record it).
     private func facts(_ h: Hit) -> some View {
         let loaded = model.details.flatMap { $0.path == h.path ? $0 : nil }
-        let dates = loaded?.sections.first { $0.id == "dates" }?.rows ?? []
-        let date = { (key: String) in dates.first { $0.key == key }.map { engineDateText($0.value) } }
-        let link = { (key: String) in dates.first { $0.key == key }?.filter }
         return Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 5) {
+            row(L("details.name"), h.name)
             row(L("details.kind"), kindText(h.kind))
-            if !h.isDir { row(L("details.size"), bytesText(h.size)) }
+            if !h.isDir {
+                // "6.8 MB (6,781,352 bytes)".
+                row(L("details.size"), bytesText(h.size) + " (" + String(format: L("details.bytes"), h.size.formatted()) + ")")
+            }
             row(L("details.where"), whereText(h.path), filter: LibraryModel.inFolder((h.path as NSString).deletingLastPathComponent))
+            row(L("details.fullPath"), h.path)
             // Where it was taken, at the top beside where it is (0.1.42): the
             // place and a short Map ↗ (not repeated in the Photo section).
             if let loc = loaded?.sections.flatMap(\.rows).first(where: { $0.key == "photo.location" }),
                let url = Self.mapURL(loc.value) {
                 locationRow(L("details.key.photo.location"), loc.value, filter: loc.filter, url: url)
             }
-            Divider().gridCellColumns(2)
-            // Each date on its own row (0.1.46, the owner chose plain rows:
-            // "also modified, added to folder" was hard to read).
+        }
+    }
+
+    /// Each date on its own row (0.1.46, the owner chose plain rows: "also
+    /// modified, added to folder" was hard to read).
+    private func dates(_ h: Hit) -> some View {
+        let loaded = model.details.flatMap { $0.path == h.path ? $0 : nil }
+        let dates = loaded?.sections.first { $0.id == "dates" }?.rows ?? []
+        let date = { (key: String) in dates.first { $0.key == key }.map { engineDateText($0.value) } }
+        let link = { (key: String) in dates.first { $0.key == key }?.filter }
+        return Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 5) {
             ForEach(Array(dateRows(h, loaded: loaded, date: date, link: link).enumerated()), id: \.offset) { _, d in
                 row(d.label, d.value, filter: d.filter)
             }
+        }
+    }
+
+    /// A section's picture.
+    static func symbol(_ id: String) -> String {
+        switch id {
+        case "photo", "image": return "camera"
+        case "video": return "film"
+        case "audio": return "waveform"
+        case "location": return "mappin.and.ellipse"
+        case "tags": return "tag"
+        case "document", "data": return "doc.text"
+        default: return "info.circle"
         }
     }
 
@@ -170,7 +218,6 @@ struct DetailsView: View {
 
     private func section(_ s: DetailSection) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(title("details.section." + s.id, s.id)).font(.headline)
             Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 4) {
                 // The location is at the top (facts), with its Map ↗.
                 ForEach(Array(s.rows.filter { !Self.isMapped($0) }.enumerated()),
@@ -179,7 +226,6 @@ struct DetailsView: View {
                 }
             }
         }
-        .padding(.top, 4)
     }
 
     private func row(_ label: String, _ value: String, filter: String? = nil) -> some View {
@@ -395,6 +441,39 @@ struct FreeSpaceList: View {
             Button(L("free.show"), action: show)
                 .buttonStyle(.link)
                 .font(.caption)
+        }
+    }
+}
+
+/// A part of the side panel with a header that folds it (0.1.47, the
+/// redesign). Folded parts are remembered while the app runs only.
+struct Fold<Content: View>: View {
+    let title: String
+    let symbol: String
+    let content: () -> Content
+    @State private var open = true
+
+    init(_ title: String, _ symbol: String, @ViewBuilder content: @escaping () -> Content) {
+        self.title = title
+        self.symbol = symbol
+        self.content = content
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Button { withAnimation(.easeOut(duration: 0.12)) { open.toggle() } } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: symbol).frame(width: 18)
+                    Text(title).font(.headline)
+                    Spacer()
+                    Image(systemName: open ? "chevron.up" : "chevron.down").font(.caption).foregroundStyle(.secondary)
+                }
+                .padding(.horizontal, 8).padding(.vertical, 5)
+                .background(RoundedRectangle(cornerRadius: 6).fill(Color.secondary.opacity(0.10)))
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            if open { content().padding(.horizontal, 4) }
         }
     }
 }

@@ -49,6 +49,10 @@ final class LibraryModel: ObservableObject {
     @Published var suggestionPick: Int?
     /// Compare Places is open.
     @Published var showCompare = false
+    /// Files chosen to look at side by side (Compare, 0.1.47).
+    @Published var comparing: [Hit] = []
+    /// The Drive Health window (0.1.47).
+    @Published var showHealth = false
     private var suggestGen = 0
     private let helpQueue = DispatchQueue(label: "laserdot.searchhelp", qos: .userInitiated)
     /// The saved view now shown (highlighted in the sidebar) until the words
@@ -444,6 +448,20 @@ final class LibraryModel: ObservableObject {
     private var indexStart: (root: String, at: Date, done: UInt64)?
 
     /// "Indexing Home · 40% · about 3 min left" (the owner: waiting was opaque).
+    /// How far indexing under `mount` has got: "40% · about 6 min left"
+    /// (nil when nothing there is being read, or the total is unknown).
+    func indexingDetail(under mount: String) -> String? {
+        guard let p = status?.indexing, p.root == mount || p.root.hasPrefix(mount + "/"),
+              p.total > 0, p.done <= p.total else { return nil }
+        var text = "\(Int(Double(p.done) * 100 / Double(p.total)))%"
+        if let s = indexStart, s.root == p.root, p.done > s.done {
+            let rate = Double(p.done - s.done) / max(1, Date().timeIntervalSince(s.at))
+            let left = Double(p.total - p.done) / max(rate, 0.001)
+            if left.isFinite, left > 5 { text += " · " + String(format: L("status.left"), durationText(left)) }
+        }
+        return text
+    }
+
     var indexingText: String? {
         guard let p = status?.indexing else { return nil }
         let name = (p.root as NSString).lastPathComponent

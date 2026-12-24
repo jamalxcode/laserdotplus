@@ -145,49 +145,61 @@ struct ReviewView: View {
 struct TrayBar: View {
     @ObservedObject var model: LibraryModel
     @Environment(\.undoManager) private var undo
-    /// The video playing in place, if any (stops when the file changes).
-    @State private var playing: String?
-    @State private var showList = false
+    /// The tray opened into a strip of its files (0.1.47: a click shows them
+    /// as small pictures, each with a way to take it back out).
+    @State private var open = false
 
     var body: some View {
-        HStack(spacing: 10) {
-            Image(systemName: "tray.full")
-            // "1 file for the Trash · 30 bytes" (0.1.41: "(1 to the Trash, 0 to move)" wrapped).
-            Text(model.traySummary).monospacedDigit().lineLimit(1)
-            Spacer()
-            Button(L("tray.show")) { showList.toggle() }
-                .popover(isPresented: $showList) { TrayList(model: model) }
-            Button(L("tray.clear")) { model.clearTray() }
-            Button(model.trayApplyTitle) { model.applyTray(undo: undo) }
-                .buttonStyle(.borderedProminent)
+        VStack(spacing: 0) {
+            if open {
+                ScrollView(.horizontal) {
+                    LazyHStack(spacing: 8) {
+                        ForEach(model.tray.values.sorted { $0.hit.name < $1.hit.name }, id: \.hit.path) { item in
+                            VStack(spacing: 3) {
+                                FileIcon(path: item.hit.path, size: 64,
+                                         thumbnail: item.hit.kind == "image" || item.hit.kind == "video" || item.hit.kind == "document",
+                                         version: "\(item.hit.modified).\(item.hit.size)")
+                                    .frame(width: 72, height: 60)
+                                    .overlay(alignment: .topTrailing) {
+                                        Button { model.unmark([item.hit.path]) } label: {
+                                            Image(systemName: "xmark.circle.fill").symbolRenderingMode(.palette)
+                                                .foregroundStyle(.white, Color.secondary)
+                                        }
+                                        .buttonStyle(.plain)
+                                        .help(L("tray.takeOut"))
+                                    }
+                                Text(item.hit.name).font(.caption2).lineLimit(1).truncationMode(.middle).frame(width: 76)
+                            }
+                            .onTapGesture { model.selectOne(item.hit.path) }
+                        }
+                    }
+                    .padding(.horizontal, 10).padding(.vertical, 6)
+                }
+                .frame(height: 96)
+                Divider()
+            }
+            HStack(spacing: 10) {
+                Button { withAnimation(.easeOut(duration: 0.15)) { open.toggle() } } label: {
+                    HStack(spacing: 8) {
+                        Image(systemName: "tray.full")
+                        Text(L("tray.title")).fontWeight(.semibold)
+                        // "1 file for the Trash · 30 bytes" (0.1.41: "(1 to the Trash, 0 to move)" wrapped).
+                        Text(model.traySummary).monospacedDigit().lineLimit(1).foregroundStyle(.secondary)
+                        Image(systemName: open ? "chevron.down" : "chevron.up").font(.caption)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .help(L("tray.open.help"))
+                Spacer()
+                Button(L("tray.clear")) { model.clearTray(); open = false }
+                Button(model.trayApplyTitle) { model.applyTray(undo: undo) }
+                    .buttonStyle(.borderedProminent)
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 6)
         }
         .font(.callout)
-        .padding(.horizontal, 10)
-        .padding(.vertical, 6)
         .background(Color.accentColor.opacity(0.10))
-    }
-}
-
-/// What the tray holds, with a way to take each out.
-struct TrayList: View {
-    @ObservedObject var model: LibraryModel
-
-    var body: some View {
-        let items = model.tray.values.sorted { $0.hit.name < $1.hit.name }
-        List {
-            ForEach(items, id: \.hit.path) { item in
-                HStack {
-                    Image(systemName: item.action == .trash ? "trash" : "folder")
-                        .foregroundStyle(item.action == .trash ? Color.red : Color.orange)
-                    FileIcon(path: item.hit.path, size: 18)
-                    Text(item.hit.name).lineLimit(1).truncationMode(.middle)
-                    Spacer()
-                    Text(bytesText(item.hit.size)).foregroundStyle(.secondary).monospacedDigit()
-                    Button { model.unmark([item.hit.path]) } label: { Image(systemName: "xmark.circle") }
-                        .buttonStyle(.borderless)
-                }
-            }
-        }
-        .frame(width: 460, height: 320)
     }
 }

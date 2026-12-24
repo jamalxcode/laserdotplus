@@ -44,6 +44,11 @@ struct MainView: View {
                 .frame(minWidth: 360, minHeight: 240)
                 // Review takes the whole middle.
                 .overlay { if model.reviewIndex != nil { ReviewView(model: model) } }
+                // What to do with the chosen files (0.1.47).
+                if model.reviewIndex == nil && !model.showDupes && !model.selection.isEmpty {
+                    Divider()
+                    ActionBar(model: model)
+                }
                 if !model.tray.isEmpty {
                     Divider()
                     TrayBar(model: model)
@@ -61,6 +66,8 @@ struct MainView: View {
         .navigationSubtitle(subtitle)
         .sheet(item: $drives.info) { s in DriveInfoView(drive: s.drive, drives: drives, model: model) }
         .sheet(isPresented: $model.showCompare) { ComparePlacesView(model: model, drives: drives) }
+        .sheet(isPresented: Binding(get: { !model.comparing.isEmpty }, set: { if !$0 { model.comparing = [] } })) { FilesCompareView(model: model) }
+        .sheet(isPresented: $model.showHealth) { DriveHealthView(drives: drives) }
         .sheet(isPresented: Binding(get: { model.common != nil }, set: { if !$0 { model.common = nil } })) { CommonView(model: model) }
     }
 
@@ -82,62 +89,11 @@ struct MainToolbar: ToolbarContent {
 
     var body: some ToolbarContent {
         ToolbarItemGroup(placement: .primaryAction) {
-            // How the files are shown, by name (0.1.46, the owner chose "words
-            // on the toolbar buttons": four bare pictures said nothing). One
-            // menu, so the toolbar fits and no name is cut off.
-            Menu {
-                Picker(L("menu.view"), selection: $model.viewMode) {
-                    ForEach(ViewMode.shown, id: \.self) { m in
-                        Label(L("view." + m.word), systemImage: m.symbol).tag(m)
-                    }
-                }
-                .pickerStyle(.inline)
-            } label: {
-                Label(L("view." + model.viewMode.word), systemImage: model.viewMode.symbol)
-                    .labelStyle(.titleAndIcon)
-            }
-            .fixedSize()
-            .help(L("menu.view"))
-            Menu {
-                // The usual sorts; Last Opened (dates read from the files)
-                // shows as chosen in its own line (the critique: nothing said
-                // the list was in last-opened order).
-                Picker(L("sort.by"), selection: Binding(get: { model.openedOrder == nil ? model.sort : SortKey.opened },
-                                                        set: { k in
-                                                            if k == .opened { model.sortByOpened(reverse: model.reverse) } else { model.openedOrder = nil; model.sort = k; model.schedule(now: true) }
-                                                        })) {
-                    ForEach([SortKey.modified, .created, .opened, .name, .size, .kind, .relevance], id: \.self) { k in
-                        Text(L("sort." + k.rawValue)).tag(k)
-                    }
-                }
-                Toggle(L("sort.reverse"), isOn: Binding(get: { model.openedOrder ?? model.reverse },
-                                                        set: { r in
-                                                            if model.openedOrder != nil { model.sortByOpened(reverse: r) } else { model.reverse = r }
-                                                        }))
-            } label: {
-                // The order in words: "Modified", "Last Opened"…
-                Label(model.openedOrder != nil ? L("sort.opened") : L("sort." + model.sort.rawValue), systemImage: "arrow.up.arrow.down")
-                    .labelStyle(.titleAndIcon)
-            }
-            .fixedSize()
-            .help(L("sort.by"))
             // Range sliders over the choices (size, length, date, height).
             Toggle(isOn: $model.showRanges) { Label(L("ranges.toggle"), systemImage: "chart.bar.xaxis") }
                 .toggleStyle(.button)
                 .labelStyle(.titleAndIcon) // the review: an icon alone did not say what it was
                 .help(L("ranges.toggle.help"))
-            // Clean Up: one button (its three tabs are inside); What Is This?
-            // and Compare are in the Tools menu (the review: the same tools
-            // were in the sidebar, a toolbar menu and the menu bar).
-            // Toggles, like Ranges, so the three look alike and show when
-            // they are on (0.1.41: as buttons they looked pale, disabled).
-            Toggle(isOn: Binding(get: { model.showDupes },
-                                 set: { on in if on { model.openCleanup(model.cleanupTab) } else { model.showDupes = false } })) {
-                Label(L("cleanup.title"), systemImage: "sparkles")
-            }
-            .toggleStyle(.button)
-            .labelStyle(.titleAndIcon) // named (0.1.40: a wand alone said nothing)
-            .help(L("cleanup.help"))
             // The quick way through a drive: one file at a time, K keeps,
             // T trashes, Space plays (⌘R).
             Toggle(isOn: Binding(get: { model.reviewIndex != nil },
@@ -189,9 +145,55 @@ struct TopArea: View {
                     Divider().padding(.horizontal, 10)
                     RangesBar(model: model)
                 }
+                if !model.showDupes { ViewBar(model: model) }
             }
         }
         .background(Color(nsColor: .windowBackgroundColor))
+    }
+}
+
+/// The order and the way the files are shown, in words, over the files
+/// (0.1.47, the owner's redesign: "Sort: Relevance ▾" on the left, List ·
+/// Grid · Contact sheet · Groups on the right).
+struct ViewBar: View {
+    @ObservedObject var model: LibraryModel
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Menu {
+                // The usual sorts; Last Opened (dates read from the files)
+                // shows as chosen in its own line.
+                Picker(L("sort.by"), selection: Binding(get: { model.openedOrder == nil ? model.sort : SortKey.opened },
+                                                        set: { k in
+                                                            if k == .opened { model.sortByOpened(reverse: model.reverse) } else { model.openedOrder = nil; model.sort = k; model.schedule(now: true) }
+                                                        })) {
+                    ForEach([SortKey.modified, .created, .opened, .name, .size, .kind, .relevance], id: \.self) { k in
+                        Text(L("sort." + k.rawValue)).tag(k)
+                    }
+                }
+                .pickerStyle(.inline)
+                Toggle(L("sort.reverse"), isOn: Binding(get: { model.openedOrder ?? model.reverse },
+                                                        set: { r in
+                                                            if model.openedOrder != nil { model.sortByOpened(reverse: r) } else { model.reverse = r }
+                                                        }))
+            } label: {
+                Text(L("sort.label") + " " + (model.openedOrder != nil ? L("sort.opened") : L("sort." + model.sort.rawValue)))
+            }
+            .fixedSize()
+            .help(L("sort.by"))
+            Spacer()
+            Picker(L("menu.view"), selection: $model.viewMode) {
+                ForEach(ViewMode.shown, id: \.self) { m in
+                    Label(L("view." + m.word), systemImage: m.symbol).labelStyle(.titleAndIcon).tag(m)
+                }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .fixedSize()
+            .help(L("menu.view"))
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 5)
     }
 }
 
@@ -365,13 +367,7 @@ struct BottomBar: View {
                             .filter { !$0.isEmpty }.joined(separator: " · "))
                             .foregroundStyle(.secondary).lineLimit(1)
                     }
-                    Text(friendlyPath(h.path))
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                        .textSelection(.enabled)
-                        .help(h.path)
+                    PathCrumbs(model: model, path: h.path).font(.caption)
                 }
                 .layoutPriority(1)
             } else if hits.count > 1 {
@@ -408,6 +404,15 @@ struct BottomBar: View {
                 Button(L("results.more")) { model.loadMore() }.buttonStyle(.link)
             }
             Spacer(minLength: 8)
+            // Where the chosen file is, each folder a click away (0.1.47).
+            if hits.count == 1, let h = hits.first, panel {
+                PathCrumbs(model: model, path: h.path)
+                    .frame(maxWidth: 420, alignment: .trailing)
+            }
+            if undo?.canUndo == true {
+                Button { undo?.undo() } label: { Label(L("action.undo"), systemImage: "arrow.uturn.backward") }
+                    .help(undo?.undoActionName.isEmpty == false ? undo!.undoMenuItemTitle : L("action.undo"))
+            }
             if model.openedOrder != nil && model.searching {
                 // Reading each file's last-opened date (remembered after the first time).
                 ProgressView().controlSize(.small)
@@ -450,6 +455,44 @@ struct BottomBar: View {
         .font(.callout)
         .padding(.horizontal, 12)
         .frame(height: 46)
+    }
+}
+
+/// "Macintosh HD › Users › Pictures › Kuwait": each folder shows its files
+/// when clicked (0.1.47, the owner chose "clickable path at the bottom").
+struct PathCrumbs: View {
+    @ObservedObject var model: LibraryModel
+    let path: String
+
+    /// The folders of a path, as they are said ("Home", the drive's name…),
+    /// each with its real place.
+    static func crumbs(_ path: String) -> [(name: String, path: String)] {
+        let dir = (path as NSString).deletingLastPathComponent
+        let parts = placeParts(dir)
+        var prefixes = ["/"]
+        var cur = ""
+        for c in dir.split(separator: "/") { cur += "/" + c; prefixes.append(cur) }
+        let real = Array(prefixes.suffix(parts.count))
+        let pad = parts.count - real.count
+        return parts.enumerated().map { i, n in (n, i - pad >= 0 ? real[i - pad] : "/") }
+    }
+
+    var body: some View {
+        let cs = Self.crumbs(path)
+        HStack(spacing: 3) {
+            ForEach(Array(cs.enumerated()), id: \.offset) { i, c in
+                if i > 0 { Image(systemName: "chevron.right").font(.system(size: 8)).foregroundStyle(.tertiary) }
+                Button(c.name) { model.follow(LibraryModel.inFolder(c.path), adding: false) }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .help(String(format: L("path.show"), c.name))
+            }
+            Image(systemName: "chevron.right").font(.system(size: 8)).foregroundStyle(.tertiary)
+            Text((path as NSString).lastPathComponent).lineLimit(1).truncationMode(.middle)
+                .textSelection(.enabled)
+        }
+        .help(path)
     }
 }
 
