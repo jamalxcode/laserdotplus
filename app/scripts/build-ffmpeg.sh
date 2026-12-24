@@ -42,7 +42,7 @@ for arch in $ARCHS; do
       --disable-doc --disable-debug --disable-ffplay \
       --disable-devices --disable-indevs --disable-outdevs \
       --disable-encoders --enable-encoder=rawvideo,pcm_s16le,png,mjpeg \
-      --enable-static --disable-shared "${extra[@]}" \
+      --enable-static --disable-shared ${extra[@]+"${extra[@]}"} \
       --extra-cflags="-mmacosx-version-min=14.0" --extra-ldflags="-mmacosx-version-min=14.0" >/dev/null
     make -j"$(sysctl -n hw.ncpu)" >/dev/null
     make install >/dev/null
