@@ -74,7 +74,8 @@ and prints screenshots base64 in the job log (`=== SCREENSHOT name.png`); extend
 - **Local first** (the owner: "i want to avoid the github wait and do as much as possible locally"): when the owner's
   Mac is attached to the session, test, merge and release with `app/scripts/ship-local.sh` there, not GitHub's Macs.
   It marks the commit with the `local-mac` status, so CI skips the Mac job and `release.yml` stands down. GitHub's
-  Macs are the fallback when the Mac is away.
+  Macs are the fallback when the Mac is away. Since 2026-12-24 the owner's Mac (greyM3) is also the CI runner
+  (`MAC_RUNNER`): every push is tested there, with no queue; the Mac must be on and logged in.
 - Work on a branch; fast-forward `main` to a commit whose CI passed (a commit is tested once). When the owner says
   "merge when CI passes", put a `Ship-when-green: yes` line in the commit message: `ship.yml` fast-forwards main and
   starts the release as soon as that commit's CI passes (not for commits that change workflow files — merge those by

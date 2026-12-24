@@ -9,7 +9,8 @@
 # On the owner's Mac it uses its own index (a temporary LASERDOT_DB), a
 # temporary disk image as the drive, and puts the app's settings back
 # afterwards. The window takes the screen for about five minutes; leave the
-# keyboard alone while it types.
+# keyboard alone while it types. On the owner's Mac as the CI runner (MAC_RUNNER,
+# since 2026-12-24) it runs this way for every push.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 APP="app/build/Laserdot+.app"

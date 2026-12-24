@@ -231,7 +231,9 @@
   Runners ▸ New self-hosted runner (macOS, ARM64) on that Mac, then a repository variable `MAC_RUNNER` =
   `["self-hosted","macOS","ARM64"]`. Only pushes use it (never pull requests: the repository is public, and anyone's
   code must not run there); the watchdog stands down. The self-test then runs the app on that Mac (its window, key
-  presses, a disk image mounted as LDPlus) for about seven minutes per push.
+  presses, a disk image mounted as LDPlus) for about seven minutes per push. Set up on 2026-12-24 (greyM3, the
+  runner in `~/actions-runner`, started at login by `svc.sh`); `gh variable delete MAC_RUNNER` goes back to
+  GitHub's Macs.
 - **Find Duplicates** (`Duplicates.swift`): `engine.findDuplicates(scope: place token, exactOnly: !similar)` on a
   connection of its own; groups show best first with the engine's keep recommendation (at least one copy always kept);
   Move Copies to Trash runs `cleanupPreview` (dry run, an alert with count and bytes), runs it again after the
