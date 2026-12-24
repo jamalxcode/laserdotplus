@@ -2,6 +2,11 @@
 
 What's new in each version, in plain words. A new `## x.y.z` section is released when CI passes on main.
 
+## 0.1.48
+
+- A kind you choose (Images, Videos…) stays in the row as a ticked button, and the drop-downs keep their ticks.
+  Click it again to take it off.
+
 ## 0.1.47
 
 A new look: drives on the left, the files in the middle, their details on the right.

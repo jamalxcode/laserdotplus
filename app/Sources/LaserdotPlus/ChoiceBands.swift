@@ -18,8 +18,10 @@ struct ChoicesArea: View {
         let chosen = Set(model.filters.filter { !$0.value.isEmpty }.keys)
         // Drop-down filters and the kinds as big buttons (0.1.49, the owner's
         // redesign); More opens every choice as bands, as before.
-        FilterMenus(model: model, open: model.openGroups, allChoices: model.allChoices, chosen: chosen,
-                    hasFilters: model.hasFilters).equatable()
+        // Every group, chosen values included: a chosen kind stays as a ticked
+        // button, a menu keeps its ticks.
+        FilterMenus(model: model, open: model.groups, on: model.chosenTokens, allChoices: model.allChoices,
+                    chosen: chosen, hasFilters: model.hasFilters).equatable()
         if model.allChoices {
             ChoiceBands(model: model, open: model.openGroups, allChoices: true, chosen: chosen).equatable()
         }
@@ -32,18 +34,20 @@ struct ChoicesArea: View {
 struct FilterMenus: View, Equatable {
     let model: LibraryModel
     let open: [RefineGroup]
+    /// The tokens the search has (chosen or left out).
+    let on: Set<String>
     let allChoices: Bool
     let chosen: Set<String>
     let hasFilters: Bool
 
     static func == (a: FilterMenus, b: FilterMenus) -> Bool {
-        a.open == b.open && a.allChoices == b.allChoices && a.chosen == b.chosen && a.hasFilters == b.hasFilters
+        a.open == b.open && a.on == b.on && a.allChoices == b.allChoices && a.chosen == b.chosen && a.hasFilters == b.hasFilters
     }
 
     static let maxMenus = 7
 
     var body: some View {
-        let groups = RefineLogic.arranged(open).filter { $0.options.contains { ChoiceBands.isLive($0) || $0.selected == true } }
+        let groups = RefineLogic.arranged(open).filter { $0.options.contains { ChoiceBands.isLive($0) || isOn($0) } }
         let kinds = groups.first { $0.id == "kind" }
         let menus = groups.filter { $0.id != "kind" }
         VStack(alignment: .leading, spacing: 6) {
@@ -65,7 +69,7 @@ struct FilterMenus: View, Equatable {
             }
             if let kinds {
                 HStack(spacing: 8) {
-                    ForEach(kinds.options.filter { ChoiceBands.isLive($0) || $0.selected == true }.prefix(8), id: \.token) { o in kindButton(o, in: kinds) }
+                    ForEach(kinds.options.filter { ChoiceBands.isLive($0) || isOn($0) }.prefix(8), id: \.token) { o in kindButton(o, in: kinds) }
                 }
             }
         }
@@ -73,19 +77,21 @@ struct FilterMenus: View, Equatable {
         .padding(.vertical, 6)
     }
 
+    private func isOn(_ o: RefineOption) -> Bool { !o.isExcluded && (o.isSelected || on.contains(o.token)) }
+
     private func menu(_ g: RefineGroup) -> some View {
-        let picked = g.options.filter { $0.selected == true }.count
+        let picked = g.options.filter { isOn($0) && !$0.isExcluded }.count
         return Menu {
-            ForEach(g.options.filter { ChoiceBands.isLive($0) || $0.selected == true }.prefix(40), id: \.token) { o in
+            ForEach(g.options.filter { ChoiceBands.isLive($0) || isOn($0) }.prefix(40), id: \.token) { o in
                 let label = ChoiceBands.label(o)
-                Toggle(isOn: Binding(get: { o.selected == true }, set: { _ in model.toggle(g.id, o.token, label: label) })) {
+                Toggle(isOn: Binding(get: { isOn(o) }, set: { _ in model.toggle(g.id, o.token, label: label) })) {
                     Text(o.count > 0 ? "\(label)   \(o.count)" : label)
                 }
             }
             if picked > 0 {
                 Divider()
                 Button(L("filters.clearOne")) {
-                    for o in g.options where o.selected == true { model.toggle(g.id, o.token, label: ChoiceBands.label(o)) }
+                    for o in g.options where isOn(o) { model.toggle(g.id, o.token, label: ChoiceBands.label(o)) }
                 }
             }
         } label: {
@@ -99,7 +105,7 @@ struct FilterMenus: View, Equatable {
 
     private func kindButton(_ o: RefineOption, in g: RefineGroup) -> some View {
         let label = ChoiceBands.label(o)
-        let on = o.selected == true
+        let on = isOn(o) && !o.isExcluded
         let kind = Palette.kind(ofToken: o.token)
         let color = kind.map { Palette.kind($0) } ?? Color.accentColor
         return Button {

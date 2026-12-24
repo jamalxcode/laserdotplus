@@ -214,8 +214,8 @@
   each drive's `usedOf` line, `FullBar` (red ≥ 90%, with "Almost full" → Clean Up ▸ Space on that drive), an
   "Indexed" dot or `indexingDetail(under:)` (percent and time left from `status.indexing`); Tools section (Compare
   Places, Clean Up, Drive Health). `DriveHealthView` runs `diskutil info -plist` per mount off the main thread
-  (SMARTStatus, MediaName, BusProtocol, SolidState, FilesystemName); nothing is kept. `FilterMenus`: one Menu per live
-  refine group (first 7; More toggles `allChoices`, which shows the old `ChoiceBands`), kinds as big buttons.
+  (SMARTStatus, MediaName, BusProtocol, SolidState, FilesystemName); nothing is kept. `FilterMenus`: built from all of
+  `groups` (chosen values included, ticked from `chosenTokens`; 0.1.48), one Menu per live refine group (first 7; More toggles `allChoices`, which shows the old `ChoiceBands`), kinds as big buttons.
   `ViewBar` holds the sort menu and the view picker (the toolbar keeps Ranges, Review, the inspector).
   `ViewMode.preview` → `PreviewView`: `ZoomImage` (ImageIO thumbnail at the stage's pixel size; double-click loads the
   whole picture at 1:1 in a scroll view; memory only), `MoviePlayer` (AVPlayer, not autoplaying), `Filmstrip`.

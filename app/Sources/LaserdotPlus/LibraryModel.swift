@@ -788,6 +788,9 @@ final class LibraryModel: ObservableObject {
         suggestionPick = nil
     }
 
+    /// Every value the search has, chosen or left out.
+    var chosenTokens: Set<String> { Set(filters.values.flatMap { $0 } + excluded) }
+
     /// The choices still open: chosen values are pills, not chips.
     var openGroups: [RefineGroup] {
         let on = Set(filters.values.flatMap { $0 } + excluded)

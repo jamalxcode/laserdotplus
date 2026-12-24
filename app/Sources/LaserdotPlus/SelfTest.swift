@@ -150,6 +150,10 @@ final class SelfTestRunner {
             self.waitFor(10, { !self.model.results.isEmpty && self.model.results.allSatisfy { $0.kind == "image" } }) { _ in
                 self.report["filtered_kinds"] = Array(Set(self.model.results.map(\.kind)))
                 self.report["filtered_query"] = self.model.effectiveQuery
+                // The chosen kind stays in the row of kind buttons, ticked.
+                let on = self.model.chosenTokens
+                self.report["kind_ticked"] = (self.model.groups.first { $0.id == "kind" }?.options ?? [])
+                    .filter { !$0.isExcluded && ($0.isSelected || on.contains($0.token)) }.map(\.token)
                 self.shot("filtered")
                 self.model.viewMode = .grid
                 self.after(2) {
