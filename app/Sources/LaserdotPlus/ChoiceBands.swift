@@ -43,7 +43,7 @@ struct FilterMenus: View, Equatable {
     static let maxMenus = 7
 
     var body: some View {
-        let groups = RefineLogic.arranged(open).filter { $0.options.contains(where: ChoiceBands.isLive) }
+        let groups = RefineLogic.arranged(open).filter { $0.options.contains { ChoiceBands.isLive($0) || $0.selected == true } }
         let kinds = groups.first { $0.id == "kind" }
         let menus = groups.filter { $0.id != "kind" }
         VStack(alignment: .leading, spacing: 6) {
@@ -65,7 +65,7 @@ struct FilterMenus: View, Equatable {
             }
             if let kinds {
                 HStack(spacing: 8) {
-                    ForEach(kinds.options.filter(ChoiceBands.isLive).prefix(8), id: \.token) { o in kindButton(o, in: kinds) }
+                    ForEach(kinds.options.filter { ChoiceBands.isLive($0) || $0.selected == true }.prefix(8), id: \.token) { o in kindButton(o, in: kinds) }
                 }
             }
         }
@@ -76,7 +76,7 @@ struct FilterMenus: View, Equatable {
     private func menu(_ g: RefineGroup) -> some View {
         let picked = g.options.filter { $0.selected == true }.count
         return Menu {
-            ForEach(g.options.filter(ChoiceBands.isLive).prefix(40), id: \.token) { o in
+            ForEach(g.options.filter { ChoiceBands.isLive($0) || $0.selected == true }.prefix(40), id: \.token) { o in
                 let label = ChoiceBands.label(o)
                 Toggle(isOn: Binding(get: { o.selected == true }, set: { _ in model.toggle(g.id, o.token, label: label) })) {
                     Text(o.count > 0 ? "\(label)   \(o.count)" : label)

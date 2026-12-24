@@ -82,7 +82,9 @@ struct DetailsView: View {
                 Fold(L("details.fold.file"), "doc") { facts(h) }
                 if let d = model.details, d.path == h.path {
                     ForEach(d.sections.filter { $0.id != "dates" && $0.rows.contains { !Self.isMapped($0) } }, id: \.id) { s in
-                        Fold(s.id == "file" ? L("details.fold.format") : title("details.section." + s.id, s.id), Self.symbol(s.id)) { section(s) }
+                        // The engine's own "File" part is the format (the File fold is ours).
+                        let t = title("details.section." + s.id, s.id)
+                        Fold(t == L("details.fold.file") ? L("details.fold.format") : t, Self.symbol(s.id)) { section(s) }
                     }
                 } else if h.kind == "video" || h.kind == "audio" || h.kind == "image" || h.kind == "document" {
                     ProgressView().controlSize(.small)
