@@ -26,10 +26,16 @@ func patientTempDir(t *testing.T) string {
 	}
 	t.Cleanup(func() {
 		var err error
-		for end := time.Now().Add(5 * time.Second); time.Now().Before(end); time.Sleep(100 * time.Millisecond) {
+		for end := time.Now().Add(20 * time.Second); time.Now().Before(end); time.Sleep(200 * time.Millisecond) {
 			if err = os.RemoveAll(dir); err == nil {
 				return
 			}
+		}
+		// On Windows a virus scanner can hold a new database for a while; a
+		// temp folder left behind says nothing about what was tested.
+		if runtime.GOOS == "windows" {
+			t.Logf("left behind: %v", err)
+			return
 		}
 		t.Error(err)
 	})
