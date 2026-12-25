@@ -241,3 +241,14 @@ func TestNativeSkipsIgnoredFolders(t *testing.T) {
 		t.Errorf("change inside an ignored folder: %+v", b)
 	}
 }
+
+// A slow walk (a big SD card) is followed by a long rest: the drive is never
+// walked more than a tenth of the time.
+func TestPollingRestsAfterASlowWalk(t *testing.T) {
+	if w := pollWait(60*time.Second, time.Second); w != 60*time.Second {
+		t.Errorf("a quick walk: wait %v, want the interval", w)
+	}
+	if w := pollWait(60*time.Second, 30*time.Second); w != 300*time.Second {
+		t.Errorf("a 30 s walk: wait %v, want 5 min", w)
+	}
+}

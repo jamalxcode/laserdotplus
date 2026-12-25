@@ -56,11 +56,25 @@ func TestADriveThatHangsDoesNotHoldUpTheList(t *testing.T) {
 	if n := asked.Load(); n != 1 {
 		t.Fatalf("a hanging drive was asked %d times, want once", n)
 	}
+	// It is there but stuck: listed as not answering, to say so.
+	old := DriveWait
+	DriveWait = 50 * time.Millisecond
+	stuck := NotAnswering()
+	DriveWait = old
+	if len(stuck) != 1 || stuck[0] != root {
+		t.Fatalf("not answering: %v, want [%s]", stuck, root)
+	}
 
 	close(first) // it answers at last
 	first = make(chan struct{})
 	if v, err := volumeAtWithin(root, time.Second); err != nil || v.Name != "Card" {
 		t.Fatalf("after it answered: %v %v", v, err)
+	}
+	for inFlight(root) {
+		time.Sleep(time.Millisecond)
+	}
+	if stuck := NotAnswering(); len(stuck) != 0 {
+		t.Fatalf("answered, yet not answering: %v", stuck)
 	}
 	for inFlight(root) {
 		time.Sleep(time.Millisecond)

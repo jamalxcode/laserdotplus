@@ -73,14 +73,16 @@ func pollLoop(roots []string, interval time.Duration, opts scan.Options, q *queu
 		}
 	}
 	first := true
-	t := time.NewTicker(interval)
-	defer t.Stop()
+	took := time.Duration(0) // how long the last round of walks took
 	for {
+		t := time.NewTimer(pollWait(interval, took))
 		select {
 		case <-done:
+			t.Stop()
 			return
 		case <-t.C:
 		}
+		start := time.Now()
 		for i, r := range roots {
 			cur := takeSnapshot(r, opts)
 			if first || (cur == nil) != (prev[i] == nil) {
@@ -100,5 +102,16 @@ func pollLoop(roots []string, interval time.Duration, opts scan.Options, q *queu
 			}
 		}
 		first = false
+		took = time.Since(start)
 	}
+}
+
+// pollRest: a polled root is walked at most a tenth of the time. Walking a
+// big, slow drive (an SD card on Windows, where there are no change events
+// yet) back to back kept it so busy that nothing else on it was answered.
+const pollRest = 10
+
+// pollWait is the pause before the next round of walks.
+func pollWait(interval, took time.Duration) time.Duration {
+	return max(interval, pollRest*took)
 }

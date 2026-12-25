@@ -208,9 +208,10 @@ var (
 )
 
 type probe struct {
-	done chan struct{} // closed when v and err are set
-	v    Volume
-	err  error
+	since time.Time     // when the question was asked
+	done  chan struct{} // closed when v and err are set
+	v     Volume
+	err   error
 }
 
 // volumeAt is VolumeAt (tests stand in a drive that hangs).
@@ -227,7 +228,7 @@ func volumeAtWithin(root string, wait time.Duration) (Volume, error) {
 	probesMu.Lock()
 	p, ok := probes[root]
 	if !ok {
-		p = &probe{done: make(chan struct{})}
+		p = &probe{since: time.Now(), done: make(chan struct{})}
 		probes[root] = p
 		go func() {
 			p.v, p.err = volumeAt(root)
@@ -259,6 +260,22 @@ func volumeAtWithin(root string, wait time.Duration) (Volume, error) {
 		}
 		return Volume{}, errDriveNotAnswering
 	}
+}
+
+// NotAnswering lists the drive letters asked about for longer than DriveWait
+// without an answer, and with no earlier answer to stand in: a drive that is
+// there but stuck (a card reader that hangs), shown so instead of missing.
+func NotAnswering() []string {
+	probesMu.Lock()
+	defer probesMu.Unlock()
+	var out []string
+	for root, p := range probes {
+		if _, ok := lastGood[root]; !ok && time.Since(p.since) >= DriveWait {
+			out = append(out, root)
+		}
+	}
+	sort.Strings(out)
+	return out
 }
 
 // FreeBytes is the space free for this user on the volume holding path.

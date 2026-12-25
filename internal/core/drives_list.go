@@ -70,6 +70,12 @@ func (ld *Laserdot) Drives() []DriveInfo {
 	ld.mountedMu.Lock()
 	ld.mounted = seen
 	ld.mountedMu.Unlock()
+	for _, m := range scan.NotAnswering() {
+		if !slices.ContainsFunc(out, func(d DriveInfo) bool { return d.Mount == m }) {
+			out = append(out, DriveInfo{Name: strings.TrimRight(m, `:\/`), Mount: m, FSType: "unknown",
+				State: DriveState{State: DriveNotAnswering}})
+		}
+	}
 	return out
 }
 

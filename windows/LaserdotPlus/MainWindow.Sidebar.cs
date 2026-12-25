@@ -78,6 +78,7 @@ public sealed partial class MainWindow
             "opening" => L("drive.busy.attaching"),
             "locked" => L("drive.state.locked"),
             "unreadable" => L("drive.state.unreadable"),
+            "not_answering" => L("drive.state.notAnswering"),
             "detached" when !string.IsNullOrEmpty(d.State.Detail) => L("drive.state.cannotOpen"),
             "detached" => L("drive.state.detached"),
             "unindexed" when d.ReadOnly => L("drive.state.readOnly"),
@@ -123,11 +124,16 @@ public sealed partial class MainWindow
         b.Click += (_, _) =>
         {
             if (drive != null && drive.State.State == "locked") { _ = Unlock(drive); return; }
+            if (drive != null && drive.State.State == "not_answering")
+            {
+                ShowBanner(L("drive.notAnswering.title"), F("drive.notAnswering.body", drive.Mount.TrimEnd('\\')), InfoBarSeverity.Warning);
+                return;
+            }
             lib.Place = p;
             RebuildSidebar();
             Search(keepSelection: false);
         };
-        if (drive != null) b.ContextFlyout = DriveMenu(drive);
+        if (drive != null && drive.State.State != "not_answering") b.ContextFlyout = DriveMenu(drive);
         return b;
     }
 

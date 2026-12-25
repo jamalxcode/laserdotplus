@@ -49,6 +49,9 @@ const (
 	DriveOpening    = "opening" // its index is being opened (Laserdot+)
 	DriveLocked     = "locked"
 	DriveUnreadable = "unreadable"
+	// DriveNotAnswering: Windows lists the drive letter, but the drive does
+	// not answer (a card reader that hangs): take it out and put it back.
+	DriveNotAnswering = "not_answering"
 )
 
 // DriveState is a drive's index state; Detail explains "unreadable".

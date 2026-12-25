@@ -37,7 +37,10 @@
   installs and removes (`laserdotd --check-network` prints "network blocked" and exits, or fails). `release.yml`'s
   `windows` job adds the MSI from this commit's passing windows job to the release, after either way of releasing. Drive letters are asked about all at once, each for at
   most 2 s (`scan.volumeAtWithin`): a card reader that hangs (seen on the owner's PC: `os.Stat("D:\\")` never
-  returned, and no drive showed) is left out, or keeps its last answer, instead of holding up every drive.
+  returned, and no drive showed) is left out, or keeps its last answer, instead of holding up every drive. A letter that is there but stuck is listed with the state
+  `not_answering` ("Not answering · take it out and put it back in"). Polled roots (every Windows root, until
+  `ReadDirectoryChangesW` is added; network shares on the Mac) rest ten times as long as their last walk took, at
+  least the 60 s interval, so a big slow card is never walked back to back.
   `LASERDOT_DRIVE_DIAG=1 go test ./internal/scan ./internal/core -run 'Windows.*Diagnostic' -v` says what Windows
   reports for each letter (type, file system, how long each question takes; no labels or files).
   The `windows` job runs on the owner's Windows PC (runner `winpc`, label `laserdot-windows`) when the repository
