@@ -121,14 +121,23 @@ talks to it over the same socket and protocol. The same rules, with what Windows
 8. **Pictures** are decoded by the app itself, in memory, for the details panel: Windows' thumbnail cache would keep
    a copy of them on the PC (the same rule as Quick Look thumbnails on a Mac).
 
-**The window (first version):** one window. Left: All Places, This PC and each connected drive (its space used,
-"Indexed"/"Indexing…"; a writable drive is indexed by itself when plugged in). Middle: the search box, the kind
-buttons with their counts (ticked when chosen, "Clear filters"), the sort, and the files as a list (name, size,
-modified, where). Right: the chosen file's details (a picture's preview, its dates, the engine's sections, its path)
-with Open and Show in File Explorer. Below: the count and size of the results, and the chosen file's path. Enter
-opens, Delete moves to the Recycle Bin (it says so, and how to get them back); right-click has the same. Dates are
-day/month/year with a 24-hour time, as on the Mac.
+**The window:** one window, as on the Mac. Left: All Places, This PC and each connected drive (its state, space
+used; a writable drive is indexed by itself when plugged in; right-click: About, Index, Unlock with its passphrase,
+Eject). Middle: the search box (suggestions with counts while typing; Tab or → fills in the first), what is chosen as
+pills (✕ takes it out), a drop-down per choice (Folder, Type, Resolution, Camera… with how many files; up to seven,
+then "More" shows every choice as rows by family; Alt-click leaves a value out; Clear filters), the kinds as big
+buttons, list or grid (tile size slider), the sort (a column's title sorts by it), and the files, loaded 500 at a time
+as you scroll; videos' pictures change under the pointer. Nothing found: the parts to leave out, each with how many
+files it finds. Right: the chosen file's picture, Map ↗ for a photo's place (opens Google Maps in the browser, only
+when clicked), its dates and every detail the engine read (a value with a filter is a link to the files that share
+it), a video's frames, Find Similar by look, shoot, place, length, size, name or type, the name its details suggest
+for an unclear name, the related files; for a folder, what it holds; with several files chosen, what they have in
+common (untick what doesn't matter, Show Files). Below: the count and size, the chosen file's path, Select All Files
+(up to 200,000). Enter opens, Delete moves to the Recycle Bin, Ctrl+Z puts them back (or undoes a rename), Ctrl+C
+copies paths, Ctrl+1/2 list/grid. The Mac's words are said as Windows says them (Recycle Bin, File Explorer, This PC,
+Ctrl+). Settings hold only the view, sort and tile size. Pictures, frames and PDF pages are decoded by the app in
+memory (never Windows' thumbnail cache; CI fails on the shell's thumbnail calls).
 
 Not yet on Windows: file IDs (hard links are counted as copies, and a renamed file is read again instead of being
-recognised); folder watching uses polling until `ReadDirectoryChangesW` is added; the Mac window's other parts
-(grid of pictures, copies, junk, filmstrip, range sliders…); the installer and the download.
+recognised); folder watching uses polling until `ReadDirectoryChangesW` is added; Clean Up (duplicates, junk, big and
+old, broken, odd ones out, review, rename all, compare places, saved views) and range sliders; the installer and the download.

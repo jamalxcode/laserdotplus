@@ -19,8 +19,15 @@
   Linux too), `LaserdotPlus` (WinUI 3 written in code, no XAML files; unpackaged and self-contained). The engine's
   messages are kept in memory only, paths hidden. Every engine call and file read runs off the UI thread; a late
   search answer is dropped. CI (`windows` job): no network code in `windows/`, the client tests, `dotnet publish`,
-  then the self-test (`SelfTest.cs`: index a folder, search, pick Pictures, choose a file, two screenshots printed
-  as `=== SCREENSHOT name.png`, judged by `windows/check-selftest.py`; it must not write to `%LOCALAPPDATA%`).
+  then the self-test (`SelfTest.cs`: index a folder, search, suggestions, nothing found, a kind, the grid, a video's
+  details and frames, a photo's Map, what several files share, a folder, Select All; seven screenshots printed as
+  `=== SCREENSHOT name.png`, judged by `windows/check-selftest.py`; it must not write to `%LOCALAPPDATA%`).
+  `windows/typecheck.sh` compiles the app on Linux (no packaging) before a run on the PC. The window is split in
+  partial files: `MainWindow.cs` (layout, engine, search), `.Choices` (drop-downs, kinds, pills), `.Sidebar`
+  (places, drives' menu), `.Help` (suggestions, nothing found), `.Actions` (open, Recycle Bin and Ctrl+Z, Select
+  All), `.Details`, `.More` (map, frames, folder, related, similar, rename, in common); `FileViews` (virtualized list
+  and grid), `Pictures` (in-memory decoding, three at a time, videos one at a time, 120 MB cache), `RecycleBin`
+  (restore through the shell's Recycle Bin folder), `Settings` (view, sort, tile size only).
   The `windows` job runs on the owner's Windows PC (runner `winpc`, label `laserdot-windows`) when the repository
   variable `WIN_RUNNER` has any value; otherwise on GitHub's `windows-latest`. On that PC the self-test must never
   see the owner's files: it refuses to start without its own index (`LASERDOT_DB`) and an empty drives folder
