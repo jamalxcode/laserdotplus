@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -47,6 +48,9 @@ func TestWindowsFirewallDeniesTheNetwork(t *testing.T) {
 	exe, err := os.Executable()
 	if err != nil {
 		t.Fatal(err)
+	}
+	if long, err := filepath.EvalSymlinks(exe); err == nil { // RUNNER~1 → runneradmin: netsh needs the long name
+		exe = long
 	}
 	run := func() string {
 		cmd := exec.Command(exe, "-test.run=^TestWindowsFirewallDeniesTheNetwork$", "-test.v")
