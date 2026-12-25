@@ -3,7 +3,10 @@
 - **Engine:** `laserdotd` (Go), started by the app and bundled in it; it denies itself the network before anything
   else and is the only writer of each index. This Mac's index: `~/Library/Application Support/laserdotplus/index.db`
   (the home folder is indexed on first use). A drive's index: `/Volumes/<drive>/.laserdot/` (read-only drives: on
-  this Mac until the drive leaves).
+  this Mac until the drive leaves). This Mac's index uses SQLite's WAL; a drive's index uses the plain rollback
+  journal (`journal_mode=DELETE`, `synchronous=FULL`): no memory-mapped `-shm` file on a drive (a slow SD card wedged
+  under it on Windows, 2026-12-25) and nothing left behind when a drive is pulled out; an older drive index in WAL
+  mode is switched when opened.
 - **Windows engine (branch `windows`, not released):** `GOOS=windows` builds and the whole engine suite passes on
   GitHub's Windows machines (CI job `windows`, not blocking yet). Windows files: `scan/drives_windows.go` (drive
   letters, label, serial, GUID; `ListVolumes("")`), `scan/statfs_windows.go`, `scan/stat_windows.go` (creation

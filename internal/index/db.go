@@ -166,10 +166,19 @@ func isEncryptedFile(path string) bool {
 }
 
 func openConn(path, mount string) (*Db, error) {
-	dsn := "file:" + path + "?_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)&_pragma=synchronous(NORMAL)&_pragma=temp_store(MEMORY)"
+	dsn := "file:" + path + "?_pragma=busy_timeout(5000)&_pragma=temp_store(MEMORY)"
 	if mount != "" {
 		// A drive's index is input from outside this Mac: no trust.
 		dsn += "&_pragma=trusted_schema(OFF)&_pragma=cell_size_check(ON)"
+		// On the drive itself: SQLite's plain rollback journal, not WAL. WAL
+		// keeps a memory-mapped -shm file on the drive, and mapped files on
+		// a slow or failing SD card can wedge Windows' file system for the
+		// whole card (2026-12-25: D: stopped answering, twice, after
+		// Laserdot+ opened its index); it also leaves -wal/-shm files behind
+		// when a drive is pulled out. One writer (laserdotd) needs no WAL.
+		dsn += "&_pragma=journal_mode(DELETE)&_pragma=synchronous(FULL)"
+	} else {
+		dsn += "&_pragma=journal_mode(WAL)&_pragma=synchronous(NORMAL)"
 	}
 	conn, err := sql.Open("sqlite", dsn)
 	if err != nil {
