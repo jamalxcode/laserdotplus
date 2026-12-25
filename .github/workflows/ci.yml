@@ -118,6 +118,13 @@ jobs:
         with:
           go-version-file: go.mod
       - run: go vet ./...
+      # What Windows and the engine make of this PC's drive letters (letter,
+      # type, file system, state, timings — never a label, size or file).
+      # Only for a commit whose message asks for it with [drive-diag].
+      - name: drive letters (diagnostic)
+        if: runner.name == 'winpc' && contains(github.event.head_commit.message, '[drive-diag]')
+        timeout-minutes: 4
+        run: LASERDOT_DRIVE_DIAG=1 go test ./internal/scan ./internal/core -run 'Windows.*Diagnostic' -v -count=1
       - run: go test ./... -count=1
       - name: the network block (firewall rules), shown in full
         run: go test ./internal/sandbox -run Windows -v -count=1
