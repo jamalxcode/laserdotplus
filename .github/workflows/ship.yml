@@ -38,6 +38,14 @@ jobs:
           if ! git log -1 --format=%B "$SHA" | grep -qix 'Ship-when-green: yes'; then
             echo "not asked to ship"; exit 0
           fi
+          # The Windows job may fail without failing the run (GitHub's own
+          # Windows machines, when the owner's PC is away): a release still
+          # waits for it, so no version goes out without its Windows installer
+          # (0.1.51 did, when the PC's self-test failed once).
+          win=$(gh api "repos/$REPO/actions/runs/${{ github.event.workflow_run.id }}/jobs" --jq '[.jobs[] | select(.name == "windows")][0].conclusion // "none"')
+          if [ "$win" != success ] && [ "$win" != skipped ] && [ "$win" != none ]; then
+            echo "::warning::the windows job ended '$win': not shipped (re-run it; this ships when it passes)"; exit 0
+          fi
           head=$(gh api "repos/$REPO/branches/$BRANCH" --jq .commit.sha)
           [ "$head" = "$SHA" ] || { echo "$BRANCH has moved on: its newer commit ships when it passes"; exit 0; }
           git merge-base --is-ancestor origin/main "$SHA" || { echo "::error::main is not behind $SHA: not a fast-forward"; exit 1; }
