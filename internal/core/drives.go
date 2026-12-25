@@ -29,10 +29,14 @@ type VolumeConfig struct {
 	MountsOnly bool
 }
 
-// DefaultVolumeConfig: /Volumes on macOS, /media elsewhere.
+// DefaultVolumeConfig: /Volumes on macOS, the drive letters on Windows,
+// /media elsewhere.
 func DefaultVolumeConfig() VolumeConfig {
 	if runtime.GOOS == "darwin" {
 		return VolumeConfig{Dir: "/Volumes", MountsOnly: true}
+	}
+	if runtime.GOOS == "windows" { // the drive letters (scan.ListVolumes)
+		return VolumeConfig{Dir: "", MountsOnly: true}
 	}
 	return VolumeConfig{Dir: "/media", MountsOnly: true}
 }

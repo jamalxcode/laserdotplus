@@ -92,6 +92,23 @@ jobs:
       - name: engine at a drive's scale (300,000 files)
         run: LASERDOT_SCALE=300000 go test ./internal/core -run TestDriveScale -v -count=1 -timeout 15m
 
+  # The engine on Windows (the Windows version is being built: its failures
+  # are reported but do not hold up the Mac release yet).
+  windows:
+    needs: tested
+    if: needs.tested.outputs.already != 'true'
+    runs-on: windows-latest
+    timeout-minutes: 30
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: go vet ./...
+      - run: go test ./... -count=1
+        shell: bash
+
   app:
     needs: tested
     if: needs.tested.outputs.already != 'true'

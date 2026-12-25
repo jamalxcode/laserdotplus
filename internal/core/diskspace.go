@@ -3,7 +3,8 @@ package core
 import (
 	"fmt"
 	"path/filepath"
-	"syscall"
+
+	"github.com/jamalxcode/laserdotplus/internal/scan"
 )
 
 // MinFreeBytes: below this much free space where the index lives (or on a
@@ -13,13 +14,7 @@ var MinFreeBytes uint64 = 512 << 20
 
 // diskFree: the bytes free for this user on the volume holding path (a
 // variable so tests can pretend a disk is full).
-var diskFree = func(path string) (uint64, error) {
-	var st syscall.Statfs_t
-	if err := syscall.Statfs(path, &st); err != nil {
-		return 0, err
-	}
-	return uint64(st.Bavail) * uint64(st.Bsize), nil
-}
+var diskFree = scan.FreeBytes
 
 // LowDiskError: there is not enough free space to start.
 type LowDiskError struct {

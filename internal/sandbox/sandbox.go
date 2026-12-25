@@ -11,6 +11,12 @@
 //     usable. DNS goes through a Unix socket elsewhere and is denied too.
 //     (Calling sandbox_init directly needs cgo, which the port avoids;
 //     Issue 002.)
+//   - Windows: a process cannot take network access away from itself.
+//     The installer adds two Windows Firewall rules that block every
+//     connection in and out for laserdotd.exe (FirewallRules); DenyNetwork
+//     only checks that they are in force and refuses to go on otherwise.
+//     The firewall does not filter loopback (127.0.0.1): a local service is
+//     reachable, the internet and the local network are not.
 //
 // Either way the restriction is irreversible and inherited by every child
 // process.
@@ -21,8 +27,6 @@ import (
 	"fmt"
 	"path/filepath"
 	"strings"
-
-	"golang.org/x/sys/unix"
 )
 
 // Enforcement says how DenyNetwork succeeded.
@@ -52,20 +56,6 @@ func DenyNetwork(socketDir string) (Enforcement, error) {
 		return e, errors.New("could not deny network access: the restriction is not in force")
 	}
 	return e, nil
-}
-
-// IsEnforced probes whether the OS refuses this process network access:
-// an IPv4 UDP socket is created and connected to the loopback discard
-// port. Connecting a UDP socket sends nothing, so the probe never produces
-// traffic either way.
-func IsEnforced() bool {
-	fd, err := unix.Socket(unix.AF_INET, unix.SOCK_DGRAM, 0)
-	if err != nil {
-		return errors.Is(err, unix.EACCES) || errors.Is(err, unix.EPERM)
-	}
-	defer unix.Close(fd)
-	err = unix.Connect(fd, &unix.SockaddrInet4{Port: 9, Addr: [4]byte{127, 0, 0, 1}})
-	return errors.Is(err, unix.EACCES) || errors.Is(err, unix.EPERM)
 }
 
 // MacOSProfile is the Seatbelt profile used on macOS (shown on the privacy

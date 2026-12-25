@@ -8,7 +8,6 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
-	"syscall"
 
 	"github.com/jamalxcode/laserdotplus/internal/media"
 )
@@ -217,12 +216,4 @@ func (ld *Laserdot) PlanCleanup(req CleanupRequest) CleanupPlan {
 		}
 	}
 	return plan
-}
-
-// fileInode is the file's inode number (0: not known).
-func fileInode(fi os.FileInfo) uint64 {
-	if st, ok := fi.Sys().(*syscall.Stat_t); ok {
-		return uint64(st.Ino)
-	}
-	return 0
 }

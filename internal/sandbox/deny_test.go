@@ -1,3 +1,5 @@
+//go:build !windows
+
 package sandbox
 
 // Privacy gate (spec §7.1, §15.5): after DenyNetwork the process, and any

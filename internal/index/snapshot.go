@@ -14,7 +14,6 @@ import (
 	"unsafe"
 
 	"github.com/RoaringBitmap/roaring/v2"
-	"golang.org/x/sys/unix"
 
 	"github.com/jamalxcode/laserdotplus/internal/media"
 	"github.com/jamalxcode/laserdotplus/internal/query"
@@ -335,7 +334,7 @@ func (r *snapReader) strMap() map[string]*roaring.Bitmap {
 // mapping keeps a snapshot mapped while a store uses it.
 type mapping struct{ data []byte }
 
-func (m *mapping) release() { unix.Munmap(m.data) }
+func (m *mapping) release() { unmapFile(m.data) }
 
 // LoadSnapshot maps the snapshot at path if it was written with token. It
 // returns nil (no error) when the file is missing, stale or of another
@@ -364,7 +363,7 @@ func LoadSnapshot(path string, token uint64) (*Store, error) {
 	if fi.Size() < 28 || fi.Size() > 1<<40 {
 		return nil, errSnapshot
 	}
-	data, err := unix.Mmap(int(f.Fd()), 0, int(fi.Size()), unix.PROT_READ|unix.PROT_WRITE, unix.MAP_PRIVATE)
+	data, err := mapFile(f, int(fi.Size()))
 	if err != nil {
 		return nil, err
 	}

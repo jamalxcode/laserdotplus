@@ -15,6 +15,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"runtime"
 	"time"
 
 	"github.com/jamalxcode/laserdotplus/internal/query"
@@ -281,6 +282,9 @@ func SocketFor(db string) string {
 		h = (h ^ uint64(b)) * 0x100000001b3
 	}
 	short := fmt.Sprintf("/tmp/laserdot-%d", os.Getuid())
+	if runtime.GOOS == "windows" {
+		short = filepath.Join(os.TempDir(), "laserdot")
+	}
 	os.MkdirAll(short, 0o700)
 	os.Chmod(short, 0o700)
 	if real, err := filepath.EvalSymlinks(short); err == nil {

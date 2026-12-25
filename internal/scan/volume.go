@@ -59,6 +59,12 @@ func VolumeAt(mount string) (Volume, error) {
 	case "msdos", "exfat", "vfat", "fat", "fat32":
 		stable = false
 	}
+	dev, uuid := devOf(info), mountUUID(mount, info)
+	// Windows: a drive is a letter (D:\), named by its label, told apart
+	// by its volume serial number and GUID.
+	if id, ok := driveIdentity(mount); ok {
+		name, dev, uuid = id.name, id.serial, id.guid
+	}
 	return Volume{
 		Mount:        mount,
 		Name:         name,
@@ -66,8 +72,8 @@ func VolumeAt(mount string) (Volume, error) {
 		ReadOnly:     st.readOnly,
 		TotalBytes:   st.total,
 		FreeBytes:    st.free,
-		Dev:          devOf(info),
-		UUID:         mountUUID(mount, info),
+		Dev:          dev,
+		UUID:         uuid,
 		StableInodes: stable,
 		Hidden:       st.hidden || strings.HasPrefix(name, ".") || systemVolume(name, st.device),
 	}, nil
@@ -121,6 +127,20 @@ func ListVolumes(dir string, mountsOnly bool) []Volume {
 			only[filepath.Clean(m)] = true
 		}
 	}
+	if mountsOnly {
+		if roots, ok := driveRoots(); ok { // Windows: the drive letters
+			var out []Volume
+			for _, r := range roots {
+				if len(only) > 0 && !only[filepath.Clean(r)] {
+					continue
+				}
+				if v, err := VolumeAt(r); err == nil {
+					out = append(out, v)
+				}
+			}
+			return out
+		}
+	}
 	parent, err := os.Stat(dir)
 	if err != nil {
 		return nil
@@ -151,4 +171,10 @@ func ListVolumes(dir string, mountsOnly bool) []Volume {
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Mount < out[j].Mount })
 	return out
+}
+
+// FreeBytes is the space free for this user on the volume holding path.
+func FreeBytes(path string) (uint64, error) {
+	st, err := statFS(path)
+	return st.free, err
 }

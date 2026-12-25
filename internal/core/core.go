@@ -230,6 +230,12 @@ func DefaultDBPath() string {
 	base := filepath.Join(home, ".local", "share")
 	if runtime.GOOS == "darwin" {
 		base = filepath.Join(home, "Library", "Application Support")
+	} else if runtime.GOOS == "windows" {
+		// %LOCALAPPDATA%: this PC only, never synced to another computer.
+		base = os.Getenv("LOCALAPPDATA")
+		if base == "" {
+			base = filepath.Join(home, "AppData", "Local")
+		}
 	} else if x := os.Getenv("XDG_DATA_HOME"); x != "" {
 		base = x
 	}
