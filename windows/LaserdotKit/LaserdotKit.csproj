@@ -8,4 +8,8 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <RootNamespace>LaserdotKit</RootNamespace>
   </PropertyGroup>
+  <ItemGroup>
+    <!-- No network code here at all (pillar): not even the implicit using. -->
+    <Using Remove="System.Net.Http" />
+  </ItemGroup>
 </Project>

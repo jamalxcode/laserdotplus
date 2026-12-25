@@ -109,36 +109,46 @@ public sealed partial class Engine : IDisposable
         lock (gate)
         {
             if (client == null) throw new EngineException("laserdotd is not running");
-            return client.Call<T>(r);
+            if (!Supports(r.Op)) throw new EngineException($"`{r.Op}` is not supported by this laserdotd", new RemoteError { Message = "unsupported", Code = "unsupported" });
+            try { return client.Call<T>(r); }
+            catch (EngineException e) when (e.Remote != null) { Remember(r.Op, e); throw; }
+            catch (EngineException)
+            {
+                // Broken: reconnect once to a live engine, never send twice.
+                client.Dispose();
+                client = EngineClient.ConnectLive(SocketPath);
+                throw;
+            }
         }
     }
 
     public Status Status() => Call<Status>(new Request { Op = "status" });
 
-    public SearchResults Search(string query, string sort = "relevance", bool reverse = false, int offset = 0, int limit = 500) =>
-        Call<SearchResults>(new Request { Op = "search", Query = query, Sort = sort, Reverse = reverse, Offset = offset, Limit = limit });
+    /// A search, on a line of its own (typing never waits behind a slow request).
+    public SearchResults Search(string query, string sort = "relevance", bool reverse = false, int offset = 0, int limit = 500, bool typo = true) =>
+        searchLine.Call<SearchResults>(this, new Request { Op = "search", Query = query, Sort = sort, Reverse = reverse, Offset = offset, Limit = limit, Typo = typo });
 
-    public List<Drive> Drives() => Call<List<Drive>>(new Request { Op = "drives" });
+    /// The mounted drives, on a line of its own (a sleeping disk takes seconds).
+    public List<Drive> Drives() => drivesLine.Call<List<Drive>>(this, new Request { Op = "drives" });
 
-    public FileDetails Details(string path) => Call<FileDetails>(new Request { Op = "details", Path = path });
+    /// Everything known about one file, read from its header now, on a line
+    /// of its own.
+    public FileDetails Details(string path) => detailsLine.Call<FileDetails>(this, new Request { Op = "details", Path = path });
 
-    public List<RefineGroup> Refine(string query) => Call<List<RefineGroup>>(new Request { Op = "refine", Query = query });
+    /// The choices a search's results have (resolutions, sound, type…), with counts.
+    public List<RefineGroup> Refine(string query) => guideLine.Call<List<RefineGroup>>(this, new Request { Op = "refine", Query = query });
 
-    public List<string> Roots() => Call<List<string>>(new Request { Op = "roots" });
+    /// The indexed folders of this PC.
+    public List<RootInfo> Roots() => Call<List<RootInfo>>(new Request { Op = "roots" });
 
-    /// Indexes a folder on a connection of its own (it can take minutes).
-    public IndexStats Index(string path)
-    {
-        using var c = new EngineClient(SocketPath, TimeSpan.FromHours(6));
-        return c.Call<IndexStats>(new Request { Op = "index", Path = path });
-    }
+    /// Indexes a folder (or refreshes it if already indexed) on a connection
+    /// of its own, no time limit: a big folder can take more than an hour.
+    public IndexStats Index(string path) => Long<IndexStats>(new Request { Op = "index", Path = path });
 
-    /// Makes a drive's own index (on the drive) on a connection of its own.
-    public void IndexDrive(string mount)
-    {
-        using var c = new EngineClient(SocketPath, TimeSpan.FromHours(24));
-        c.Call<System.Text.Json.JsonElement>(new Request { Op = "drive_index", Mount = mount });
-    }
+    /// Makes a drive's own index (on the drive) on a connection of its own,
+    /// no time limit; a passphrase encrypts it.
+    public IndexStats IndexDrive(string mount, string? passphrase = null) =>
+        Long<IndexStats>(new Request { Op = "drive_index", Mount = mount, Passphrase = passphrase });
 
     /// Asks the engine this app started to stop.
     public void Dispose()
@@ -153,5 +163,6 @@ public sealed partial class Engine : IDisposable
             client?.Dispose();
             client = null;
         }
+        CloseLines();
     }
 }
