@@ -21,6 +21,14 @@
   search answer is dropped. CI (`windows` job): no network code in `windows/`, the client tests, `dotnet publish`,
   then the self-test (`SelfTest.cs`: index a folder, search, pick Pictures, choose a file, two screenshots printed
   as `=== SCREENSHOT name.png`, judged by `windows/check-selftest.py`; it must not write to `%LOCALAPPDATA%`).
+  The `windows` job runs on the owner's Windows PC (runner `winpc`, label `laserdot-windows`) when the repository
+  variable `WIN_RUNNER` has any value; otherwise on GitHub's `windows-latest`. On that PC the self-test must never
+  see the owner's files: it refuses to start without its own index (`LASERDOT_DB`) and an empty drives folder
+  (`LASERDOT_VOLUMES` → `laserdotd --volumes`); the report names only files in its test folder, counts any other
+  (`outside`, which fails it), and the screenshots are printed only when `outside` is 0. The client tests use an
+  empty drives folder too. The window's words for the engine's keys (`details.*`, `refine.*`) come from the Mac
+  app's `en.lproj` through `windows/gen-strings.py` → `Strings.generated.cs` (CI fails when it is stale). The
+  window is sized in points (scaled by the display), and on a narrow window the details panel hides first.
 - **Privacy in the engine:** duplicate fingerprints are kept only for this Mac's files (a drive's are computed per
   scan, in memory); files opened on a drive are not recorded; the crash log and the engine's messages have paths
   replaced by `<path>`; the app keeps the engine's messages in memory only.

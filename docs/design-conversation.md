@@ -720,4 +720,7 @@ their paths so drives move between a Mac and a PC; the crash log hides Windows p
 sharing so Explorer can rename them meanwhile. Then: "Start Windows window". The first window has the Mac app's
 core: places and drives on the left, search with kind buttons, the files as a list, the details panel, Open, Show in
 File Explorer and the Recycle Bin. It is built and self-tested on GitHub's Windows machines, with screenshots, as the
-Mac app is.
+Mac app is. The owner then asked for the Windows build to run on their own PC
+("it should be done locally so we dont wait for github, fix it"); it does, as greyM3 does for the Mac. Its first
+full self-test there indexed the PC's real drives and printed picture names in the public CI log; the log and run
+were deleted at once, and the self-test was locked to its own index and an empty drives folder (see how-it-works).
