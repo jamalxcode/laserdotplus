@@ -7,53 +7,63 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
-using Microsoft.UI.Xaml.Media.Imaging;
+using static LaserdotPlus.Strings;
 using VirtualKey = Windows.System.VirtualKey;
+using VirtualKeyModifiers = Windows.System.VirtualKeyModifiers;
 
 namespace LaserdotPlus;
 
-/// The window: places and drives on the left, search and the files in the
-/// middle, the chosen file's details on the right, a status bar below.
-/// Rule: the window never waits on a disk — every call to the engine and
-/// every file read runs off the UI thread.
+/// The window: places and drives on the left; the search, its choices and
+/// the files in the middle; the chosen file's details on the right; a
+/// status bar below. Rule: the window never waits on a disk — every call to
+/// the engine and every file read runs off the UI thread.
 public sealed partial class MainWindow : Window
 {
     readonly Engine engine;
     readonly Library lib = new();
+    readonly Settings settings;
     readonly SelfTest? selfTest;
+    readonly string dbPath;
 
     // State shown by the window.
-    List<Hit> hits = new();
-    ulong total;
+    HitCollection results = new();
     List<Drive> drives = new();
-    List<RefineGroup> kindGroups = new();
+    List<RefineGroup> groups = new();
     ulong lastChanges;
     int generation;
     bool engineReady;
-    readonly HashSet<string> indexingAsked = new();
-    string? thisPCText;
-    double thisPCUsed;
+    string? problem;
 
     // Controls.
     readonly Grid root = new();
     readonly StackPanel sidebar = new() { Spacing = 2, Padding = new Thickness(12, 12, 12, 12) };
-    readonly TextBox searchBox = new() { PlaceholderText = "Search names, or try: 4K videos, photos from 2024" };
+    readonly AutoSuggestBox searchBox = new() { PlaceholderText = L("search.prompt"), QueryIcon = new SymbolIcon(Symbol.Find) };
+    readonly StackPanel menuRow = new() { Orientation = Orientation.Horizontal, Spacing = 6 };
     readonly StackPanel kindRow = new() { Orientation = Orientation.Horizontal, Spacing = 8 };
-    readonly ComboBox sortBox = new() { MinWidth = 180 };
-    readonly ListView list = new() { SelectionMode = ListViewSelectionMode.Extended };
+    readonly StackPanel bands = new() { Spacing = 6 };
+    readonly StackPanel pills = new() { Orientation = Orientation.Horizontal, Spacing = 6 };
+    readonly ComboBox sortBox = new() { MinWidth = 170 };
+    readonly ToggleButton listButton = new() { Content = new FontIcon { Glyph = "\uE8FD", FontSize = 16 } };
+    readonly ToggleButton gridButton = new() { Content = new FontIcon { Glyph = "\uF0E2", FontSize = 16 } };
+    readonly Slider tileSlider = new() { Minimum = 90, Maximum = 320, Width = 120, VerticalAlignment = VerticalAlignment.Center };
+    readonly FileViews views = new();
+    readonly Grid listHeader = new();
+    readonly StackPanel emptyHelp = new() { Spacing = 8, Padding = new Thickness(16), Visibility = Visibility.Collapsed };
     readonly StackPanel details = new() { Spacing = 8, Padding = new Thickness(16) };
-    readonly Image preview = new() { MaxHeight = 220, Stretch = Stretch.Uniform, HorizontalAlignment = HorizontalAlignment.Left };
     readonly TextBlock countText = new() { VerticalAlignment = VerticalAlignment.Center };
+    readonly TextBlock progressText = new() { VerticalAlignment = VerticalAlignment.Center, Opacity = 0.75 };
     readonly TextBlock pathText = new() { VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, Opacity = 0.7 };
-    readonly InfoBar banner = new() { IsClosable = true, Margin = new Thickness(12, 8, 12, 0) };
+    readonly Button selectAllButton = new() { Content = L("menu.selectAll"), Padding = new Thickness(10, 2, 10, 2) };
+    readonly InfoBar banner = new() { IsClosable = true, Margin = new Thickness(0, 0, 0, 4) };
     readonly DispatcherQueueTimer poll;
     readonly DispatcherQueueTimer typing;
+    readonly DispatcherQueueTimer bannerFade;
 
     public MainWindow()
     {
         Title = "Laserdot+";
         SystemBackdrop = new MicaBackdrop();
-        FitToScreen(1360, 860);
+        FitToScreen(1440, 900);
         var testDir = Environment.GetEnvironmentVariable("LASERDOT_SELFTEST");
         var db = Environment.GetEnvironmentVariable("LASERDOT_DB");
         string? volumes = null;
@@ -66,7 +76,11 @@ public sealed partial class MainWindow : Window
                 throw new InvalidOperationException("the self-test needs LASERDOT_DB and LASERDOT_VOLUMES");
             selfTest = new SelfTest(this, testDir);
         }
-        engine = new Engine(string.IsNullOrEmpty(db) ? Engine.DefaultDbPath() : db, volumesDir: volumes);
+        dbPath = string.IsNullOrEmpty(db) ? Engine.DefaultDbPath() : db;
+        engine = new Engine(dbPath, volumesDir: volumes);
+        settings = Settings.Load(dbPath);
+        lib.Sort = settings.Sort;
+        lib.Reverse = settings.Reverse;
         Build();
         poll = DispatcherQueue.CreateTimer();
         poll.Interval = TimeSpan.FromSeconds(3);
@@ -75,7 +89,11 @@ public sealed partial class MainWindow : Window
         typing.Interval = TimeSpan.FromMilliseconds(150);
         typing.IsRepeating = false;
         typing.Tick += (_, _) => Search();
-        Closed += (_, _) => { poll.Stop(); engine.Dispose(); };
+        bannerFade = DispatcherQueue.CreateTimer();
+        bannerFade.Interval = TimeSpan.FromSeconds(8);
+        bannerFade.IsRepeating = false;
+        bannerFade.Tick += (_, _) => { if (banner.Severity != InfoBarSeverity.Error) banner.IsOpen = false; };
+        Closed += (_, _) => { poll.Stop(); Pictures.Forget(); engine.Dispose(); };
         _ = StartEngine();
     }
 
@@ -96,8 +114,8 @@ public sealed partial class MainWindow : Window
         AppWindow.MoveAndResize(new Windows.Graphics.RectInt32(area.X + (area.Width - w) / 2, area.Y + (area.Height - h) / 2, w, h));
     }
 
-    readonly ColumnDefinition sideColumn = new() { Width = new GridLength(270) };
-    readonly ColumnDefinition detailsColumn = new() { Width = new GridLength(340) };
+    readonly ColumnDefinition sideColumn = new() { Width = new GridLength(260) };
+    readonly ColumnDefinition detailsColumn = new() { Width = new GridLength(360) };
     ScrollViewer? detailsPanel;
 
     /// The files always keep room: on a narrow window the details panel goes
@@ -105,258 +123,182 @@ public sealed partial class MainWindow : Window
     void Adapt(double width)
     {
         var showDetails = width >= 1000;
-        detailsColumn.Width = new GridLength(showDetails ? 340 : 0);
+        detailsColumn.Width = new GridLength(showDetails ? 360 : 0);
         if (detailsPanel != null) detailsPanel.Visibility = showDetails ? Visibility.Visible : Visibility.Collapsed;
-        sideColumn.Width = new GridLength(width >= 760 ? 270 : 200);
+        sideColumn.Width = new GridLength(width >= 760 ? 260 : 200);
     }
 
-    public double ListWidth => list.ActualWidth;
+    public double ListWidth => views.Current.ActualWidth;
 
-    /// The words on screen in the kind row and the details panel (self-test:
-    /// the kinds are named, the details' labels are words, not keys).
-    public List<string> VisibleTexts()
+    static T At<T>(T e, int row, int col = 0, int colSpan = 1) where T : FrameworkElement
     {
-        var all = new List<string>();
-        void Walk(DependencyObject o)
-        {
-            if (o is TextBlock t && !string.IsNullOrEmpty(t.Text)) all.Add(t.Text);
-            for (var i = 0; i < VisualTreeHelper.GetChildrenCount(o); i++) Walk(VisualTreeHelper.GetChild(o, i));
-        }
-        Walk(kindRow);
-        Walk(details);
-        return all;
+        Grid.SetRow(e, row);
+        Grid.SetColumn(e, col);
+        if (colSpan > 1) Grid.SetColumnSpan(e, colSpan);
+        return e;
     }
 
     void Build()
     {
         root.ColumnDefinitions.Add(sideColumn);
-        root.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MinWidth = 360 });
+        root.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MinWidth = 380 });
         root.ColumnDefinitions.Add(detailsColumn);
         root.SizeChanged += (_, e) => Adapt(e.NewSize.Width);
         root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
         root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(40) });
 
-        var side = new ScrollViewer { Content = sidebar };
-        root.Children.Add(side);
+        root.Children.Add(new ScrollViewer { Content = sidebar });
 
-        var middle = new Grid { Padding = new Thickness(12, 12, 12, 0), RowSpacing = 10 };
-        for (var i = 0; i < 5; i++)
-            middle.RowDefinitions.Add(new RowDefinition { Height = i == 4 ? new GridLength(1, GridUnitType.Star) : GridLength.Auto });
-        searchBox.TextChanged += (_, _) => { lib.Text = searchBox.Text; typing.Stop(); typing.Start(); };
-        Grid.SetRow(banner, 0);
-        middle.Children.Add(banner);
-        Grid.SetRow(searchBox, 1);
-        middle.Children.Add(searchBox);
-        var kinds = new ScrollViewer { Content = kindRow, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled };
-        Grid.SetRow(kinds, 2);
-        middle.Children.Add(kinds);
+        // The top area: search row, chosen pills, menus, kinds, every choice.
+        var middle = new Grid { Padding = new Thickness(12, 12, 12, 0), RowSpacing = 8 };
+        foreach (var star in new[] { false, false, false, false, false, false, true })
+            middle.RowDefinitions.Add(new RowDefinition { Height = star ? new GridLength(1, GridUnitType.Star) : GridLength.Auto });
+        middle.Children.Add(At(banner, 0));
 
-        var bar = new Grid();
-        bar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        bar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        foreach (var s in Library.Sorts) sortBox.Items.Add("Sort: " + s.Label);
-        sortBox.SelectedIndex = 0;
+        var searchRow = new Grid { ColumnSpacing = 8 };
+        foreach (var star in new[] { true, false, false, false, false, false })
+            searchRow.ColumnDefinitions.Add(new ColumnDefinition { Width = star ? new GridLength(1, GridUnitType.Star) : GridLength.Auto });
+        BuildSearchBox();
+        searchRow.Children.Add(searchBox);
+        ToolTipService.SetToolTip(listButton, L("view.list") + " (Ctrl+1)");
+        ToolTipService.SetToolTip(gridButton, L("view.grid") + " (Ctrl+2)");
+        listButton.Click += (_, _) => SetView("list");
+        gridButton.Click += (_, _) => SetView("grid");
+        searchRow.Children.Add(At(listButton, 0, 1));
+        searchRow.Children.Add(At(gridButton, 0, 2));
+        tileSlider.Value = settings.Tile;
+        ToolTipService.SetToolTip(tileSlider, L("view.size"));
+        tileSlider.ValueChanged += (_, e) => { views.SetTile(e.NewValue); settings.Tile = e.NewValue; settings.Save(dbPath); };
+        searchRow.Children.Add(At(tileSlider, 0, 3));
+        foreach (var s in Library.Sorts) sortBox.Items.Add(L("sort.label") + " " + L("sort." + s.Sort));
+        sortBox.SelectedIndex = Math.Max(0, Array.FindIndex(Library.Sorts, s => s.Sort == lib.Sort));
         sortBox.SelectionChanged += (_, _) =>
         {
             var s = Library.Sorts[Math.Max(0, sortBox.SelectedIndex)];
+            if (s.Sort == lib.Sort) return;
             lib.Sort = s.Sort;
             lib.Reverse = s.Reverse;
+            settings.Sort = s.Sort;
+            settings.Reverse = s.Reverse;
+            settings.Save(dbPath);
             Search();
         };
-        bar.Children.Add(sortBox);
-        Grid.SetRow(bar, 3);
-        middle.Children.Add(bar);
+        searchRow.Children.Add(At(sortBox, 0, 4));
+        searchRow.Children.Add(At(ToolsButton(), 0, 5));
+        middle.Children.Add(At(searchRow, 1));
+        middle.Children.Add(At(new ScrollViewer { Content = pills, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled }, 2));
+        middle.Children.Add(At(new ScrollViewer { Content = menuRow, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled }, 3));
+        middle.Children.Add(At(new ScrollViewer { Content = kindRow, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled }, 4));
+        middle.Children.Add(At(new ScrollViewer { Content = bands, MaxHeight = 260, VerticalScrollBarVisibility = ScrollBarVisibility.Auto }, 5));
 
+        // The files.
         var files = new Grid();
         files.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         files.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
-        var header = Row(null, "Name", "Size", "Modified", "Where", header: true);
-        header.Padding = new Thickness(12, 4, 12, 4);
-        files.Children.Add(header);
-        var stretch = new Style(typeof(ListViewItem));
-        stretch.Setters.Add(new Setter(Control.HorizontalContentAlignmentProperty, HorizontalAlignment.Stretch));
-        list.ItemContainerStyle = stretch;
-        list.SelectionChanged += (_, _) => SelectionChanged();
-        list.DoubleTapped += (_, _) => OpenSelected();
-        list.KeyDown += ListKeyDown;
-        list.ContextFlyout = ContextMenu();
-        Grid.SetRow(list, 1);
-        files.Children.Add(list);
-        Grid.SetRow(files, 4);
-        middle.Children.Add(files);
-        Grid.SetColumn(middle, 1);
-        root.Children.Add(middle);
+        BuildListHeader();
+        files.Children.Add(listHeader);
+        views.Opened += h => Shell.Open(h.Path);
+        foreach (var v in new ListViewBase[] { views.List, views.Grid })
+        {
+            v.SelectionChanged += (_, _) => SelectionChanged();
+            v.KeyDown += FilesKeyDown;
+            v.ContextFlyout = FileMenu();
+            files.Children.Add(At(v, 1));
+        }
+        files.Children.Add(At(emptyHelp, 1));
+        middle.Children.Add(At(files, 6));
+        root.Children.Add(At(middle, 0, 1));
 
         var panel = new ScrollViewer { Content = details, Background = (Brush)Application.Current.Resources["LayerFillColorDefaultBrush"] };
         detailsPanel = panel;
-        Grid.SetColumn(panel, 2);
-        Grid.SetRowSpan(panel, 1);
-        root.Children.Add(panel);
+        root.Children.Add(At(panel, 0, 2));
 
         var status = new Grid { Padding = new Thickness(16, 0, 16, 0), ColumnSpacing = 16 };
-        status.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        status.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        foreach (var star in new[] { false, false, true, false })
+            status.ColumnDefinitions.Add(new ColumnDefinition { Width = star ? new GridLength(1, GridUnitType.Star) : GridLength.Auto });
         status.Children.Add(countText);
-        Grid.SetColumn(pathText, 1);
-        status.Children.Add(pathText);
-        Grid.SetRow(status, 1);
-        Grid.SetColumnSpan(status, 3);
-        root.Children.Add(status);
+        status.Children.Add(At(progressText, 0, 1));
+        status.Children.Add(At(pathText, 0, 2));
+        selectAllButton.Click += (_, _) => _ = SelectAll();
+        status.Children.Add(At(selectAllButton, 0, 3));
+        root.Children.Add(At(status, 1, 0, 3));
 
         Content = root;
+        AddShortcuts();
+        views.SetItems(results);
+        SetView(settings.View, save: false);
         RebuildSidebar();
         ShowDetails(null);
     }
 
-    static readonly FontFamily Icons = new("Segoe Fluent Icons,Segoe MDL2 Assets");
-
-    static string Glyph(string kind, bool isDir) => isDir ? "\uE8B7" : kind switch
+    void BuildListHeader()
     {
-        "video" => "\uE714",
-        "image" => "\uEB9F",
-        "audio" => "\uE8D6",
-        "document" => "\uE8A5",
-        "archive" => "\uF012",
-        _ => "\uE7C3",
-    };
-
-    /// A row of the file list (or its header).
-    static Grid Row(Hit? h, string name, string size, string modified, string where, bool header = false)
-    {
-        var g = new Grid { ColumnSpacing = 12, Tag = h };
-        // Name and Where share the room (3:2); size and date are fixed.
-        foreach (var w in new[] { 24.0, -3, 80, 120, -2 })
-            g.ColumnDefinitions.Add(new ColumnDefinition { Width = w < 0 ? new GridLength(-w, GridUnitType.Star) : new GridLength(w) });
-        if (h != null)
-            g.Children.Add(new FontIcon { Glyph = Glyph(h.Kind, h.IsDir), FontFamily = Icons, FontSize = 16 });
-        var cells = new[] { name, size, modified, where };
-        for (var i = 0; i < cells.Length; i++)
+        listHeader.ColumnSpacing = 12;
+        listHeader.Padding = new Thickness(12, 4, 28, 4);
+        foreach (var w in new[] { 26.0, -3, 80, 120, -2 })
+            listHeader.ColumnDefinitions.Add(new ColumnDefinition { Width = w < 0 ? new GridLength(-w, GridUnitType.Star) : new GridLength(w) });
+        var cols = new (string Label, string Sort)[] { (L("sort.name"), "name"), (L("sort.size"), "size"), (L("sort.modified"), "modified"), (Strings.Get("details.where") ?? "Where", "") };
+        for (var i = 0; i < cols.Length; i++)
         {
-            var t = new TextBlock
+            var (label, sort) = cols[i];
+            var b = new HyperlinkButton
             {
-                Text = cells[i],
-                TextTrimming = TextTrimming.CharacterEllipsis,
-                VerticalAlignment = VerticalAlignment.Center,
-                Opacity = header || i == 0 ? 1 : 0.75,
-                FontWeight = header ? FontWeights.SemiBold : FontWeights.Normal,
-                TextAlignment = i == 1 ? TextAlignment.Right : TextAlignment.Left,
+                Content = new TextBlock { Text = label, FontWeight = FontWeights.SemiBold },
+                Padding = new Thickness(0),
+                HorizontalAlignment = i == 1 ? HorizontalAlignment.Right : HorizontalAlignment.Left,
+                Foreground = (Brush)Application.Current.Resources["TextFillColorPrimaryBrush"],
+                IsEnabled = sort.Length > 0,
             };
-            Grid.SetColumn(t, i + 1);
-            g.Children.Add(t);
-        }
-        return g;
-    }
-
-    MenuFlyout ContextMenu()
-    {
-        var m = new MenuFlyout();
-        void Add(string text, Action a)
-        {
-            var i = new MenuFlyoutItem { Text = text };
-            i.Click += (_, _) => a();
-            m.Items.Add(i);
-        }
-        Add("Open", OpenSelected);
-        Add("Show in File Explorer", () => { if (Selected().FirstOrDefault() is { } h) Shell.ShowInExplorer(h.Path); });
-        m.Items.Add(new MenuFlyoutSeparator());
-        Add("Move to Recycle Bin", RecycleSelected);
-        return m;
-    }
-
-    // MARK: sidebar
-
-    void RebuildSidebar()
-    {
-        sidebar.Children.Clear();
-        sidebar.Children.Add(Heading("Places"));
-        sidebar.Children.Add(PlaceButton(new Place.Everywhere(), "\uE81E", "All Places", null, null, 0, false));
-        sidebar.Children.Add(PlaceButton(new Place.ThisPC(), "\uE7F8", "This PC", null, thisPCText, thisPCUsed, false));
-        sidebar.Children.Add(Heading("Connected Drives"));
-        if (drives.Count == 0)
-            sidebar.Children.Add(new TextBlock { Text = "Plug in a drive to see it here.", Opacity = 0.6, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(8, 0, 8, 0) });
-        foreach (var d in drives)
-        {
-            var used = d.TotalBytes > 0 ? (double)(d.TotalBytes - Math.Min(d.FreeBytes, d.TotalBytes)) / d.TotalBytes : 0;
-            var state = d.Indexing || indexingAsked.Contains(d.Mount) && !d.Complete ? "Indexing…"
-                : d.State.State == "attached" ? "Indexed"
-                : d.ReadOnly ? "Read-only" : d.State.State == "unindexed" ? "Not indexed" : d.State.State;
-            sidebar.Children.Add(PlaceButton(new Place.OnDrive(d.Name), "\uEDA2", d.Name, state, Format.Used(d.TotalBytes, d.FreeBytes), used, used >= 0.9));
+            // A column's title sorts by it; again, the other way round.
+            b.Click += (_, _) =>
+            {
+                if (lib.Sort == sort) lib.Reverse = !lib.Reverse;
+                else { lib.Sort = sort; lib.Reverse = sort != "name"; }
+                settings.Sort = lib.Sort;
+                settings.Reverse = lib.Reverse;
+                settings.Save(dbPath);
+                sortBox.SelectedIndex = Math.Max(0, Array.FindIndex(Library.Sorts, s => s.Sort == lib.Sort));
+                Search();
+            };
+            listHeader.Children.Add(At(b, 0, i + 1));
         }
     }
 
-    static TextBlock Heading(string s) => new()
+    void SetView(string view, bool save = true)
     {
-        Text = s, FontWeight = FontWeights.SemiBold, Opacity = 0.6, Margin = new Thickness(8, 14, 8, 4),
-    };
-
-    Button PlaceButton(Place p, string glyph, string name, string? state, string? used, double fraction, bool full)
-    {
-        var chosen = lib.Place == p;
-        var content = new Grid { ColumnSpacing = 10 };
-        content.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        content.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        content.Children.Add(new FontIcon { Glyph = glyph, FontFamily = Icons, FontSize = 18, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 2, 0, 0) });
-        var text = new StackPanel { Spacing = 2 };
-        var top = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        top.Children.Add(new TextBlock { Text = name, FontWeight = chosen ? FontWeights.SemiBold : FontWeights.Normal, TextTrimming = TextTrimming.CharacterEllipsis });
-        if (state != null)
-            top.Children.Add(new TextBlock { Text = state, FontSize = 12, Opacity = 0.65, VerticalAlignment = VerticalAlignment.Center });
-        text.Children.Add(top);
-        if (!string.IsNullOrEmpty(used))
-        {
-            text.Children.Add(new TextBlock { Text = used, FontSize = 12, Opacity = 0.7, TextWrapping = TextWrapping.Wrap });
-            var bar = new ProgressBar { Maximum = 1, Value = fraction, Margin = new Thickness(0, 2, 0, 0) };
-            if (full) bar.Foreground = new SolidColorBrush(Colors.Firebrick);
-            text.Children.Add(bar);
-        }
-        Grid.SetColumn(text, 1);
-        content.Children.Add(text);
-        var b = new Button
-        {
-            Content = content,
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-            HorizontalContentAlignment = HorizontalAlignment.Stretch,
-            Padding = new Thickness(8, 6, 8, 6),
-            Background = chosen ? (Brush)Application.Current.Resources["SubtleFillColorSecondaryBrush"] : new SolidColorBrush(Colors.Transparent),
-            BorderThickness = new Thickness(0),
-        };
-        b.Click += (_, _) => { lib.Place = p; RebuildSidebar(); Search(); };
-        return b;
+        var grid = view == "grid";
+        views.Show(grid);
+        views.SetTile(tileSlider.Value);
+        listButton.IsChecked = !grid;
+        gridButton.IsChecked = grid;
+        tileSlider.Visibility = grid ? Visibility.Visible : Visibility.Collapsed;
+        listHeader.Visibility = grid ? Visibility.Collapsed : Visibility.Visible;
+        if (!save) return;
+        settings.View = grid ? "grid" : "list";
+        settings.Save(dbPath);
     }
 
-    // MARK: kinds
-
-    void RebuildKinds()
+    void AddShortcuts()
     {
-        kindRow.Children.Clear();
-        var kinds = kindGroups.FirstOrDefault(g => g.Id == "kind");
-        if (kinds == null) return;
-        foreach (var o in kinds.Options.Where(o => o.Count > 0 || lib.Kinds.Contains(o.Token)).Take(8))
+        void Key(VirtualKey key, VirtualKeyModifiers mods, Action a)
         {
-            var on = lib.Kinds.Contains(o.Token);
-            var panel = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-            panel.Children.Add(new FontIcon { Glyph = Glyph(o.Token.Replace("kind:", ""), o.Token == "kind:folder"), FontFamily = Icons, FontSize = 14 });
-            var label = (o.Key != null ? Strings.Get("refine." + o.Key) : null) ?? (o.Label.Length > 0 ? o.Label : KindName(o.Token.Replace("kind:", "")));
-            panel.Children.Add(new TextBlock { Text = label });
-            panel.Children.Add(new TextBlock { Text = o.Count.ToString("N0"), Opacity = 0.7 });
-            var t = new ToggleButton { Content = panel, IsChecked = on, CornerRadius = new CornerRadius(14), Padding = new Thickness(12, 4, 12, 4) };
-            var token = o.Token;
-            t.Click += (_, _) => { lib.ToggleKind(token); Search(); };
-            kindRow.Children.Add(t);
+            var k = new KeyboardAccelerator { Key = key, Modifiers = mods };
+            k.Invoked += (_, e) => { a(); e.Handled = true; };
+            root.KeyboardAccelerators.Add(k);
         }
-        if (lib.Kinds.Count > 0)
-        {
-            var clear = new HyperlinkButton { Content = "Clear filters", VerticalAlignment = VerticalAlignment.Center };
-            clear.Click += (_, _) => { lib.Kinds.Clear(); Search(); };
-            kindRow.Children.Add(clear);
-        }
+        Key(VirtualKey.Number1, VirtualKeyModifiers.Control, () => SetView("list"));
+        Key(VirtualKey.Number2, VirtualKeyModifiers.Control, () => SetView("grid"));
+        Key(VirtualKey.F, VirtualKeyModifiers.Control, () => searchBox.Focus(FocusState.Keyboard));
+        Key(VirtualKey.Z, VirtualKeyModifiers.Control, () => _ = Undo());
+        Key(VirtualKey.A, VirtualKeyModifiers.Control | VirtualKeyModifiers.Menu, () => _ = SelectAll());
+        Key(VirtualKey.Escape, VirtualKeyModifiers.None, () => views.Current.SelectedItems.Clear());
     }
 
     // MARK: engine
 
     async Task StartEngine()
     {
-        ShowBanner("Starting…", "", InfoBarSeverity.Informational);
+        ShowBanner("Starting…", "", InfoBarSeverity.Informational, fade: false);
         try
         {
             var roots = await Task.Run(() => { engine.Start(); return engine.Roots(); });
@@ -375,7 +317,7 @@ public sealed partial class MainWindow : Window
         }
         catch (EngineException e)
         {
-            ShowBanner("Laserdot+ could not start its engine", e.Message, InfoBarSeverity.Error);
+            ShowBanner("Laserdot+ could not start its engine", e.Message, InfoBarSeverity.Error, fade: false);
         }
     }
 
@@ -383,11 +325,9 @@ public sealed partial class MainWindow : Window
     async Task IndexHome()
     {
         var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-        ShowBanner("Reading your files…", "Search works already and gets more complete as it goes.", InfoBarSeverity.Informational);
         try
         {
             await Task.Run(() => engine.Index(home));
-            banner.IsOpen = false;
         }
         catch (EngineException e)
         {
@@ -396,258 +336,195 @@ public sealed partial class MainWindow : Window
         Search();
     }
 
-    async Task ReadThisPC()
-    {
-        var sys = Environment.GetEnvironmentVariable("SystemDrive") ?? "C:";
-        var (text, used) = await Task.Run(() =>
-        {
-            try
-            {
-                var d = new DriveInfo(sys + "\\");
-                var t = (ulong)d.TotalSize;
-                var f = (ulong)d.AvailableFreeSpace;
-                return (Format.Used(t, f), t > 0 ? (double)(t - f) / t : 0);
-            }
-            catch (IOException) { return ("", 0.0); }
-        });
-        thisPCText = text;
-        thisPCUsed = used;
-        RebuildSidebar();
-    }
+    /// Every 3 s: the drives, the indexing, and whether anything changed
+    /// (then search again, at most every 15 s while indexing, as on the Mac).
+    DateTime lastRefresh = DateTime.MinValue;
 
-    /// Every 3 s: the drives, and whether anything changed (then search again).
     void Poll()
     {
         if (!engineReady) return;
         _ = Task.Run(() =>
         {
-            try { return (engine.Status(), engine.Drives()); }
-            catch (EngineException) { return ((Status?)null, (List<Drive>?)null); }
+            Status? st = null;
+            List<Drive>? ds = null;
+            try { st = engine.Status(); } catch (EngineException) { }
+            try { ds = engine.Drives(); } catch (EngineException) { }
+            return (st, ds);
         }).ContinueWith(t =>
         {
             var (st, ds) = t.Result;
             DispatcherQueue.TryEnqueue(() =>
             {
-                if (ds != null)
+                if (ds != null) DrivesChanged(ds);
+                if (st == null) return;
+                ShowProgress(st);
+                if (st.Changes != lastChanges)
                 {
-                    drives = ds;
-                    foreach (var d in ds.Where(d => d.State.State == "unindexed" && !d.ReadOnly && indexingAsked.Add(d.Mount)))
-                    {
-                        var mount = d.Mount;
-                        _ = Task.Run(() => { try { engine.IndexDrive(mount); } catch (EngineException) { } });
-                    }
-                    RebuildSidebar();
-                }
-                if (st != null)
-                {
-                    if (st.Indexing is { } p && p.Total > 0 && !banner.IsOpen)
-                        countText.Text = $"Indexing… {100 * p.Done / Math.Max(p.Total, 1)}%";
-                    if (st.Changes != lastChanges)
+                    var calm = st.Indexing != null && DateTime.UtcNow - lastRefresh < TimeSpan.FromSeconds(15);
+                    if (!calm)
                     {
                         lastChanges = st.Changes;
-                        Search();
+                        lastRefresh = DateTime.UtcNow;
+                        Search(keepSelection: true);
                     }
                 }
             });
         });
     }
 
+    DateTime? indexStart;
+    ulong indexStartDone;
+
+    void ShowProgress(Status st)
+    {
+        if (st.Indexing is not { } p)
+        {
+            progressText.Text = "";
+            indexStart = null;
+            return;
+        }
+        var where = PlaceName(p.Root);
+        if (p.Total == 0)
+        {
+            progressText.Text = F("status.indexing", where);
+            return;
+        }
+        var pct = (int)Math.Min(99, 100 * p.Done / Math.Max(p.Total, 1));
+        var text = F("status.indexingPct", where, pct);
+        indexStart ??= DateTime.UtcNow;
+        if (indexStart == DateTime.UtcNow) indexStartDone = p.Done;
+        var secs = (DateTime.UtcNow - indexStart.Value).TotalSeconds;
+        var done = p.Done - Math.Min(indexStartDone, p.Done);
+        if (secs > 10 && done > 0)
+        {
+            var left = (p.Total - Math.Min(p.Done, p.Total)) * secs / done;
+            text += " · " + F("status.left", Duration(left));
+        }
+        progressText.Text = text;
+    }
+
+    string PlaceName(string root)
+    {
+        var d = drives.FirstOrDefault(d => root.StartsWith(d.Mount, StringComparison.OrdinalIgnoreCase));
+        if (d != null) return d.Name;
+        return Strings.L("place.thisMac");
+    }
+
+    static string Duration(double secs) =>
+        secs < 90 ? $"{Math.Max(1, (int)secs)} s" : secs < 5400 ? $"{(int)Math.Round(secs / 60)} min" : $"{secs / 3600:0.#} h";
+
     /// Searches off the UI thread; an older answer arriving late is dropped.
-    public void Search()
+    public void Search(bool keepSelection = true)
     {
         if (!engineReady) return;
         var gen = ++generation;
         var q = lib.Query();
-        var counts = lib.QueryForKindCounts();
         var (sort, reverse) = (lib.Sort, lib.Reverse);
+        // The chosen files stay chosen when they are still in the results.
+        var keep = Selected().Select(h => h.Path).ToHashSet(StringComparer.OrdinalIgnoreCase);
         _ = Task.Run(() =>
         {
-            try { return (engine.Search(q, sort, reverse, 0, 500), engine.Refine(counts), (string?)null); }
-            catch (EngineException e) { return ((SearchResults?)null, (List<RefineGroup>?)null, e.Message); }
+            try
+            {
+                var r = sort == "opened" ? engine.ByOpened(q, 0, Page, reverse) : engine.Search(q, sort, reverse, 0, Page);
+                return (r, (string?)null);
+            }
+            catch (EngineException e) { return ((SearchResults?)null, e.Message); }
         }).ContinueWith(t =>
         {
-            var (r, groups, error) = t.Result;
+            var (r, error) = t.Result;
             DispatcherQueue.TryEnqueue(() =>
             {
                 if (gen != generation) return;
-                if (r != null) Show(r);
-                if (groups != null) { kindGroups = groups; RebuildKinds(); }
-                if (error != null) countText.Text = error;
+                problem = error;
+                if (r != null) Show(r, q, sort, reverse, keep);
+                else ShowEmptyHelp(q, error);
+                LoadChoices(q, gen);
                 SearchDone?.Invoke();
             });
         });
     }
 
+    const int Page = 500;
     public event Action? SearchDone;
 
-    void Show(SearchResults r)
+    void Show(SearchResults r, string q, string sort, bool reverse, HashSet<string> keep)
     {
-        var keep = Selected().Select(h => h.Path).ToHashSet();
-        hits = r.Hits;
-        total = r.Total;
-        var rows = hits.Select(h => (object)Row(h, h.Name, h.IsDir ? "" : Format.Size(h.Size), Format.Date(h.Modified), Format.Where(h.Path))).ToList();
-        list.ItemsSource = rows;
-        for (var i = 0; i < hits.Count; i++)
-            if (keep.Contains(hits[i].Path)) list.SelectedItems.Add(rows[i]);
+        var items = new HitCollection { Total = r.Total };
+        foreach (var h in r.Hits) items.Add(h);
+        items.More = offset => Task.Run(() =>
+        {
+            try
+            {
+                var page = sort == "opened" ? engine.ByOpened(q, offset, Page, reverse) : engine.Search(q, sort, reverse, offset, Page);
+                return page.Hits;
+            }
+            catch (EngineException) { return new List<Hit>(); }
+        });
+        results = items;
+        views.SetItems(items);
+        foreach (var h in items)
+            if (keep.Contains(h.Path)) views.Current.SelectedItems.Add(h);
         ulong bytes = 0;
-        foreach (var h in hits) bytes += h.Size;
-        countText.Text = (total == 1 ? "1 item" : $"{total:N0} items") + "   " + Format.Size(bytes);
+        foreach (var h in r.Hits) bytes += h.Size;
+        countText.Text = CountText(r.Total) + (r.Total > 0 ? "   " + Format.Size(bytes) + (r.Total > (ulong)r.Hits.Count ? "+" : "") : "");
+        selectAllButton.Visibility = r.Total > 1 ? Visibility.Visible : Visibility.Collapsed;
+        if (r.Total == 0) ShowEmptyHelp(q, null);
+        else emptyHelp.Visibility = Visibility.Collapsed;
+        if (r.Warnings.FirstOrDefault() is { } w) ShowBanner(w.Message, w.Suggestion ?? "", InfoBarSeverity.Informational);
+        UpdateSelectionText();
     }
 
-    // MARK: selection and actions
+    static string CountText(ulong n) => Strings.Count((long)n, "item");
 
-    public IEnumerable<Hit> Selected() => list.SelectedItems.OfType<Grid>().Select(g => g.Tag).OfType<Hit>();
+    // MARK: selection
 
-    public void SelectFirst() { if (list.Items.Count > 0) list.SelectedIndex = 0; }
+    public IEnumerable<Hit> Selected() => views.Current.SelectedItems.OfType<Hit>();
 
-    public IReadOnlyList<Hit> Hits => hits;
+    public void SelectFirst() { if (results.Count > 0) views.Current.SelectedIndex = 0; }
+
+    public IReadOnlyList<Hit> Hits => results;
 
     void SelectionChanged()
     {
-        var chosen = Selected().ToList();
-        pathText.Text = chosen.Count == 1 ? chosen[0].Path : "";
-        ShowDetails(chosen.Count == 1 ? chosen[0] : null, chosen.Count);
+        UpdateSelectionText();
+        var chosen = Selected().Take(2).ToList();
+        ShowDetails(chosen.Count == 1 ? chosen[0] : null, views.Current.SelectedItems.Count);
     }
 
-    void ListKeyDown(object sender, KeyRoutedEventArgs e)
+    void UpdateSelectionText()
     {
-        if (e.Key == VirtualKey.Enter) { OpenSelected(); e.Handled = true; }
-        else if (e.Key == VirtualKey.Delete) { RecycleSelected(); e.Handled = true; }
-    }
-
-    void OpenSelected()
-    {
-        foreach (var h in Selected().Take(10)) Shell.Open(h.Path);
-    }
-
-    void RecycleSelected()
-    {
-        var paths = Selected().Select(h => h.Path).ToList();
-        if (paths.Count == 0) return;
-        _ = Task.Run(() => Shell.Recycle(paths)).ContinueWith(t => DispatcherQueue.TryEnqueue(() =>
+        var n = views.Current.SelectedItems.Count;
+        if (n == 1 && Selected().FirstOrDefault() is { } h) pathText.Text = h.Path;
+        else if (n > 1)
         {
-            ShowBanner(t.Result ? (paths.Count == 1 ? "Moved to the Recycle Bin" : $"Moved {paths.Count} files to the Recycle Bin") : "Some files could not be moved",
-                t.Result ? "Restore them from the Recycle Bin if you change your mind." : "", t.Result ? InfoBarSeverity.Success : InfoBarSeverity.Warning);
-            Search();
-        }));
+            ulong bytes = 0;
+            foreach (var x in Selected()) bytes += x.Size;
+            pathText.Text = $"{n:N0} chosen · {Format.Size(bytes)}";
+        }
+        else pathText.Text = "";
     }
 
-    void ShowBanner(string title, string message, InfoBarSeverity severity)
+    void ShowBanner(string title, string message, InfoBarSeverity severity, bool fade = true, (string Label, Action Do)? action = null)
     {
         banner.Title = title;
         banner.Message = message;
         banner.Severity = severity;
+        if (action is { } a)
+        {
+            var b = new Button { Content = a.Label };
+            b.Click += (_, _) => { banner.IsOpen = false; a.Do(); };
+            banner.ActionButton = b;
+        }
+        else banner.ActionButton = null;
         banner.IsOpen = true;
-    }
-
-    // MARK: details
-
-    int detailsGen;
-
-    void ShowDetails(Hit? h, int count = 0)
-    {
-        var gen = ++detailsGen;
-        details.Children.Clear();
-        preview.Source = null;
-        if (h == null)
-        {
-            details.Children.Add(new TextBlock
-            {
-                Text = count > 1 ? $"{count} files chosen" : "Choose a file to see what it is.",
-                Opacity = 0.7, TextWrapping = TextWrapping.Wrap,
-            });
-            return;
-        }
-        if (h.Kind == "image" && h.Size < 200_000_000) { details.Children.Add(preview); _ = LoadPreview(h, gen); }
-        details.Children.Add(new TextBlock { Text = h.Name, FontSize = 18, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap });
-        details.Children.Add(new TextBlock { Text = (h.IsDir ? "Folder" : KindName(h.Kind)) + (h.IsDir ? "" : " · " + Format.Size(h.Size)), Opacity = 0.7 });
-        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        var open = new Button { Content = "Open" };
-        open.Click += (_, _) => Shell.Open(h.Path);
-        var show = new Button { Content = "Show in File Explorer" };
-        show.Click += (_, _) => Shell.ShowInExplorer(h.Path);
-        buttons.Children.Add(open);
-        buttons.Children.Add(show);
-        details.Children.Add(buttons);
-        AddSection("Dates", new[] { ("Modified", Format.Date(h.Modified)), ("Created", Format.Date(h.Created)) });
-        _ = Task.Run(() => { try { return engine.Details(h.Path); } catch (EngineException) { return null; } })
-            .ContinueWith(t => DispatcherQueue.TryEnqueue(() =>
-            {
-                if (gen != detailsGen || t.Result == null) return;
-                // As on the Mac: the engine's dates are shown once (ours, above).
-                foreach (var s in t.Result.Sections.Where(s => s.Id != "dates"))
-                    AddSection(SectionTitle(s.Id), s.Rows.Select(r => (KeyName(r.Key), r.Value == "yes" ? Strings.Get("details.yes") ?? "Yes" : r.Value)));
-                AddSection("Where", new[] { ("Full path", h.Path) });
-            }));
-    }
-
-    void AddSection(string title, IEnumerable<(string Key, string Value)> rows)
-    {
-        var list = rows.Where(r => !string.IsNullOrEmpty(r.Value)).ToList();
-        if (list.Count == 0) return;
-        details.Children.Add(new TextBlock { Text = title, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 10, 0, 0) });
-        foreach (var (k, v) in list)
-        {
-            var g = new Grid { ColumnSpacing = 10 };
-            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(110) });
-            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            g.Children.Add(new TextBlock { Text = k, Opacity = 0.65, TextWrapping = TextWrapping.Wrap });
-            var val = new TextBlock { Text = v, TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true };
-            Grid.SetColumn(val, 1);
-            g.Children.Add(val);
-            details.Children.Add(g);
-        }
-    }
-
-    static string KindName(string k) => k switch
-    {
-        "video" => "Video", "image" => "Picture", "audio" => "Music", "document" => "Document",
-        "archive" => "Archive", "folder" => "Folder", _ => "File",
-    };
-
-    /// The engine's part titles, as the Mac app words them ("file" is the
-    /// format: the file itself is described above).
-    static string SectionTitle(string id)
-    {
-        var t = Strings.Get("details.section." + id) ?? (id.Length == 0 ? id : char.ToUpperInvariant(id[0]) + id[1..]);
-        return t == (Strings.Get("details.fold.file") ?? "File") ? Strings.Get("details.fold.format") ?? "Format" : t;
-    }
-
-    static string KeyName(string k)
-    {
-        if (Strings.Get("details.key." + k) is { } s) return s;
-        var last = k[(k.LastIndexOf('.') + 1)..].Replace('_', ' ');
-        return last.Length == 0 ? k : char.ToUpperInvariant(last[0]) + last[1..];
-    }
-
-    /// A picture, decoded by the app at the panel's size, off the UI thread,
-    /// in memory only (Windows' thumbnail cache would keep a copy on this PC).
-    async Task LoadPreview(Hit h, int gen)
-    {
-        try
-        {
-            var bytes = await Task.Run(() =>
-            {
-                using var f = new FileStream(h.Path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-                using var m = new MemoryStream();
-                f.CopyTo(m);
-                return m.ToArray();
-            });
-            if (gen != detailsGen) return;
-            using var stream = new Windows.Storage.Streams.InMemoryRandomAccessStream();
-            await stream.WriteAsync(System.Runtime.InteropServices.WindowsRuntime.WindowsRuntimeBufferExtensions.AsBuffer(bytes));
-            stream.Seek(0);
-            var bmp = new BitmapImage { DecodePixelWidth = 600 };
-            await bmp.SetSourceAsync(stream);
-            if (gen == detailsGen) preview.Source = bmp;
-        }
-        catch (Exception)
-        {
-            if (gen == detailsGen) details.Children.Remove(preview);
-        }
+        bannerFade.Stop();
+        if (fade) bannerFade.Start();
     }
 
     public UIElement RootElement => root;
     public Engine EngineForTest => engine;
     public Library LibraryForTest => lib;
+    public FileViews ViewsForTest => views;
+    public void SetViewForTest(string v) => SetView(v, save: false);
 }

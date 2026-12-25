@@ -131,6 +131,10 @@ jobs:
             echo "network code in the Windows app"; exit 1
           fi
           grep -rn 'AddressFamily\.' windows --include=*.cs | grep -v 'AddressFamily\.Unix' && { echo "a socket that is not a Unix socket"; exit 1; } || true
+          # Windows' thumbnail cache would keep a copy of a drive's pictures on this PC.
+          if grep -rnE 'StorageItemThumbnail|ThumbnailMode|GetScaledImageAsThumbnailAsync|IShellItemImageFactory|IThumbnailCache' windows --include=*.cs; then
+            echo "the shell's thumbnails (cached by Windows) in the Windows app"; exit 1
+          fi
       - name: the window's words are the Mac app's (Strings.generated.cs is current)
         run: |
           python windows/gen-strings.py
@@ -159,9 +163,11 @@ jobs:
           netsh advfirewall firewall add rule name=LaserdotPlus-ci-no-network dir=out action=block program="$(cygpath -w "$PWD/out/app/laserdotd.exe")" enable=yes
           # Its own index and an empty drives folder: on the owner's PC the
           # self-test must never see a real drive or this PC's files.
-          work="$RUNNER_TEMP/selftest"; rm -rf "$work"; mkdir -p "$work/files/Photos" "$work/out" "$work/volumes"
+          work="$RUNNER_TEMP/selftest"; rm -rf "$work"; mkdir -p "$work/files/Photos" "$work/files/Videos" "$work/files/Music" "$work/out" "$work/volumes"
           printf '%%PDF-1.4\n' > "$work/files/invoice march.pdf"
           cp internal/media/testdata/base.jpg "$work/files/Photos/beach trip.jpg"
+          cp internal/media/testdata/h264_4k.mp4 "$work/files/Videos/holiday.mp4"
+          cp internal/media/testdata/song.mp3 "$work/files/Music/song.mp3"
           before=$(ls -la "$LOCALAPPDATA/laserdotplus" 2>/dev/null || true)
           export LASERDOT_SELFTEST="$(cygpath -w "$work/out")" LASERDOT_SELFTEST_FOLDER="$(cygpath -w "$work/files")" LASERDOT_DB="$(cygpath -w "$work/data/index.db")" LASERDOT_VOLUMES="$(cygpath -w "$work/volumes")"
           ls out/app | grep -iE "laserdot|\.exe$|bootstrap|WindowsAppRuntime" || true

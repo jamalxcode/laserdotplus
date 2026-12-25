@@ -1,19 +1,26 @@
 using System.Text.Json;
 using LaserdotKit;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
 using Windows.Graphics.Imaging;
 
 namespace LaserdotPlus;
 
-/// The self-test (LASERDOT_SELFTEST=<out dir>, LASERDOT_SELFTEST_FOLDER=<files>):
-/// drives the real window — indexes the folder, types a search, picks a kind,
-/// chooses a file — takes screenshots and writes report.json, then quits.
-/// CI judges the report and prints the screenshots in its log.
+/// The self-test (LASERDOT_SELFTEST=<out dir>, LASERDOT_SELFTEST_FOLDER=<files>,
+/// its own LASERDOT_DB and an empty LASERDOT_VOLUMES): drives the real
+/// window — indexes the folder, searches, chooses, switches views, asks for
+/// suggestions and help — takes screenshots and writes report.json, then
+/// quits. CI judges the report (windows/check-selftest.py) and prints the
+/// screenshots only when nothing outside the test folder was shown.
 sealed class SelfTest
 {
     readonly MainWindow w;
     readonly string outDir;
     readonly Dictionary<string, object?> report = new();
+    int outside;
+    string root = "";
 
     public SelfTest(MainWindow window, string outDir)
     {
@@ -22,57 +29,95 @@ sealed class SelfTest
         Directory.CreateDirectory(outDir);
     }
 
-    int outside;
-
     /// The results' names — only those inside the test folder. A result from
     /// anywhere else is counted, never named (the report is printed in CI).
-    List<string> Names(string folder)
+    List<string> Names() => Names(w.Hits);
+
+    List<string> Names(IEnumerable<Hit> hits)
     {
-        var root = Path.GetFullPath(folder).TrimEnd('\\') + "\\";
-        var inside = w.Hits.Where(h => h.Path.StartsWith(root, StringComparison.OrdinalIgnoreCase)).ToList();
-        outside += w.Hits.Count - inside.Count;
-        return inside.Select(h => h.Name).ToList();
+        var all = hits.ToList();
+        var inside = all.Where(h => h.Path.StartsWith(root, StringComparison.OrdinalIgnoreCase)).ToList();
+        outside += all.Count - inside.Count;
+        return inside.Select(h => h.Name).OrderBy(n => n, StringComparer.Ordinal).ToList();
     }
 
-    Task Searched()
+    static Task Wait(Action<Action> subscribe, Action<Action> unsubscribe, Action start, int ms = 10_000)
     {
         var done = new TaskCompletionSource();
-        void Once() { w.SearchDone -= Once; done.TrySetResult(); }
-        w.SearchDone += Once;
-        w.Search();
-        return Task.WhenAny(done.Task, Task.Delay(10_000));
+        void Once() { unsubscribe(Once); done.TrySetResult(); }
+        subscribe(Once);
+        start();
+        return Task.WhenAny(done.Task, Task.Delay(ms));
     }
+
+    Task Searched() => Wait(a => w.SearchDone += a, a => w.SearchDone -= a, () => w.Search(keepSelection: false));
+
+    async Task Settle(int ms = 700) => await Task.Delay(ms);
 
     public async Task Run()
     {
         try
         {
             var folder = Environment.GetEnvironmentVariable("LASERDOT_SELFTEST_FOLDER") ?? throw new InvalidOperationException("LASERDOT_SELFTEST_FOLDER is not set");
+            root = Path.GetFullPath(folder).TrimEnd('\\') + "\\";
             var engine = w.EngineForTest;
             var st = await Task.Run(engine.Status);
             report["network_denied"] = st.NetworkDenied;
             report["protocol"] = st.Protocol;
             await Task.Run(() => engine.Index(folder));
-            await Searched();
-            await Task.Delay(800);
-            report["all_count"] = w.Hits.Count;
-            report["all_names"] = Names(folder);
-            report["list_width"] = Math.Round(w.ListWidth);
-            await Shot("all");
+            // The media details are read after the walk: wait for them.
+            await Task.Delay(1500);
 
+            // Everything, as a list.
+            await Searched();
+            await Settle(1200);
+            report["all_names"] = Names();
+            report["list_width"] = Math.Round(w.ListWidth);
+            report["menus"] = w.MenuTitles();
+            await Shot("list");
+
+            // Typing: suggestions with counts.
+            report["suggestions"] = await w.SuggestForTest("inv");
             w.LibraryForTest.Text = "invoice";
             await Searched();
-            report["search_invoice"] = Names(folder);
+            report["search_invoice"] = Names();
 
+            // Nothing found: what to leave out.
+            w.LibraryForTest.Text = "invoice zzqqxx";
+            await Searched();
+            await Settle(1500);
+            report["relax_links"] = w.EmptyHelpLinks();
+            await Shot("nothing");
+
+            // A kind: only the picture; the grid shows its picture.
             w.LibraryForTest.Text = "";
             w.LibraryForTest.ToggleKind("kind:image");
             await Searched();
-            await Task.Delay(500);
-            report["images"] = Names(folder);
-            w.SelectFirst();
-            await Task.Delay(1500);
-            await Shot("images");
+            await Settle();
+            report["images"] = Names();
+            w.SetViewForTest("grid");
+            w.LibraryForTest.Filters.Clear();
+            await Searched();
+            await Settle(3000);
+            report["grid_pictures"] = w.PicturesShown();
+            await Shot("grid");
+            w.SetViewForTest("list");
+
+            // A file chosen: its details, with links.
+            w.LibraryForTest.Text = "";
+            await Searched();
+            await Settle();
+            w.SelectByName("holiday.mp4");
+            await Wait(a => w.DetailsDone += a, a => w.DetailsDone -= a, () => { });
+            await Settle(2500);
             report["texts"] = w.VisibleTexts();
+            report["detail_links"] = w.DetailLinks();
+            await Shot("details");
+
+            // Select All.
+            await w.SelectAll();
+            report["selected_all"] = w.SelectedCount;
+
             report["drives"] = (await Task.Run(engine.Drives)).Count;
             report["outside"] = outside;
             report["ok"] = true;
@@ -80,7 +125,7 @@ sealed class SelfTest
         catch (Exception e)
         {
             report["ok"] = false;
-            report["error"] = e.GetType().Name + ": " + LaserdotKit.Redact.Paths(e.Message);
+            report["error"] = e.GetType().Name + ": " + Redact.Paths(e.Message);
         }
         File.WriteAllText(Path.Combine(outDir, "report.json"), JsonSerializer.Serialize(report, new JsonSerializerOptions { WriteIndented = true }));
         w.Close();
@@ -103,7 +148,59 @@ sealed class SelfTest
         }
         catch (Exception e)
         {
-            report["shot_" + name] = e.Message;
+            report["shot_" + name] = Redact.Paths(e.Message);
         }
+    }
+}
+
+/// What the self-test reads from the window.
+public sealed partial class MainWindow
+{
+    static IEnumerable<DependencyObject> Tree(DependencyObject o)
+    {
+        yield return o;
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(o); i++)
+            foreach (var c in Tree(VisualTreeHelper.GetChild(o, i))) yield return c;
+    }
+
+    static string TextOf(object? content) => content switch
+    {
+        string s => s,
+        TextBlock t => t.Text,
+        Panel p => string.Join(" ", p.Children.OfType<TextBlock>().Select(t => t.Text)),
+        _ => "",
+    };
+
+    /// The words in the kinds, the menus and the details panel.
+    public List<string> VisibleTexts() =>
+        new DependencyObject[] { kindRow, menuRow, details }.SelectMany(Tree).OfType<TextBlock>().Select(t => t.Text).Where(t => t.Length > 0).ToList();
+
+    public List<string> MenuTitles() => menuRow.Children.OfType<DropDownButton>().Select(b => TextOf(b.Content)).ToList();
+
+    public int EmptyHelpLinks() => emptyHelp.Visibility == Visibility.Visible ? emptyHelp.Children.OfType<HyperlinkButton>().Count() : -1;
+
+    public int DetailLinks() => Tree(details).OfType<HyperlinkButton>().Count();
+
+    public int PicturesShown() => Tree(views.Grid).OfType<Image>().Count(i => i.Source != null);
+
+    public int SelectedCount => views.Current.SelectedItems.Count;
+
+    public void SelectByName(string name)
+    {
+        var h = results.FirstOrDefault(x => x.Name == name);
+        if (h == null) return;
+        views.Current.SelectedItems.Clear();
+        views.Current.SelectedItems.Add(h);
+    }
+
+    public async Task<int> SuggestForTest(string text)
+    {
+        SetSearchText(text);
+        LoadSuggestions();
+        for (var i = 0; i < 30 && suggestions.Count == 0; i++) await Task.Delay(100);
+        var n = suggestions.Count;
+        SetSearchText("");
+        searchBox.IsSuggestionListOpen = false;
+        return n;
     }
 }

@@ -1,5 +1,5 @@
 """Writes windows/LaserdotPlus/Strings.generated.cs from the Mac app's English
-strings (details.* and refine.*), so both apps use the same words.
+strings (all of them), so both apps use the same words.
 Run: python3 windows/gen-strings.py   (CI fails when the file is stale)."""
 import json
 import os
@@ -8,11 +8,15 @@ import re
 here = os.path.dirname(os.path.abspath(__file__))
 src = os.path.join(here, "..", "app", "Sources", "LaserdotPlus", "Resources", "en.lproj", "Localizable.strings")
 out = os.path.join(here, "LaserdotPlus", "Strings.generated.cs")
-pat = re.compile(r'^"((?:details|refine)\.[^"]+)"\s*=\s*"((?:[^"\\]|\\.)*)";')
+pat = re.compile(r'^"([^"]+)"\s*=\s*"((?:[^"\\]|\\.)*)";')
 rows = []
+seen = set()
 for line in open(src, encoding="utf-8"):
     m = pat.match(line.strip())
     if m:
+        if m.group(1) in seen:  # a key twice in the file: the first wins
+            continue
+        seen.add(m.group(1))
         value = json.loads('"' + m.group(2) + '"')
         rows.append((m.group(1), value))
 with open(out, "w", encoding="utf-8", newline="\n") as f:

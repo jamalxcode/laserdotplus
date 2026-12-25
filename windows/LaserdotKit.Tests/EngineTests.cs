@@ -91,10 +91,20 @@ public sealed class LibraryTests
         l.ToggleKind("kind:image");
         l.ToggleKind("kind:video");
         Assert.Equal("beach volume:\"cafe\" kind:image OR kind:video", l.Query());
-        Assert.Equal("beach volume:\"cafe\"", l.QueryForKindCounts());
+        Assert.Equal("beach volume:\"cafe\"", l.QueryWithout("kind"));
         l.ToggleKind("kind:image");
         l.Text = "";
         l.Place = new Place.ThisPC();
         Assert.Equal("volume:local kind:video -kind:folder", l.Query());
+        l.Toggle("camera", "camera:\"x100\"");
+        l.GroupOrder = new() { "camera", "kind" };
+        l.Exclude("ext", "ext:png");
+        Assert.Equal("volume:local camera:\"x100\" kind:video -ext:png -kind:folder", l.Query());
+        l.Toggle("ext", "ext:png");
+        Assert.False(l.IsExcluded("ext:png"));
+        Assert.True(l.HasFilters);
+        l.ClearFilters();
+        Assert.False(l.HasFilters);
+        Assert.Equal("-kind:folder", l.Query());
     }
 }
