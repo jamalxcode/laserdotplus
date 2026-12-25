@@ -114,6 +114,32 @@ sealed class SelfTest
             report["detail_links"] = w.DetailLinks();
             await Shot("details");
 
+            // Part 2: a video's frames, a photo's place, a folder, what
+            // several files share.
+            await Settle(2000);
+            report["frames"] = w.FramesShown;
+            report["similar_menu"] = w.VisibleTexts().Contains(Strings.L("action.similar"));
+            report["rename_offered"] = w.RenameOffered != null;
+            w.SelectByName("beach trip.jpg");
+            await Wait(a => w.DetailsDone += a, a => w.DetailsDone -= a, () => { });
+            await Settle(1500);
+            report["map"] = w.MapShown;
+            await Shot("photo");
+            w.SelectByNames("beach trip.jpg", "holiday.mp4", "song.mp3");
+            await Settle(2500);
+            report["common"] = w.CommonShown;
+            await Shot("common");
+            w.TypeForTest("kind:folder");
+            await Searched();
+            await Settle();
+            w.SelectByName("Videos");
+            await Settle(2500);
+            report["folder"] = w.FolderShown;
+            await Shot("folder");
+            w.TypeForTest("");
+            await Searched();
+            await Settle();
+
             // Select All.
             await w.SelectAll();
             report["selected_all"] = w.SelectedCount;
@@ -194,6 +220,12 @@ public sealed partial class MainWindow
     }
 
     public void TypeForTest(string text) => SetSearchText(text);
+
+    public void SelectByNames(params string[] names)
+    {
+        views.Current.SelectedItems.Clear();
+        foreach (var h in results.Where(x => names.Contains(x.Name))) views.Current.SelectedItems.Add(h);
+    }
 
     public async Task<int> SuggestForTest(string text)
     {

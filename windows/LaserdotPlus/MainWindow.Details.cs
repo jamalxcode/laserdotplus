@@ -57,6 +57,7 @@ public sealed partial class MainWindow
                 foreach (var s in t.Result.Sections.Where(s => s.Id != "dates"))
                     AddSection(SectionTitle(s.Id), s.Rows.Select(r => (KeyName(r.Key), r.Value == "yes" ? L("details.yes") : r.Value, r.Filter)));
                 AddSection(L("details.where"), new (string, string, string?)[] { (L("details.fullPath"), h.Path, null) });
+                AddPlace(t.Result, buttons);
                 ShowMore(h, gen);
                 DetailsDone?.Invoke();
             }));

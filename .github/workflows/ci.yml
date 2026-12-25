@@ -166,6 +166,7 @@ jobs:
           work="$RUNNER_TEMP/selftest"; rm -rf "$work"; mkdir -p "$work/files/Photos" "$work/files/Videos" "$work/files/Music" "$work/out" "$work/volumes"
           printf '%%PDF-1.4\n' > "$work/files/invoice march.pdf"
           cp internal/media/testdata/base.jpg "$work/files/Photos/beach trip.jpg"
+          python app/scripts/add-gps.py "$work/files/Photos/beach trip.jpg" 29.3759 47.9774
           cp internal/media/testdata/h264_4k.mp4 "$work/files/Videos/holiday.mp4"
           cp internal/media/testdata/song.mp3 "$work/files/Music/song.mp3"
           before=$(ls -la "$LOCALAPPDATA/laserdotplus" 2>/dev/null || true)

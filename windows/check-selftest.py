@@ -26,9 +26,14 @@ need(texts.count("Dates") <= 1, "the dates are shown once")
 need("holiday.mp4" in texts, "the chosen file's name in the details")
 need((r.get("detail_links") or 0) >= 1, "a detail value links to the files that share it (%s)" % r.get("detail_links"))
 need(r.get("selected_all") == 4, "Select All chose every file (%s)" % r.get("selected_all"))
+need((r.get("frames") or 0) >= 1, "a video shows its frames (%s)" % r.get("frames"))
+need(r.get("similar_menu") is True, "Find Similar is offered for a file")
+need(r.get("map") is True, "a photo with a place shows Map")
+need((r.get("common") if r.get("common") is not None else -1) >= 0, "several files chosen show what they share (%s)" % r.get("common"))
+need(r.get("folder") is True, "a folder shows what it holds")
 need(r.get("outside") == 0, "nothing outside the test folder was shown")
 need(r.get("drives") == 0, "no real drive is seen")
-for s in ("list", "nothing", "grid", "details"):
+for s in ("list", "nothing", "grid", "details", "photo", "common", "folder"):
     need(r.get("shot_" + s) is True, "screenshot " + s)
 for b in bad:
     print("FAIL:", b)

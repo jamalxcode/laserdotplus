@@ -13,7 +13,8 @@ namespace LaserdotPlus;
 /// never deleted. Select All loads the rest of the results first.
 public sealed partial class MainWindow
 {
-    List<string> lastRecycled = new();
+    /// What Ctrl+Z undoes: the last move to the Recycle Bin, or the last rename.
+    Func<Task>? undo;
 
     MenuFlyout FileMenu()
     {
@@ -91,7 +92,7 @@ public sealed partial class MainWindow
         }).ContinueWith(t => DispatcherQueue.TryEnqueue(() =>
         {
             var moved = t.Result;
-            lastRecycled = moved;
+            undo = moved.Count > 0 ? () => Restore(moved) : null;
             var failed = paths.Count - moved.Count;
             var title = failed == 0 ? F("notice.trashed", moved.Count) : F("notice.trashedSome", moved.Count, failed);
             ShowBanner(title, "", failed == 0 ? InfoBarSeverity.Success : InfoBarSeverity.Warning,
@@ -103,12 +104,17 @@ public sealed partial class MainWindow
         }));
     }
 
-    /// Ctrl+Z: puts the last files moved to the Recycle Bin back.
+    /// Ctrl+Z: undoes the last move to the Recycle Bin or rename.
     async Task Undo()
     {
-        var paths = lastRecycled;
-        if (paths.Count == 0) return;
-        lastRecycled = new();
+        var u = undo;
+        undo = null;
+        if (u != null) await u();
+    }
+
+    /// Puts files moved to the Recycle Bin back.
+    async Task Restore(List<string> paths)
+    {
         var n = await RecycleBin.Restore(paths);
         var missing = paths.Count - n;
         ShowBanner(missing == 0 ? F("notice.restored", n) : F("notice.restoredSome", n, missing, L("notice.restore.gone")), "",
