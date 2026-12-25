@@ -2,6 +2,24 @@
 
 What's new in each version, in plain words. A new `## x.y.z` section is released when CI passes on main.
 
+## 0.1.49
+
+**Laserdot+ for Windows** (Windows 10 or 11, 64-bit): the same engine and the same window as on the Mac.
+
+- **Install:** download `LaserdotPlus-Setup.msi` and run it (it is not signed yet: More info → Run anyway). It adds
+  a Start menu entry and two Windows Firewall rules that keep the engine off the internet; the engine will not start
+  without them. Uninstall from Settings ▸ Apps.
+- **Browse:** places and drives on the left, search with suggestions (Tab or → fills one in), the drop-downs and kind
+  buttons, list or grid with pictures, help when nothing is found, Select All, Ctrl+Z.
+- **Details:** a photo's place with a Map ↗ link, a video's frames, what a folder holds, related files, Find Similar
+  by look, place, length…, a clearer name for a file named like IMG_1234, what several chosen files share.
+- **Clean Up:** duplicates (keeps the best copy), junk, big and old files, broken files, odd ones out, unclear names
+  and Compare Places. Files go to the Recycle Bin, never deleted, and Ctrl+Z brings them back.
+- Not yet on Windows: self-update (install a newer version over it), review mode, saved views, drive checksums and
+  range sliders.
+
+The Mac app is unchanged.
+
 ## 0.1.48
 
 - A kind you choose (Images, Videos…) stays in the row as a ticked button, and the drop-downs keep their ticks.
