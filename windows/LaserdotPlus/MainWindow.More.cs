@@ -138,7 +138,9 @@ public sealed partial class MainWindow
         var s = await Task.Run(() => engine.FolderSummary(h.Path));
         if (gen != detailsGen || s == null) return;
         PanelHeading(L("summary.folder.title"));
-        var holds = F("summary.folder.holds", Strings.Count((long)s.Files, "file"), Strings.Count((long)s.Folders, "folder"), Format.Size(s.Bytes));
+        var holds = s.Folders == 0
+            ? F("summary.folder.holdsFiles", Strings.Count((long)s.Files, "file"), Format.Size(s.Bytes))
+            : F("summary.folder.holds", Strings.Count((long)s.Files, "file"), Strings.Count((long)s.Folders, "folder"), Format.Size(s.Bytes));
         details.Children.Add(new TextBlock { Text = holds, TextWrapping = TextWrapping.Wrap });
         if (s.Oldest > 0 && s.Newest > 0)
             details.Children.Add(new TextBlock { Text = F("summary.folder.dates", Format.Date(s.Oldest), Format.Date(s.Newest)), Opacity = 0.7, TextWrapping = TextWrapping.Wrap });

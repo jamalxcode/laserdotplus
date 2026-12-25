@@ -14,6 +14,8 @@ namespace LaserdotPlus;
 static class Pictures
 {
     static readonly SemaphoreSlim slots = new(3);
+    // Windows' video frame reader fails when several run at once: one at a time.
+    static readonly SemaphoreSlim videoSlot = new(1);
     static readonly object gate = new();
     static readonly LinkedList<(string Key, SoftwareBitmap Bitmap, long Bytes)> lru = new();
     static readonly Dictionary<string, LinkedListNode<(string Key, SoftwareBitmap Bitmap, long Bytes)>> byKey = new();
@@ -95,7 +97,11 @@ static class Pictures
         try
         {
             if (kind == "video")
-                stream = await VideoFrame(path, width, at);
+            {
+                await videoSlot.WaitAsync();
+                try { stream = await VideoFrame(path, width, at); }
+                finally { videoSlot.Release(); }
+            }
             else if (Path.GetExtension(path).Equals(".pdf", StringComparison.OrdinalIgnoreCase))
                 stream = await PdfPage(path, width);
             else if (size <= MaxFileBytes)
@@ -144,9 +150,14 @@ static class Pictures
     {
         try
         {
-            var file = await StorageFile.GetFileFromPathAsync(path);
-            var clip = await MediaClip.CreateFromFileAsync(file);
-            return clip.OriginalDuration.TotalSeconds;
+            await videoSlot.WaitAsync();
+            try
+            {
+                var file = await StorageFile.GetFileFromPathAsync(path);
+                var clip = await MediaClip.CreateFromFileAsync(file);
+                return clip.OriginalDuration.TotalSeconds;
+            }
+            finally { videoSlot.Release(); }
         }
         catch (Exception) { return 0; }
     }
