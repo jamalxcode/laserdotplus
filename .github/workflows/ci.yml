@@ -131,6 +131,10 @@ jobs:
             echo "network code in the Windows app"; exit 1
           fi
           grep -rn 'AddressFamily\.' windows --include=*.cs | grep -v 'AddressFamily\.Unix' && { echo "a socket that is not a Unix socket"; exit 1; } || true
+      - name: the window's words are the Mac app's (Strings.generated.cs is current)
+        run: |
+          python windows/gen-strings.py
+          git diff --exit-code windows/LaserdotPlus/Strings.generated.cs
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 8.0.x

@@ -72,6 +72,7 @@ sealed class SelfTest
             w.SelectFirst();
             await Task.Delay(1500);
             await Shot("images");
+            report["texts"] = w.VisibleTexts();
             report["drives"] = (await Task.Run(engine.Drives)).Count;
             report["outside"] = outside;
             report["ok"] = true;

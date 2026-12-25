@@ -112,6 +112,21 @@ public sealed partial class MainWindow : Window
 
     public double ListWidth => list.ActualWidth;
 
+    /// The words on screen in the kind row and the details panel (self-test:
+    /// the kinds are named, the details' labels are words, not keys).
+    public List<string> VisibleTexts()
+    {
+        var all = new List<string>();
+        void Walk(DependencyObject o)
+        {
+            if (o is TextBlock t && !string.IsNullOrEmpty(t.Text)) all.Add(t.Text);
+            for (var i = 0; i < VisualTreeHelper.GetChildrenCount(o); i++) Walk(VisualTreeHelper.GetChild(o, i));
+        }
+        Walk(kindRow);
+        Walk(details);
+        return all;
+    }
+
     void Build()
     {
         root.ColumnDefinitions.Add(sideColumn);
@@ -158,6 +173,9 @@ public sealed partial class MainWindow : Window
         var header = Row(null, "Name", "Size", "Modified", "Where", header: true);
         header.Padding = new Thickness(12, 4, 12, 4);
         files.Children.Add(header);
+        var stretch = new Style(typeof(ListViewItem));
+        stretch.Setters.Add(new Setter(Control.HorizontalContentAlignmentProperty, HorizontalAlignment.Stretch));
+        list.ItemContainerStyle = stretch;
         list.SelectionChanged += (_, _) => SelectionChanged();
         list.DoubleTapped += (_, _) => OpenSelected();
         list.KeyDown += ListKeyDown;
@@ -206,8 +224,9 @@ public sealed partial class MainWindow : Window
     static Grid Row(Hit? h, string name, string size, string modified, string where, bool header = false)
     {
         var g = new Grid { ColumnSpacing = 12, Tag = h };
-        foreach (var w in new[] { 24.0, -1, 90, 140, 240 })
-            g.ColumnDefinitions.Add(new ColumnDefinition { Width = w < 0 ? new GridLength(1, GridUnitType.Star) : new GridLength(w) });
+        // Name and Where share the room (3:2); size and date are fixed.
+        foreach (var w in new[] { 24.0, -3, 80, 120, -2 })
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = w < 0 ? new GridLength(-w, GridUnitType.Star) : new GridLength(w) });
         if (h != null)
             g.Children.Add(new FontIcon { Glyph = Glyph(h.Kind, h.IsDir), FontFamily = Icons, FontSize = 16 });
         var cells = new[] { name, size, modified, where };
@@ -317,7 +336,8 @@ public sealed partial class MainWindow : Window
             var on = lib.Kinds.Contains(o.Token);
             var panel = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
             panel.Children.Add(new FontIcon { Glyph = Glyph(o.Token.Replace("kind:", ""), o.Token == "kind:folder"), FontFamily = Icons, FontSize = 14 });
-            panel.Children.Add(new TextBlock { Text = o.Label });
+            var label = (o.Key != null ? Strings.Get("refine." + o.Key) : null) ?? (o.Label.Length > 0 ? o.Label : KindName(o.Token.Replace("kind:", "")));
+            panel.Children.Add(new TextBlock { Text = label });
             panel.Children.Add(new TextBlock { Text = o.Count.ToString("N0"), Opacity = 0.7 });
             var t = new ToggleButton { Content = panel, IsChecked = on, CornerRadius = new CornerRadius(14), Padding = new Thickness(12, 4, 12, 4) };
             var token = o.Token;
@@ -554,8 +574,9 @@ public sealed partial class MainWindow : Window
             .ContinueWith(t => DispatcherQueue.TryEnqueue(() =>
             {
                 if (gen != detailsGen || t.Result == null) return;
-                foreach (var s in t.Result.Sections)
-                    AddSection(SectionTitle(s.Id), s.Rows.Select(r => (r.Key, r.Value)));
+                // As on the Mac: the engine's dates are shown once (ours, above).
+                foreach (var s in t.Result.Sections.Where(s => s.Id != "dates"))
+                    AddSection(SectionTitle(s.Id), s.Rows.Select(r => (KeyName(r.Key), r.Value == "yes" ? Strings.Get("details.yes") ?? "Yes" : r.Value)));
                 AddSection("Where", new[] { ("Full path", h.Path) });
             }));
     }
@@ -570,7 +591,7 @@ public sealed partial class MainWindow : Window
             var g = new Grid { ColumnSpacing = 10 };
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(110) });
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            g.Children.Add(new TextBlock { Text = KeyName(k), Opacity = 0.65, TextWrapping = TextWrapping.Wrap });
+            g.Children.Add(new TextBlock { Text = k, Opacity = 0.65, TextWrapping = TextWrapping.Wrap });
             var val = new TextBlock { Text = v, TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true };
             Grid.SetColumn(val, 1);
             g.Children.Add(val);
@@ -584,13 +605,20 @@ public sealed partial class MainWindow : Window
         "archive" => "Archive", "folder" => "Folder", _ => "File",
     };
 
-    static string SectionTitle(string id) => id switch
+    /// The engine's part titles, as the Mac app words them ("file" is the
+    /// format: the file itself is described above).
+    static string SectionTitle(string id)
     {
-        "file" => "Format", "video" => "Video", "audio" => "Sound", "image" => "Picture", "photo" => "Photo",
-        "doc" => "Document", "music" => "Music", _ => char.ToUpperInvariant(id[0]) + id[1..],
-    };
+        var t = Strings.Get("details.section." + id) ?? (id.Length == 0 ? id : char.ToUpperInvariant(id[0]) + id[1..]);
+        return t == (Strings.Get("details.fold.file") ?? "File") ? Strings.Get("details.fold.format") ?? "Format" : t;
+    }
 
-    static string KeyName(string k) => k.Length == 0 ? k : char.ToUpperInvariant(k[0]) + k[1..].Replace('_', ' ');
+    static string KeyName(string k)
+    {
+        if (Strings.Get("details.key." + k) is { } s) return s;
+        var last = k[(k.LastIndexOf('.') + 1)..].Replace('_', ' ');
+        return last.Length == 0 ? k : char.ToUpperInvariant(last[0]) + last[1..];
+    }
 
     /// A picture, decoded by the app at the panel's size, off the UI thread,
     /// in memory only (Windows' thumbnail cache would keep a copy on this PC).
