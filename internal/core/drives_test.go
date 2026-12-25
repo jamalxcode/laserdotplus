@@ -37,7 +37,7 @@ type mac struct {
 }
 
 func newMac(t *testing.T) *mac {
-	base, _ := filepath.EvalSymlinks(t.TempDir())
+	base, _ := filepath.EvalSymlinks(patientTempDir(t))
 	vols := filepath.Join(base, "Volumes")
 	os.MkdirAll(vols, 0o755)
 	return &mac{base, vols, macAt(t, base, vols, "data")}
