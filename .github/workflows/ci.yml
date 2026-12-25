@@ -97,12 +97,13 @@ jobs:
   windows:
     needs: tested
     if: needs.tested.outputs.already != 'true'
-    # Which PC: the owner's own Windows PC (repository variable WIN_RUNNER,
-    # ["self-hosted","Windows","laserdot-windows"]) for pushes when set — no
-    # queue; never for pull requests. Otherwise GitHub's windows-latest. The
+    # Which PC: the owner's own Windows PC (label laserdot-windows) for pushes
+    # when the repository variable WIN_RUNNER is set to anything — no queue;
+    # never for pull requests. Otherwise GitHub's windows-latest. (Any value,
+    # not JSON: PowerShell strips the quotes from a JSON value.) The
     # runner runs in the owner's logged-in session (the self-test opens a
     # window) and as administrator (netsh adds the firewall rules).
-    runs-on: ${{ fromJSON((github.event_name == 'push' && vars.WIN_RUNNER) || '"windows-latest"') }}
+    runs-on: ${{ fromJSON((github.event_name == 'push' && vars.WIN_RUNNER != '' && '["self-hosted","Windows","laserdot-windows"]') || '"windows-latest"') }}
     timeout-minutes: 30
     continue-on-error: true
     steps:
