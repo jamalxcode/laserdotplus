@@ -57,6 +57,7 @@ sealed class SelfTest
             await Task.Delay(800);
             report["all_count"] = w.Hits.Count;
             report["all_names"] = Names(folder);
+            report["list_width"] = Math.Round(w.ListWidth);
             await Shot("all");
 
             w.LibraryForTest.Text = "invoice";

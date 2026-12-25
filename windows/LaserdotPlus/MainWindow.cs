@@ -53,7 +53,7 @@ public sealed partial class MainWindow : Window
     {
         Title = "Laserdot+";
         SystemBackdrop = new MicaBackdrop();
-        AppWindow.Resize(new Windows.Graphics.SizeInt32(1360, 860));
+        FitToScreen(1360, 860);
         var testDir = Environment.GetEnvironmentVariable("LASERDOT_SELFTEST");
         var db = Environment.GetEnvironmentVariable("LASERDOT_DB");
         string? volumes = null;
@@ -81,11 +81,43 @@ public sealed partial class MainWindow : Window
 
     // MARK: layout
 
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    static extern uint GetDpiForWindow(IntPtr hwnd);
+
+    /// Resize takes screen pixels: the size in points is scaled by the
+    /// display's scale (200% on most laptops), then kept inside the screen.
+    void FitToScreen(double width, double height)
+    {
+        var dpi = GetDpiForWindow(WinRT.Interop.WindowNative.GetWindowHandle(this));
+        var scale = dpi > 0 ? dpi / 96.0 : 1.0;
+        var area = Microsoft.UI.Windowing.DisplayArea.GetFromWindowId(AppWindow.Id, Microsoft.UI.Windowing.DisplayAreaFallback.Nearest).WorkArea;
+        var w = (int)Math.Min(width * scale, area.Width * 0.95);
+        var h = (int)Math.Min(height * scale, area.Height * 0.95);
+        AppWindow.MoveAndResize(new Windows.Graphics.RectInt32(area.X + (area.Width - w) / 2, area.Y + (area.Height - h) / 2, w, h));
+    }
+
+    readonly ColumnDefinition sideColumn = new() { Width = new GridLength(270) };
+    readonly ColumnDefinition detailsColumn = new() { Width = new GridLength(340) };
+    ScrollViewer? detailsPanel;
+
+    /// The files always keep room: on a narrow window the details panel goes
+    /// first, then the sidebar narrows.
+    void Adapt(double width)
+    {
+        var showDetails = width >= 1000;
+        detailsColumn.Width = new GridLength(showDetails ? 340 : 0);
+        if (detailsPanel != null) detailsPanel.Visibility = showDetails ? Visibility.Visible : Visibility.Collapsed;
+        sideColumn.Width = new GridLength(width >= 760 ? 270 : 200);
+    }
+
+    public double ListWidth => list.ActualWidth;
+
     void Build()
     {
-        root.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(270) });
-        root.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        root.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(340) });
+        root.ColumnDefinitions.Add(sideColumn);
+        root.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MinWidth = 360 });
+        root.ColumnDefinitions.Add(detailsColumn);
+        root.SizeChanged += (_, e) => Adapt(e.NewSize.Width);
         root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
         root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(40) });
 
@@ -138,6 +170,7 @@ public sealed partial class MainWindow : Window
         root.Children.Add(middle);
 
         var panel = new ScrollViewer { Content = details, Background = (Brush)Application.Current.Resources["LayerFillColorDefaultBrush"] };
+        detailsPanel = panel;
         Grid.SetColumn(panel, 2);
         Grid.SetRowSpan(panel, 1);
         root.Children.Add(panel);
