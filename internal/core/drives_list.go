@@ -70,7 +70,7 @@ func (ld *Laserdot) Drives() []DriveInfo {
 	ld.mountedMu.Lock()
 	ld.mounted = seen
 	ld.mountedMu.Unlock()
-	for _, m := range scan.NotAnswering() {
+	for _, m := range notAnswering(vc) {
 		if !slices.ContainsFunc(out, func(d DriveInfo) bool { return d.Mount == m }) {
 			out = append(out, DriveInfo{Name: strings.TrimRight(m, `:\/`), Mount: m, FSType: "unknown",
 				State: DriveState{State: DriveNotAnswering}})
@@ -150,4 +150,13 @@ func (ld *Laserdot) driveInfoFrom(v scan.Volume, f foundIndex) DriveInfo {
 		}
 	}
 	return info
+}
+
+// notAnswering: the drive letters that are there but stuck — only when the
+// drives are the drive letters (Windows), not a folder of drives.
+func notAnswering(vc VolumeConfig) []string {
+	if vc.Dir != "" {
+		return nil
+	}
+	return scan.NotAnswering()
 }

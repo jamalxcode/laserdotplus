@@ -53,6 +53,14 @@ func TestADriveThatHangsDoesNotHoldUpTheList(t *testing.T) {
 	if d := time.Since(start); d > time.Second {
 		t.Fatalf("the list waited %v", d)
 	}
+	// Known to be stuck: the next list does not wait for it again.
+	again := time.Now()
+	if _, err := volumeAtWithin(root, 50*time.Millisecond); err != errDriveNotAnswering {
+		t.Fatalf("still stuck: %v", err)
+	}
+	if d := time.Since(again); d > 20*time.Millisecond {
+		t.Fatalf("a drive known to be stuck was waited for again (%v)", d)
+	}
 	if n := asked.Load(); n != 1 {
 		t.Fatalf("a hanging drive was asked %d times, want once", n)
 	}

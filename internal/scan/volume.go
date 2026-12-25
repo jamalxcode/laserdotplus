@@ -243,7 +243,13 @@ func volumeAtWithin(root string, wait time.Duration) (Volume, error) {
 			close(p.done)
 		}()
 	}
+	stuck := ok && time.Since(p.since) >= wait
 	probesMu.Unlock()
+	if stuck {
+		// Already known not to answer: no second wait (every index and
+		// every drive list would pay it again).
+		wait = 0
+	}
 	t := time.NewTimer(wait)
 	defer t.Stop()
 	select {
