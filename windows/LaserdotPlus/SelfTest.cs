@@ -77,20 +77,20 @@ sealed class SelfTest
             await Shot("list");
 
             // Typing: suggestions with counts.
-            report["suggestions"] = await w.SuggestForTest("inv");
-            w.LibraryForTest.Text = "invoice";
+            report["suggestions"] = await w.SuggestForTest("kind:vi");
+            w.TypeForTest("invoice");
             await Searched();
             report["search_invoice"] = Names();
 
             // Nothing found: what to leave out.
-            w.LibraryForTest.Text = "invoice zzqqxx";
+            w.TypeForTest("invoice zzqqxx");
             await Searched();
             await Settle(1500);
             report["relax_links"] = w.EmptyHelpLinks();
             await Shot("nothing");
 
             // A kind: only the picture; the grid shows its picture.
-            w.LibraryForTest.Text = "";
+            w.TypeForTest("");
             w.LibraryForTest.ToggleKind("kind:image");
             await Searched();
             await Settle();
@@ -104,7 +104,7 @@ sealed class SelfTest
             w.SetViewForTest("list");
 
             // A file chosen: its details, with links.
-            w.LibraryForTest.Text = "";
+            w.TypeForTest("");
             await Searched();
             await Settle();
             w.SelectByName("holiday.mp4");
@@ -192,6 +192,8 @@ public sealed partial class MainWindow
         views.Current.SelectedItems.Clear();
         views.Current.SelectedItems.Add(h);
     }
+
+    public void TypeForTest(string text) => SetSearchText(text);
 
     public async Task<int> SuggestForTest(string text)
     {

@@ -22,11 +22,13 @@ public sealed partial class MainWindow
     {
         searchBox.TextChanged += (_, e) =>
         {
-            if (settingText) return;
+            // Only typing changes the search: the app's own changes (a
+            // suggestion, a detail link) have set it already.
+            if (settingText || e.Reason != AutoSuggestionBoxTextChangeReason.UserInput) return;
             lib.Text = searchBox.Text;
             typing.Stop();
             typing.Start();
-            if (e.Reason == AutoSuggestionBoxTextChangeReason.UserInput) LoadSuggestions();
+            LoadSuggestions();
         };
         searchBox.SuggestionChosen += (_, e) =>
         {

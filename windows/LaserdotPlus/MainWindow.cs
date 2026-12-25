@@ -42,7 +42,7 @@ public sealed partial class MainWindow : Window
     readonly StackPanel kindRow = new() { Orientation = Orientation.Horizontal, Spacing = 8 };
     readonly StackPanel bands = new() { Spacing = 6 };
     readonly StackPanel pills = new() { Orientation = Orientation.Horizontal, Spacing = 6 };
-    readonly ComboBox sortBox = new() { MinWidth = 170 };
+    readonly ComboBox sortBox = new() { MinWidth = 150 };
     readonly ToggleButton listButton = new() { Content = new FontIcon { Glyph = "\uE8FD", FontSize = 16 } };
     readonly ToggleButton gridButton = new() { Content = new FontIcon { Glyph = "\uF0E2", FontSize = 16 } };
     readonly Slider tileSlider = new() { Minimum = 90, Maximum = 320, Width = 120, VerticalAlignment = VerticalAlignment.Center };
@@ -114,18 +114,18 @@ public sealed partial class MainWindow : Window
         AppWindow.MoveAndResize(new Windows.Graphics.RectInt32(area.X + (area.Width - w) / 2, area.Y + (area.Height - h) / 2, w, h));
     }
 
-    readonly ColumnDefinition sideColumn = new() { Width = new GridLength(260) };
-    readonly ColumnDefinition detailsColumn = new() { Width = new GridLength(360) };
+    readonly ColumnDefinition sideColumn = new() { Width = new GridLength(230) };
+    readonly ColumnDefinition detailsColumn = new() { Width = new GridLength(320) };
     ScrollViewer? detailsPanel;
 
     /// The files always keep room: on a narrow window the details panel goes
     /// first, then the sidebar narrows.
     void Adapt(double width)
     {
-        var showDetails = width >= 1000;
-        detailsColumn.Width = new GridLength(showDetails ? 360 : 0);
+        var showDetails = width >= 980;
+        detailsColumn.Width = new GridLength(showDetails ? 320 : 0);
         if (detailsPanel != null) detailsPanel.Visibility = showDetails ? Visibility.Visible : Visibility.Collapsed;
-        sideColumn.Width = new GridLength(width >= 760 ? 260 : 200);
+        sideColumn.Width = new GridLength(width >= 760 ? 230 : 190);
     }
 
     public double ListWidth => views.Current.ActualWidth;
@@ -156,7 +156,7 @@ public sealed partial class MainWindow : Window
         middle.Children.Add(At(banner, 0));
 
         var searchRow = new Grid { ColumnSpacing = 8 };
-        foreach (var star in new[] { true, false, false, false, false, false })
+        foreach (var star in new[] { true, false })
             searchRow.ColumnDefinitions.Add(new ColumnDefinition { Width = star ? new GridLength(1, GridUnitType.Star) : GridLength.Auto });
         BuildSearchBox();
         searchRow.Children.Add(searchBox);
@@ -164,12 +164,13 @@ public sealed partial class MainWindow : Window
         ToolTipService.SetToolTip(gridButton, L("view.grid") + " (Ctrl+2)");
         listButton.Click += (_, _) => SetView("list");
         gridButton.Click += (_, _) => SetView("grid");
-        searchRow.Children.Add(At(listButton, 0, 1));
-        searchRow.Children.Add(At(gridButton, 0, 2));
+        var viewBar = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
+        viewBar.Children.Add(listButton);
+        viewBar.Children.Add(gridButton);
         tileSlider.Value = settings.Tile;
         ToolTipService.SetToolTip(tileSlider, L("view.size"));
         tileSlider.ValueChanged += (_, e) => { views.SetTile(e.NewValue); settings.Tile = e.NewValue; settings.Save(dbPath); };
-        searchRow.Children.Add(At(tileSlider, 0, 3));
+        viewBar.Children.Add(tileSlider);
         foreach (var s in Library.Sorts) sortBox.Items.Add(L("sort.label") + " " + L("sort." + s.Sort));
         sortBox.SelectedIndex = Math.Max(0, Array.FindIndex(Library.Sorts, s => s.Sort == lib.Sort));
         sortBox.SelectionChanged += (_, _) =>
@@ -183,11 +184,16 @@ public sealed partial class MainWindow : Window
             settings.Save(dbPath);
             Search();
         };
-        searchRow.Children.Add(At(sortBox, 0, 4));
-        searchRow.Children.Add(At(ToolsButton(), 0, 5));
+        viewBar.Children.Add(sortBox);
+        searchRow.Children.Add(At(ToolsButton(), 0, 1));
         middle.Children.Add(At(searchRow, 1));
         middle.Children.Add(At(new ScrollViewer { Content = pills, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled }, 2));
-        middle.Children.Add(At(new ScrollViewer { Content = menuRow, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled }, 3));
+        var menuBar = new Grid { ColumnSpacing = 8 };
+        menuBar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        menuBar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        menuBar.Children.Add(new ScrollViewer { Content = menuRow, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled });
+        menuBar.Children.Add(At(viewBar, 0, 1));
+        middle.Children.Add(At(menuBar, 3));
         middle.Children.Add(At(new ScrollViewer { Content = kindRow, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled }, 4));
         middle.Children.Add(At(new ScrollViewer { Content = bands, MaxHeight = 260, VerticalScrollBarVisibility = ScrollBarVisibility.Auto }, 5));
 
