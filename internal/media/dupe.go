@@ -60,7 +60,7 @@ var VideoPositions = [3]float64{0.1, 0.5, 0.9}
 // FullHash gives nothing new).
 func QuickHash(path string, size uint64) ([32]byte, error) {
 	var sum [32]byte
-	f, err := os.Open(path)
+	f, err := OpenRead(path)
 	if err != nil {
 		return sum, err
 	}
@@ -97,7 +97,7 @@ var ErrStopped = errors.New("stopped")
 // a big file on a slow drive takes minutes, and Stop must not wait for it.
 func FullHashStop(path string, stop func() bool) ([32]byte, error) {
 	var sum [32]byte
-	f, err := os.Open(path)
+	f, err := OpenRead(path)
 	if err != nil {
 		return sum, err
 	}
@@ -268,7 +268,7 @@ func ImageGray(path, ext string) (Gray, bool) {
 	if !PortableImage(ext) {
 		return none, false
 	}
-	fh, err := os.Open(path)
+	fh, err := OpenRead(path)
 	if err != nil {
 		return none, false
 	}
@@ -290,7 +290,7 @@ func ImageGray(path, ext string) (Gray, bool) {
 	var ok bool
 	switch ext {
 	case "jpg", "jpeg", "jpe":
-		data, err := os.ReadFile(path)
+		data, err := readAll(path)
 		if err != nil {
 			return none, false
 		}

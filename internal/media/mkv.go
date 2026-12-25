@@ -6,7 +6,6 @@ import (
 	"iter"
 	"math"
 	"math/bits"
-	"os"
 	"slices"
 	"strings"
 )
@@ -35,7 +34,7 @@ const (
 const maxElement = 16 << 20
 
 func parseMatroska(path string) *Record {
-	f, err := os.Open(path)
+	f, err := OpenRead(path)
 	if err != nil {
 		return nil
 	}

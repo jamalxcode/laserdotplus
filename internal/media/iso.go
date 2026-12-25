@@ -5,7 +5,6 @@ import (
 	"io"
 	"iter"
 	"math"
-	"os"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -25,7 +24,7 @@ type fourCC = [4]byte
 func cc(s string) fourCC { return fourCC([]byte(s)) }
 
 func parseISO(path string) *Record {
-	f, err := os.Open(path)
+	f, err := OpenRead(path)
 	if err != nil {
 		return nil
 	}

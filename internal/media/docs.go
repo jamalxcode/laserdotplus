@@ -8,7 +8,6 @@ import (
 	"encoding/json"
 	"encoding/xml"
 	"io"
-	"os"
 	"regexp"
 	"sort"
 	"strconv"
@@ -88,7 +87,7 @@ func dataInfo(path, ext string, size uint64) *DataInfo {
 }
 
 func readHead(path string, n int) ([]byte, error) {
-	f, err := os.Open(path)
+	f, err := OpenRead(path)
 	if err != nil {
 		return nil, err
 	}
@@ -103,7 +102,7 @@ func readHead(path string, n int) ([]byte, error) {
 
 // lineCount: newlines in the whole file (only called up to 8 MB).
 func lineCount(path string) (uint64, bool) {
-	f, err := os.Open(path)
+	f, err := OpenRead(path)
 	if err != nil {
 		return 0, false
 	}
@@ -359,7 +358,7 @@ func orderedKeys(dec *json.Decoder) (map[string]any, []string, bool) {
 func jsonData(path string, size uint64) *DataInfo {
 	var src io.Reader
 	if size <= exactRowLimit {
-		f, err := os.Open(path)
+		f, err := OpenRead(path)
 		if err != nil {
 			return nil
 		}
@@ -455,7 +454,7 @@ func zipPart(z *zip.Reader, name string, limit int64) []byte {
 // officeInfo: the document properties (docProps/core.xml and app.xml) of
 // a Word, Excel or PowerPoint file, and an Excel file's first sheet as data.
 func officeInfo(path string, size uint64, rec *Record) {
-	f, err := os.Open(path)
+	f, err := OpenRead(path)
 	if err != nil {
 		return
 	}
@@ -611,7 +610,7 @@ func xmlText(b []byte) string {
 // Creator, Producer, CreationDate), looked for in the file's last 256 KB
 // and first 64 KB, where writers put it.
 func pdfInfo(path string, size uint64, rec *Record) {
-	f, err := os.Open(path)
+	f, err := OpenRead(path)
 	if err != nil {
 		return
 	}

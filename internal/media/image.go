@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"encoding/binary"
 	"math"
-	"os"
 	"strconv"
 	"strings"
 )
@@ -15,7 +14,7 @@ import (
 const exifWindow = 1 << 20
 
 func parseImage(path, ext string, raw bool) *Record {
-	fh, err := os.Open(path)
+	fh, err := OpenRead(path)
 	if err != nil {
 		return nil
 	}

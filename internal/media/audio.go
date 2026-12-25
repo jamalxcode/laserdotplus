@@ -5,7 +5,6 @@ import (
 	"encoding/binary"
 	"io"
 	"math"
-	"os"
 	"strconv"
 	"strings"
 	"unicode/utf16"
@@ -101,7 +100,7 @@ type audioInfo struct {
 }
 
 func parseAudio(path string) *Record {
-	fh, err := os.Open(path)
+	fh, err := OpenRead(path)
 	if err != nil {
 		return nil
 	}

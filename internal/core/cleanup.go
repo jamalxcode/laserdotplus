@@ -96,12 +96,12 @@ func sameContent(a, b string, size uint64, full bool) (bool, error) {
 		hb, err := media.QuickHash(b, size)
 		return err == nil && ha == hb, err
 	}
-	fa, err := os.Open(a)
+	fa, err := media.OpenRead(a)
 	if err != nil {
 		return false, err
 	}
 	defer fa.Close()
-	fb, err := os.Open(b)
+	fb, err := media.OpenRead(b)
 	if err != nil {
 		return false, err
 	}
