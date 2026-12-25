@@ -146,7 +146,7 @@ jobs:
           # The window's resources (WinUI's styles merged in): an unpackaged app
           # reads resources.pri beside its .exe.
           if [ ! -f out/app/resources.pri ]; then
-            pri=$(find windows/LaserdotPlus/bin/Release -name "LaserdotPlus.pri" -o -name "resources.pri" | head -1)
+            pri=$(find windows/LaserdotPlus/bin/Release windows/LaserdotPlus/obj/Release \( -name "LaserdotPlus.pri" -o -name "resources.pri" \) | head -1)
             [ -n "$pri" ] && cp "$pri" out/app/resources.pri && echo "copied $pri"
           fi
       - name: self-test (the real window)
