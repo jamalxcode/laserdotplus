@@ -31,7 +31,8 @@
   seven Clean Up tabs on the kit's `FindDuplicates`/`DupeProgress`/`CleanupPreview`, `Junk`/`JunkFound`, `Search`,
   `Broken`, `OddOnesOut`, `Details` + `NameSense`, `Compare`; moves go through `MainWindow.MoveToRecycleBin` (500 at a
   time, Ctrl+Z restores). The self-test makes a copy, junk and a broken video in its test folder, finds them, moves
-  the copy to the Recycle Bin and puts it back. The installer is `windows/installer/LaserdotPlus.wxs` (WiX 5, run as a .NET tool in
+  the copy to the Recycle Bin and puts it back. The window's icon is the Mac app's (`windows/make-icon.py` turns `app/Resources/AppIcon.png` into
+  `AppIcon.ico`: the .exe, each window's title bar, the Start menu entry and Settings ▸ Apps). The installer is `windows/installer/LaserdotPlus.wxs` (WiX 5, run as a .NET tool in
   the job's temp folder): the published app folder, a Start menu entry, and `netsh` block rules named
   `LaserdotPlus-engine-no-network` as `internal/sandbox.FirewallRules` adds them. `-d Test` builds the test copy CI
   installs and removes (`laserdotd --check-network` prints "network blocked" and exits, or fails). `release.yml`'s

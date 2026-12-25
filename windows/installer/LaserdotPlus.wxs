@@ -30,6 +30,9 @@
            UpgradeCode="$(var.UpgradeCode)" Scope="perMachine" Compressed="yes">
     <MajorUpgrade AllowSameVersionUpgrades="yes" DowngradeErrorMessage="A newer version of Laserdot+ is already installed." />
     <MediaTemplate EmbedCab="yes" />
+    <!-- The Mac app's icon: Settings ▸ Apps and the Start menu entry. -->
+    <Icon Id="AppIcon.ico" SourceFile="$(var.AppDir)\AppIcon.ico" />
+    <Property Id="ARPPRODUCTICON" Value="AppIcon.ico" />
     <Property Id="ARPNOMODIFY" Value="1" />
     <Property Id="ARPURLINFOABOUT" Value="https://github.com/jamalxcode/laserdotplus" />
 
@@ -42,7 +45,7 @@
     <StandardDirectory Id="ProgramMenuFolder">
       <Component Id="StartMenuEntry">
         <Shortcut Id="AppShortcut" Name="$(var.ProductName)" Description="See what your files are, clear out junk and duplicates"
-                  Target="[INSTALLFOLDER]LaserdotPlus.exe" WorkingDirectory="INSTALLFOLDER" />
+                  Target="[INSTALLFOLDER]LaserdotPlus.exe" WorkingDirectory="INSTALLFOLDER" Icon="AppIcon.ico" />
         <RegistryValue Root="HKLM" Key="Software\LaserdotPlus\$(var.FolderName)" Name="StartMenu" Type="integer" Value="1" KeyPath="yes" />
       </Component>
     </StandardDirectory>

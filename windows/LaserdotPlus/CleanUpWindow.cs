@@ -35,6 +35,7 @@ public sealed partial class CleanUpWindow : Window
         this.main = main;
         engine = main.Engine;
         Title = "Laserdot+ — " + L("cleanup.title");
+        MainWindow.SetAppIcon(this);
         SystemBackdrop = new MicaBackdrop();
         Fit(1000, 760);
         poll = DispatcherQueue.CreateTimer();

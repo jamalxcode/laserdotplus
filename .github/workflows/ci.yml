@@ -238,7 +238,7 @@ jobs:
           try {
             $p = Start-Process msiexec.exe -ArgumentList "/i `"$msi`" /qn /norestart /l*v `"$env:RUNNER_TEMP\install.log`" INSTALLFOLDER=`"$dir`"" -Wait -PassThru
             if ($p.ExitCode -ne 0) { Get-Content "$env:RUNNER_TEMP\install.log" -Tail 80; throw "install failed: $($p.ExitCode)" }
-            foreach ($f in "LaserdotPlus.exe", "laserdotd.exe", "resources.pri") { if (!(Test-Path "$dir$f")) { throw "not installed: $f" } }
+            foreach ($f in "LaserdotPlus.exe", "laserdotd.exe", "resources.pri", "AppIcon.ico") { if (!(Test-Path "$dir$f")) { throw "not installed: $f" } }
             if (!(Test-Path "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\Laserdot+ installer test.lnk")) { throw "no Start menu entry" }
             $r = Rules
             if (($r | Select-String -AllMatches "Direction:").Matches.Count -ne 2) { Write-Output $r; throw "the two firewall rules are missing" }

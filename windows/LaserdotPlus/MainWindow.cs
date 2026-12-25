@@ -62,6 +62,7 @@ public sealed partial class MainWindow : Window
     public MainWindow()
     {
         Title = "Laserdot+";
+        SetAppIcon(this);
         SystemBackdrop = new MicaBackdrop();
         FitToScreen(1440, 900);
         var testDir = Environment.GetEnvironmentVariable("LASERDOT_SELFTEST");
@@ -95,6 +96,13 @@ public sealed partial class MainWindow : Window
         bannerFade.Tick += (_, _) => { if (banner.Severity != InfoBarSeverity.Error) banner.IsOpen = false; };
         Closed += (_, _) => { poll.Stop(); Pictures.Forget(); engine.Dispose(); };
         _ = StartEngine();
+    }
+
+    /// The Mac app's icon in a window's title bar (and the taskbar).
+    internal static void SetAppIcon(Window w)
+    {
+        var ico = Path.Combine(AppContext.BaseDirectory, "AppIcon.ico");
+        if (File.Exists(ico)) w.AppWindow.SetIcon(ico);
     }
 
     // MARK: layout
