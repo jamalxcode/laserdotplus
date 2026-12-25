@@ -123,7 +123,7 @@ jobs:
       # system, readable — never a label, size or file), for a drive that
       # does not show up in the app.
       - name: drive letters (diagnostic)
-        if: runner.environment == 'self-hosted'
+        if: runner.name == 'winpc'
         run: LASERDOT_DRIVE_DIAG=1 go test ./internal/scan ./internal/core -run 'Windows.*Diagnostic' -v -count=1
       - name: the network block (firewall rules), shown in full
         run: go test ./internal/sandbox -run Windows -v -count=1
