@@ -217,7 +217,8 @@ sealed class FileViews
         var bmp = await Pictures.Load(h.Path, h.Kind, h.Size, h.Modified, width, cancel, at);
         if (bmp == null || cancel.IsCancellationRequested || slot.Path != h.Path) return;
         var src = new SoftwareBitmapSource();
-        await src.SetBitmapAsync(SoftwareBitmap.Convert(bmp, BitmapPixelFormat.Bgra8, BitmapAlphaMode.Premultiplied));
+        try { await src.SetBitmapAsync(SoftwareBitmap.Convert(bmp, BitmapPixelFormat.Bgra8, BitmapAlphaMode.Premultiplied)); }
+        catch (Exception e) { Pictures.LastError = $"show: {e.GetType().Name} 0x{e.HResult:X8}"; return; }
         if (cancel.IsCancellationRequested || slot.Path != h.Path) return;
         image.Source = src;
         icon.Visibility = Visibility.Collapsed;

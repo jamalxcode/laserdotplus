@@ -32,7 +32,12 @@ static class Pictures
     static string Key(string path, ulong size, long modified, int width, double at) => $"{path}\n{size}\n{modified}\n{width}\n{at}";
 
     /// The last load's failure, its kind only (no file names): the self-test reports it.
-    internal static string? LastError;
+    internal static string? LastError
+    {
+        get { lock (errors) return string.Join(" | ", errors); }
+        set { if (value != null) lock (errors) errors.Add(value); }
+    }
+    static readonly SortedSet<string> errors = new();
     internal static int Started, Decoded;
 
     public static SoftwareBitmap? Cached(string path, ulong size, long modified, int width, double at = -1)
@@ -66,7 +71,7 @@ static class Pictures
             if (bmp != null) Put(Key(path, size, modified, width, at), bmp);
             return bmp;
         }
-        catch (Exception e) { LastError ??= $"{e.GetType().Name} 0x{e.HResult:X8}"; return null; }
+        catch (Exception e) { LastError = $"{e.GetType().Name} 0x{e.HResult:X8}"; return null; }
         finally { slots.Release(); }
     }
 
@@ -119,7 +124,7 @@ static class Pictures
         }
         catch (Exception e) when (e is not OperationCanceledException)
         {
-            LastError = $"{stage.Value}: {e.GetType().Name} 0x{e.HResult:X8}";
+            LastError = $"{kind} {Path.GetExtension(path).ToLowerInvariant()} {stage.Value}: {e.GetType().Name} 0x{e.HResult:X8}";
             throw;
         }
         finally
