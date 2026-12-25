@@ -228,7 +228,13 @@ jobs:
           if ($code -ne 0 -or ($out -join "`n") -notmatch "network blocked") { throw "the installed engine is not blocked from the network" }
           $p = Start-Process msiexec.exe -ArgumentList "/x `"$msi`" /qn /norestart /l*v `"$env:RUNNER_TEMP\uninstall.log`"" -Wait -PassThru
           if ($p.ExitCode -ne 0) { Get-Content "$env:RUNNER_TEMP\uninstall.log" -Tail 80; throw "uninstall failed: $($p.ExitCode)" }
-          if (Test-Path "${dir}laserdotd.exe") { throw "uninstall left the app" }
+          for ($i = 0; $i -lt 20 -and (Test-Path "${dir}laserdotd.exe"); $i++) { Start-Sleep -Milliseconds 500 }
+          if (Test-Path "${dir}laserdotd.exe") {
+            Get-ChildItem -Recurse $dir | Select-Object -First 20 | ForEach-Object { $_.FullName }
+            Get-Process laserdotd -ErrorAction SilentlyContinue | ForEach-Object { "running: $($_.Id) $($_.Path)" }
+            Select-String -Path "$env:RUNNER_TEMP\uninstall.log" -Pattern "laserdotd|RemoveFiles|in use|Disallowing|Product:|INSTALLFOLDER" | Select-Object -First 40 | ForEach-Object { $_.Line }
+            throw "uninstall left the app"
+          }
           if ((Rules) -match "Direction:") { throw "uninstall left the firewall rules" }
           Remove-Item -Recurse -Force "$env:RUNNER_TEMP\installer-test-data" -ErrorAction SilentlyContinue
           Write-Output "installer: installed, network blocked, uninstalled"
