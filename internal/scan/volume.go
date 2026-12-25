@@ -1,10 +1,13 @@
 package scan
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"sort"
 	"strings"
+	"sync"
+	"time"
 )
 
 // IsNetworkVolume reports whether path is on a network file system (SMB,
@@ -130,13 +133,31 @@ func ListVolumes(dir string, mountsOnly bool) []Volume {
 	}
 	if dir == "" {
 		if roots, ok := driveRoots(); ok { // Windows: the drive letters
-			var out []Volume
+			var asked []string
 			for _, r := range roots {
-				if len(only) > 0 && !only[filepath.Clean(r)] {
-					continue
+				if len(only) == 0 || only[filepath.Clean(r)] {
+					asked = append(asked, r)
 				}
-				if v, err := VolumeAt(r); err == nil {
-					out = append(out, v)
+			}
+			// All at once, each for at most DriveWait: a drive that does not
+			// answer (a card reader's slot, a disk spinning up) is left out
+			// this time instead of holding up every other drive.
+			found := make([]*Volume, len(asked))
+			var wg sync.WaitGroup
+			for i, r := range asked {
+				wg.Add(1)
+				go func() {
+					defer wg.Done()
+					if v, err := volumeAtWithin(r, DriveWait); err == nil {
+						found[i] = &v
+					}
+				}()
+			}
+			wg.Wait()
+			var out []Volume
+			for _, v := range found {
+				if v != nil {
+					out = append(out, *v)
 				}
 			}
 			return out
@@ -172,6 +193,72 @@ func ListVolumes(dir string, mountsOnly bool) []Volume {
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Mount < out[j].Mount })
 	return out
+}
+
+// DriveWait: how long ListVolumes waits for one Windows drive letter.
+var DriveWait = 2 * time.Second
+
+// probes: the drive letters being asked about now. A letter that hangs keeps
+// its one question going in the background; later lists wait on the same
+// answer instead of asking again, so a stuck drive costs one goroutine.
+var (
+	probesMu sync.Mutex
+	probes   = map[string]*probe{}
+	lastGood = map[string]Volume{} // each letter's last answer: a slow drive keeps it
+)
+
+type probe struct {
+	done chan struct{} // closed when v and err are set
+	v    Volume
+	err  error
+}
+
+// volumeAt is VolumeAt (tests stand in a drive that hangs).
+var volumeAt = VolumeAt
+
+// VolumeAtWithin is VolumeAt for at most DriveWait (a drive that hangs is
+// answered from its last answer, or not at all).
+func VolumeAtWithin(mount string) (Volume, error) { return volumeAtWithin(mount, DriveWait) }
+
+// errDriveNotAnswering: the drive did not answer within the wait.
+var errDriveNotAnswering = errors.New("the drive is not answering")
+
+func volumeAtWithin(root string, wait time.Duration) (Volume, error) {
+	probesMu.Lock()
+	p, ok := probes[root]
+	if !ok {
+		p = &probe{done: make(chan struct{})}
+		probes[root] = p
+		go func() {
+			p.v, p.err = volumeAt(root)
+			probesMu.Lock()
+			delete(probes, root)
+			if p.err == nil {
+				lastGood[root] = p.v
+			} else {
+				delete(lastGood, root)
+			}
+			probesMu.Unlock()
+			close(p.done)
+		}()
+	}
+	probesMu.Unlock()
+	t := time.NewTimer(wait)
+	defer t.Stop()
+	select {
+	case <-p.done:
+		return p.v, p.err
+	case <-t.C:
+		// Slow, not gone (a disk spinning up): as it was last time, so an
+		// attached drive is not taken for unplugged.
+		probesMu.Lock()
+		v, ok := lastGood[root]
+		probesMu.Unlock()
+		if ok {
+			return v, nil
+		}
+		return Volume{}, errDriveNotAnswering
+	}
 }
 
 // FreeBytes is the space free for this user on the volume holding path.

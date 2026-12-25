@@ -3,6 +3,7 @@ package scan
 import (
 	"os"
 	"testing"
+	"time"
 
 	"golang.org/x/sys/windows"
 )
@@ -25,27 +26,42 @@ func TestWindowsDriveDiagnostic(t *testing.T) {
 		root := string(rune('A'+i)) + `:\`
 		r, _ := windows.UTF16PtrFromString(root)
 		line := root + " type=" + types[windows.GetDriveType(r)]
-		if _, err := os.Stat(root); err != nil {
-			line += " stat-error=" + err.Error()
-		}
-		if st, err := statFS(root); err != nil {
-			line += " statfs-error=" + err.Error()
-		} else {
-			line += " fs=" + st.fsType
-			if st.readOnly {
-				line += " read-only"
+		// Each question for at most 5 s: a drive that hangs is named.
+		ask := func(what string, f func() string) bool {
+			done := make(chan string, 1)
+			go func() { done <- f() }()
+			select {
+			case s := <-done:
+				line += s
+				return true
+			case <-time.After(5 * time.Second):
+				line += " HANGS-at-" + what
+				return false
 			}
 		}
-		if v, err := VolumeAt(root); err != nil {
-			line += " volume-error=" + err.Error()
-		} else if v.Hidden {
-			line += " hidden"
-		}
+		_ = ask("stat", func() string {
+			if _, err := os.Stat(root); err != nil {
+				return " stat-error=" + err.Error()
+			}
+			return " stat-ok"
+		}) && ask("statfs", func() string {
+			st, err := statFS(root)
+			if err != nil {
+				return " statfs-error=" + err.Error()
+			}
+			if st.readOnly {
+				return " fs=" + st.fsType + " read-only"
+			}
+			return " fs=" + st.fsType
+		})
 		t.Log(line)
 	}
 	roots, ok := driveRoots()
 	t.Logf("driveRoots=%v ok=%v", roots, ok)
-	for _, v := range ListVolumes("", true) {
+	start := time.Now()
+	vols := ListVolumes("", true)
+	t.Logf("ListVolumes took %v", time.Since(start).Round(time.Millisecond))
+	for _, v := range vols {
 		t.Logf("listed %s fs=%s hidden=%v", v.Mount, v.FSType, v.Hidden)
 	}
 }

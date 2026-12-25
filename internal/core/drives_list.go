@@ -33,7 +33,7 @@ func (ld *Laserdot) Drives() []DriveInfo {
 	vols := scan.ListVolumes(vc.Dir, vc.MountsOnly)
 	for m := range attached {
 		if !slices.ContainsFunc(vols, func(v scan.Volume) bool { return v.Mount == m }) {
-			if v, err := scan.VolumeAt(m); err == nil {
+			if v, err := scan.VolumeAtWithin(m); err == nil {
 				vols = append(vols, v)
 			}
 		}
