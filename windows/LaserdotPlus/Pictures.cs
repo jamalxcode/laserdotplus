@@ -66,7 +66,7 @@ static class Pictures
             if (bmp != null) Put(Key(path, size, modified, width, at), bmp);
             return bmp;
         }
-        catch (Exception e) { LastError = $"{e.GetType().Name} 0x{e.HResult:X8}"; return null; }
+        catch (Exception e) { LastError ??= $"{e.GetType().Name} 0x{e.HResult:X8}"; return null; }
         finally { slots.Release(); }
     }
 
@@ -100,8 +100,10 @@ static class Pictures
     static async Task<SoftwareBitmap?> Decode(string path, string kind, ulong size, int width, double at)
     {
         IRandomAccessStream? stream = null;
+        var stage = new System.Runtime.CompilerServices.StrongBox<string>("read");
         try
         {
+            stage.Value = kind == "video" ? "video frame" : "read";
             if (kind == "video")
             {
                 await videoSlot.WaitAsync();
@@ -113,7 +115,12 @@ static class Pictures
             else if (size <= MaxFileBytes)
                 stream = await FileBytes(path);
             if (stream == null) return null;
-            return await Scaled(stream, width);
+            return await Scaled(stream, width, stage);
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            LastError = $"{stage.Value}: {e.GetType().Name} 0x{e.HResult:X8}";
+            throw;
         }
         finally
         {
@@ -180,8 +187,9 @@ static class Pictures
         return mem;
     }
 
-    static async Task<SoftwareBitmap> Scaled(IRandomAccessStream stream, int width)
+    static async Task<SoftwareBitmap> Scaled(IRandomAccessStream stream, int width, System.Runtime.CompilerServices.StrongBox<string> stage)
     {
+        stage.Value = "decoder";
         var dec = await BitmapDecoder.CreateAsync(stream);
         var w = dec.OrientedPixelWidth;
         var h = dec.OrientedPixelHeight;
@@ -194,7 +202,19 @@ static class Pictures
             t.ScaledWidth = (uint)Math.Max(1, Math.Round((rotated ? h : w) * scale));
             t.ScaledHeight = (uint)Math.Max(1, Math.Round((rotated ? w : h) * scale));
         }
-        return await dec.GetSoftwareBitmapAsync(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Premultiplied, t,
-            ExifOrientationMode.RespectExifOrientation, ColorManagementMode.ColorManageToSRgb);
+        stage.Value = "pixels";
+        try
+        {
+            return await dec.GetSoftwareBitmapAsync(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Premultiplied, t,
+                ExifOrientationMode.RespectExifOrientation, ColorManagementMode.ColorManageToSRgb);
+        }
+        catch (ArgumentException)
+        {
+            // Some Windows builds refuse colour management for some pictures
+            // (E_INVALIDARG): the picture as it is stored is still right.
+            stage.Value = "pixels (no colour management)";
+            return await dec.GetSoftwareBitmapAsync(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Premultiplied, t,
+                ExifOrientationMode.RespectExifOrientation, ColorManagementMode.DoNotColorManage);
+        }
     }
 }
