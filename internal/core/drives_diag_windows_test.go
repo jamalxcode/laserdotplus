@@ -14,7 +14,13 @@ func TestWindowsDrivesDiagnostic(t *testing.T) {
 	if os.Getenv("LASERDOT_DRIVE_DIAG") == "" {
 		t.Skip("set LASERDOT_DRIVE_DIAG=1")
 	}
-	ld, err := Open(filepath.Join(t.TempDir(), "index.db"))
+	// Not t.TempDir: the engine is not closed (below), and Windows cannot
+	// remove files still open.
+	dir, err := os.MkdirTemp("", "drive-diag")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ld, err := Open(filepath.Join(dir, "index.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
