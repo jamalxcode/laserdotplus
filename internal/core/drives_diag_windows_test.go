@@ -18,7 +18,7 @@ func TestWindowsDrivesDiagnostic(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer ld.Close()
+	// No Close: it would wait for an attach still running; the process ends.
 	ld.SetVolumeConfig(DefaultVolumeConfig())
 	show := func(when string) {
 		start := time.Now()
@@ -41,7 +41,7 @@ func TestWindowsDrivesDiagnostic(t *testing.T) {
 	}()
 	tick := time.NewTicker(3 * time.Second)
 	defer tick.Stop()
-	deadline := time.After(90 * time.Second)
+	deadline := time.After(150 * time.Second)
 	for {
 		select {
 		case <-done:
@@ -57,7 +57,7 @@ func TestWindowsDrivesDiagnostic(t *testing.T) {
 				t.Logf("while attaching: the list DOES NOT ANSWER within 3 s")
 			}
 		case <-deadline:
-			t.Logf("SyncDrives still running after 90 s")
+			t.Logf("SyncDrives still running after 150 s")
 			return
 		}
 	}
