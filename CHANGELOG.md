@@ -2,6 +2,10 @@
 
 What's new in each version, in plain words. A new `## x.y.z` section is released when CI passes on main.
 
+## 0.1.51
+
+- **Windows: the Mac app's icon** — in the taskbar, Alt+Tab, the title bar, the Start menu and Settings ▸ Apps.
+
 ## 0.1.50
 
 - **Windows: a drive that stops answering no longer hides every drive.** An SD card whose reader got stuck kept the
