@@ -112,11 +112,11 @@ static class Pictures
             if (kind == "video")
             {
                 await videoSlot.WaitAsync();
-                try { stream = await VideoFrame(path, width, at); }
+                try { stream = await VideoFrame(path, width, at, stage); }
                 finally { videoSlot.Release(); }
             }
             else if (Path.GetExtension(path).Equals(".pdf", StringComparison.OrdinalIgnoreCase))
-                stream = await PdfPage(path, width);
+                stream = await PdfPage(path, width, stage);
             else if (size <= MaxFileBytes)
                 stream = await FileBytes(path);
             if (stream == null) return null;
@@ -137,20 +137,31 @@ static class Pictures
     /// delete it meanwhile).
     static async Task<IRandomAccessStream> FileBytes(string path)
     {
-        var mem = new InMemoryRandomAccessStream();
+        byte[] bytes;
         using (var f = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 1 << 16, useAsync: true))
-        using (var w = mem.AsStreamForWrite())
+        using (var buf = new MemoryStream())
         {
-            await f.CopyToAsync(w);
-            await w.FlushAsync();
+            await f.CopyToAsync(buf);
+            bytes = buf.ToArray();
         }
+        // Into a Windows stream with Windows' own writer (the .NET wrapper
+        // around it closed it too early on some PCs: ObjectDisposedException).
+        var mem = new InMemoryRandomAccessStream();
+        var dw = new DataWriter(mem);
+        dw.WriteBytes(bytes);
+        await dw.StoreAsync();
+        await dw.FlushAsync();
+        dw.DetachStream();
+        dw.Dispose();
         mem.Seek(0);
         return mem;
     }
 
-    static async Task<IRandomAccessStream?> VideoFrame(string path, int width, double at)
+    static async Task<IRandomAccessStream?> VideoFrame(string path, int width, double at, System.Runtime.CompilerServices.StrongBox<string> stage)
     {
+        stage.Value = "video file";
         var file = await StorageFile.GetFileFromPathAsync(path);
+        stage.Value = "video clip";
         var clip = await MediaClip.CreateFromFileAsync(file);
         var comp = new MediaComposition();
         comp.Clips.Add(clip);
@@ -159,6 +170,7 @@ static class Pictures
         if (when >= length) when = length > TimeSpan.FromSeconds(1) ? length - TimeSpan.FromSeconds(1) : TimeSpan.Zero;
         var props = clip.GetVideoEncodingProperties();
         var h = props.Width > 0 ? (int)(width * (double)props.Height / props.Width) : width * 9 / 16;
+        stage.Value = $"video thumbnail {width}x{Math.Max(h, 1)}";
         var frame = await comp.GetThumbnailAsync(when, width, Math.Max(h, 1), VideoFramePrecision.NearestKeyFrame);
         return frame;
     }
@@ -180,13 +192,16 @@ static class Pictures
         catch (Exception) { return 0; }
     }
 
-    static async Task<IRandomAccessStream?> PdfPage(string path, int width)
+    static async Task<IRandomAccessStream?> PdfPage(string path, int width, System.Runtime.CompilerServices.StrongBox<string> stage)
     {
-        var file = await StorageFile.GetFileFromPathAsync(path);
-        var doc = await PdfDocument.LoadFromFileAsync(file);
+        stage.Value = "pdf read";
+        using var bytes = await FileBytes(path);
+        stage.Value = "pdf open";
+        var doc = await PdfDocument.LoadFromStreamAsync(bytes);
         if (doc.PageCount == 0) return null;
         using var page = doc.GetPage(0);
         var mem = new InMemoryRandomAccessStream();
+        stage.Value = "pdf render";
         await page.RenderToStreamAsync(mem, new PdfPageRenderOptions { DestinationWidth = (uint)width });
         mem.Seek(0);
         return mem;

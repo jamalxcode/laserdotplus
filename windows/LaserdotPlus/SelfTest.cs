@@ -147,6 +147,8 @@ sealed class SelfTest
             await CleanUp(folder);
 
             report["picture_error"] = Pictures.LastError ?? "";
+            report["runtime"] = System.Runtime.InteropServices.RuntimeInformation.FrameworkDescription;
+            report["windows"] = Environment.OSVersion.VersionString;
             report["pictures_started"] = Pictures.Started;
             report["pictures_decoded"] = Pictures.Decoded;
             report["drives"] = (await Task.Run(engine.Drives)).Count;
