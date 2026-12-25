@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 	"time"
 )
@@ -25,7 +26,11 @@ func TestFindJunk(t *testing.T) {
 	w("Downloads/movie.mkv.part", "partial", 48*time.Hour)
 	w("Downloads/now.crdownload", "still coming", 0)
 	w("Docs/empty.txt", "", 0)
-	w("Docs/Icon\r", "", 0)
+	if runtime.GOOS == "windows" {
+		w("Docs/notes.txt", "kept", 0) // Windows names cannot hold "\r": Docs is not all junk either way
+	} else {
+		w("Docs/Icon\r", "", 0)
+	}
 	os.MkdirAll(filepath.Join(root, "Old/Nested/Deeper"), 0o755)
 	w("Thumbs.db", "t", 0)
 

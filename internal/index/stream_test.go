@@ -123,7 +123,7 @@ func TestStreamingReadsPriorityFoldersFirst(t *testing.T) {
 	_, err := IndexStreaming(db, root, scan.Options{}, StreamOptions{
 		MaxWorkers: 1, BatchRows: 1,
 		Priority: func(p string) float64 {
-			if strings.Contains(p, "/hot") {
+			if strings.Contains(p, string(filepath.Separator)+"hot") {
 				return 100
 			}
 			return 0

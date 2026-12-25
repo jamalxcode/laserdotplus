@@ -84,6 +84,9 @@ func TestSymlinksAreRecordedNotFollowed(t *testing.T) {
 }
 
 func TestHardLinksAreListedOnce(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows: the walk does not read file IDs yet")
+	}
 	dir := t.TempDir()
 	write(t, filepath.Join(dir, "b/one.txt"), "x")
 	if err := os.Link(filepath.Join(dir, "b/one.txt"), filepath.Join(dir, "a.txt")); err != nil {

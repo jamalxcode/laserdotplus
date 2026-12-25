@@ -70,21 +70,21 @@ func TestBackendNames(t *testing.T) {
 // folder merge, a recursive change swallows those beneath it, the highest
 // event id wins.
 func TestBatchesCoalesce(t *testing.T) {
-	w := &Watcher{q: newQueue([]string{"/r"}), latency: 500 * time.Millisecond, done: make(chan struct{})}
-	w.q.changed("/r/a/b", false)
+	w := &Watcher{q: newQueue([]string{filepath.FromSlash("/r")}), latency: 500 * time.Millisecond, done: make(chan struct{})}
+	w.q.changed(filepath.FromSlash("/r/a/b"), false)
 	w.q.push(event{kind: evID, id: 9})
-	w.q.changed("/r/a", true)
-	w.q.changed("/r/ab", false)
-	w.q.changed("/r/a/b", false)
-	w.q.changed("/r/c", false)
+	w.q.changed(filepath.FromSlash("/r/a"), true)
+	w.q.changed(filepath.FromSlash("/r/ab"), false)
+	w.q.changed(filepath.FromSlash("/r/a/b"), false)
+	w.q.changed(filepath.FromSlash("/r/c"), false)
 	w.q.push(event{kind: evID, id: 5})
-	w.q.changed("/r/c", true)
+	w.q.changed(filepath.FromSlash("/r/c"), true)
 	go func() {
 		time.Sleep(30 * time.Millisecond)
 		w.q.push(event{kind: evHistoryDone})
 	}()
 	b, ok := w.NextBatch(time.Second)
-	want := []scan.Change{{Path: "/r/a", Recursive: true}, {Path: "/r/ab"}, {Path: "/r/c", Recursive: true}}
+	want := []scan.Change{{Path: filepath.FromSlash("/r/a"), Recursive: true}, {Path: filepath.FromSlash("/r/ab")}, {Path: filepath.FromSlash("/r/c"), Recursive: true}}
 	if !ok || !reflect.DeepEqual(b.Changes, want) || b.EventID != 9 || !b.HistoryDone {
 		t.Fatalf("%+v", b)
 	}
