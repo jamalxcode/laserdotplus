@@ -118,13 +118,6 @@ jobs:
         with:
           go-version-file: go.mod
       - run: go vet ./...
-      # What Windows says about this PC's drive letters (letter, type, file
-      # system, readable — never a label, size or file), for a drive that
-      # does not show up in the app.
-      - name: drive letters (diagnostic)
-        if: runner.name == 'winpc'
-        timeout-minutes: 3
-        run: LASERDOT_DRIVE_DIAG=1 go test ./internal/scan ./internal/core -run 'Windows.*Diagnostic' -v -count=1
       - run: go test ./... -count=1
       - name: the network block (firewall rules), shown in full
         run: go test ./internal/sandbox -run Windows -v -count=1

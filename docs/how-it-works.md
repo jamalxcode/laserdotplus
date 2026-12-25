@@ -35,7 +35,11 @@
   the job's temp folder): the published app folder, a Start menu entry, and `netsh` block rules named
   `LaserdotPlus-engine-no-network` as `internal/sandbox.FirewallRules` adds them. `-d Test` builds the test copy CI
   installs and removes (`laserdotd --check-network` prints "network blocked" and exits, or fails). `release.yml`'s
-  `windows` job adds the MSI from this commit's passing windows job to the release, after either way of releasing.
+  `windows` job adds the MSI from this commit's passing windows job to the release, after either way of releasing. Drive letters are asked about all at once, each for at
+  most 2 s (`scan.volumeAtWithin`): a card reader that hangs (seen on the owner's PC: `os.Stat("D:\\")` never
+  returned, and no drive showed) is left out, or keeps its last answer, instead of holding up every drive.
+  `LASERDOT_DRIVE_DIAG=1 go test ./internal/scan ./internal/core -run 'Windows.*Diagnostic' -v` says what Windows
+  reports for each letter (type, file system, how long each question takes; no labels or files).
   The `windows` job runs on the owner's Windows PC (runner `winpc`, label `laserdot-windows`) when the repository
   variable `WIN_RUNNER` has any value; otherwise on GitHub's `windows-latest`. On that PC the self-test must never
   see the owner's files: it refuses to start without its own index (`LASERDOT_DB`) and an empty drives folder
