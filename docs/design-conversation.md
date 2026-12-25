@@ -724,3 +724,11 @@ Mac app is. The owner then asked for the Windows build to run on their own PC
 ("it should be done locally so we dont wait for github, fix it"); it does, as greyM3 does for the Mac. Its first
 full self-test there indexed the PC's real drives and printed picture names in the public CI log; the log and run
 were deleted at once, and the self-test was locked to its own index and an empty drives folder (see how-it-works).
+Then: "do the rest of the mac features on windows", in three parts, each tested on the owner's PC before the next.
+Part 1 (browsing): the drop-downs per choice, the kinds, pills, suggestions with Tab or →, help when nothing is
+found, list and grid, the drives' menu, Select All, Ctrl+Z. Part 2 (details): Map ↗, a video's frames, what a
+folder holds, related files, Find Similar by…, the suggested name, what several files share. Part 3 (Clean Up):
+duplicates, junk, big and old, broken, odd ones out, unclear names and Compare Places, in a window of their own; the
+self-test moves a copy to the Recycle Bin and puts it back. The Mac's words are said as Windows says them (Recycle
+Bin, File Explorer, This PC, Ctrl+). Left for later: review mode, the tray, saved views, drive checksums and range
+sliders; the installer and the download. The owner: "merge when done".

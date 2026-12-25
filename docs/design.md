@@ -138,6 +138,14 @@ copies paths, Ctrl+1/2 list/grid. The Mac's words are said as Windows says them 
 Ctrl+). Settings hold only the view, sort and tile size. Pictures, frames and PDF pages are decoded by the app in
 memory (never Windows' thumbnail cache; CI fails on the shell's thumbnail calls).
 
+**Clean Up (Windows):** Tools ▸ Clean Up opens a window with seven tabs for the place chosen in the main window —
+Duplicates (Quick, Thorough or Everything; progress and Stop; keep the best, oldest or newest copy, or click a copy to
+keep it or let it go; every group keeps one; a dry run skips a group whose kept copy changed, then a question, then
+the Recycle Bin), Junk (system files, unfinished downloads, empty files and folders, ticked), Big & Old (size and
+years untouched, nothing ticked), Broken, Odd Ones Out, Unclear Names (each with the name its details suggest; Rename
+All) and Compare Places (only on one, only on the other, on both). Ctrl+Z in the main window puts the last files moved
+back from the Recycle Bin, or the last names back.
+
 Not yet on Windows: file IDs (hard links are counted as copies, and a renamed file is read again instead of being
-recognised); folder watching uses polling until `ReadDirectoryChangesW` is added; Clean Up (duplicates, junk, big and
-old, broken, odd ones out, review, rename all, compare places, saved views) and range sliders; the installer and the download.
+recognised); folder watching uses polling until `ReadDirectoryChangesW` is added; review mode, the tray, saved views, drive
+checksums and range sliders; the installer and the download.

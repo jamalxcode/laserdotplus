@@ -27,7 +27,11 @@
   (places, drives' menu), `.Help` (suggestions, nothing found), `.Actions` (open, Recycle Bin and Ctrl+Z, Select
   All), `.Details`, `.More` (map, frames, folder, related, similar, rename, in common); `FileViews` (virtualized list
   and grid), `Pictures` (in-memory decoding, three at a time, videos one at a time, 120 MB cache), `RecycleBin`
-  (restore through the shell's Recycle Bin folder), `Settings` (view, sort, tile size only).
+  (restore through the shell's Recycle Bin folder), `Settings` (view, sort, tile size only). `CleanUpWindow` (+`.Pages`): the
+  seven Clean Up tabs on the kit's `FindDuplicates`/`DupeProgress`/`CleanupPreview`, `Junk`/`JunkFound`, `Search`,
+  `Broken`, `OddOnesOut`, `Details` + `NameSense`, `Compare`; moves go through `MainWindow.MoveToRecycleBin` (500 at a
+  time, Ctrl+Z restores). The self-test makes a copy, junk and a broken video in its test folder, finds them, moves
+  the copy to the Recycle Bin and puts it back.
   The `windows` job runs on the owner's Windows PC (runner `winpc`, label `laserdot-windows`) when the repository
   variable `WIN_RUNNER` has any value; otherwise on GitHub's `windows-latest`. On that PC the self-test must never
   see the owner's files: it refuses to start without its own index (`LASERDOT_DB`) and an empty drives folder
