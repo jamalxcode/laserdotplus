@@ -219,9 +219,13 @@ jobs:
           $r = Rules
           if (($r | Select-String -AllMatches "Direction:").Matches.Count -ne 2) { Write-Output $r; throw "the two firewall rules are missing" }
           if ($r -notmatch [regex]::Escape("${dir}laserdotd.exe")) { Write-Output $r; throw "the rules name another program" }
-          $out = & "${dir}laserdotd.exe" --check-network --db "$env:RUNNER_TEMP\installer-test-data\index.db" 2>&1
+          # Windows PowerShell turns a program's stderr into an error under "Stop".
+          $ErrorActionPreference = "Continue"
+          $out = & "${dir}laserdotd.exe" --check-network --db "$env:RUNNER_TEMP\installer-test-data\index.db" 2>&1 | ForEach-Object { "$_" }
+          $code = $LASTEXITCODE
+          $ErrorActionPreference = "Stop"
           Write-Output $out
-          if ($LASTEXITCODE -ne 0 -or ($out -join "`n") -notmatch "network blocked") { throw "the installed engine is not blocked from the network" }
+          if ($code -ne 0 -or ($out -join "`n") -notmatch "network blocked") { throw "the installed engine is not blocked from the network" }
           $p = Start-Process msiexec.exe -ArgumentList "/x `"$msi`" /qn /norestart /l*v `"$env:RUNNER_TEMP\uninstall.log`"" -Wait -PassThru
           if ($p.ExitCode -ne 0) { Get-Content "$env:RUNNER_TEMP\uninstall.log" -Tail 80; throw "uninstall failed: $($p.ExitCode)" }
           if (Test-Path "${dir}laserdotd.exe") { throw "uninstall left the app" }
