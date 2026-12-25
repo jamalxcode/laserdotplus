@@ -13,6 +13,14 @@
   `sandbox/sandbox_windows.go` + `probe_windows.go` (firewall rules; a TCP connection to 192.0.2.1 must be refused),
   `media/open_windows.go` (`OpenRead`: full sharing). Drive indexes store "/" (`Db.stored` uses `filepath.ToSlash`;
   `likeUnder`); names with `\` or `:` are refused on Windows. `crash.Redact` hides Windows paths.
+- **Windows window (branch `windows`, not released):** `windows/` — `LaserdotKit` (C#, any OS: the engine client
+  over the Unix socket with `AddressFamily.Unix`, starting `laserdotd.exe` from the app's folder, the query built as
+  the Mac app builds it, sizes and dates, path redaction), `LaserdotKit.Tests` (against a real laserdotd; runs on
+  Linux too), `LaserdotPlus` (WinUI 3 written in code, no XAML files; unpackaged and self-contained). The engine's
+  messages are kept in memory only, paths hidden. Every engine call and file read runs off the UI thread; a late
+  search answer is dropped. CI (`windows` job): no network code in `windows/`, the client tests, `dotnet publish`,
+  then the self-test (`SelfTest.cs`: index a folder, search, pick Pictures, choose a file, two screenshots printed
+  as `=== SCREENSHOT name.png`, judged by `windows/check-selftest.py`; it must not write to `%LOCALAPPDATA%`).
 - **Privacy in the engine:** duplicate fingerprints are kept only for this Mac's files (a drive's are computed per
   scan, in memory); files opened on a drive are not recorded; the crash log and the engine's messages have paths
   replaced by `<path>`; the app keeps the engine's messages in memory only.

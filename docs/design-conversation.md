@@ -717,5 +717,7 @@ windows PC now, what do i need to do ?"), set it up, then said "start the window
 builds and passes its tests on Windows. Decided on the way: the network block is two Windows Firewall rules added by
 the installer, which the engine checks at start (a Windows program cannot block itself); drive indexes keep "/" in
 their paths so drives move between a Mac and a PC; the crash log hides Windows paths; files are read with full
-sharing so Explorer can rename them meanwhile.
-
+sharing so Explorer can rename them meanwhile. Then: "Start Windows window". The first window has the Mac app's
+core: places and drives on the left, search with kind buttons, the files as a list, the details panel, Open, Show in
+File Explorer and the Recycle Bin. It is built and self-tested on GitHub's Windows machines, with screenshots, as the
+Mac app is.

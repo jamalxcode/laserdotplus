@@ -97,7 +97,12 @@ jobs:
   windows:
     needs: tested
     if: needs.tested.outputs.already != 'true'
-    runs-on: windows-latest
+    # Which PC: the owner's own Windows PC (repository variable WIN_RUNNER,
+    # ["self-hosted","Windows","laserdot-windows"]) for pushes when set — no
+    # queue; never for pull requests. Otherwise GitHub's windows-latest. The
+    # runner runs in the owner's logged-in session (the self-test opens a
+    # window) and as administrator (netsh adds the firewall rules).
+    runs-on: ${{ fromJSON((github.event_name == 'push' && vars.WIN_RUNNER) || '"windows-latest"') }}
     timeout-minutes: 30
     continue-on-error: true
     steps:
@@ -129,7 +134,8 @@ jobs:
       - name: the window's engine client, against the real laserdotd
         shell: bash
         run: |
-          netsh advfirewall firewall add rule name=LaserdotPlus-engine-no-network dir=out action=block program="$(cygpath -w "$PWD/laserdotd.exe")" enable=yes
+          netsh advfirewall firewall delete rule name=LaserdotPlus-ci-no-network > /dev/null || true
+          netsh advfirewall firewall add rule name=LaserdotPlus-ci-no-network dir=out action=block program="$(cygpath -w "$PWD/laserdotd.exe")" enable=yes
           LASERDOTD="$PWD/laserdotd.exe" dotnet test windows/LaserdotKit.Tests
       - name: build the window
         run: dotnet publish windows/LaserdotPlus -c Release -o out/app
@@ -138,16 +144,18 @@ jobs:
         shell: bash
         run: |
           cp laserdotd.exe out/app/
-          netsh advfirewall firewall add rule name=LaserdotPlus-engine-no-network dir=out action=block program="$(cygpath -w "$PWD/out/app/laserdotd.exe")" enable=yes
+          netsh advfirewall firewall add rule name=LaserdotPlus-ci-no-network dir=out action=block program="$(cygpath -w "$PWD/out/app/laserdotd.exe")" enable=yes
           work="$RUNNER_TEMP/selftest"; mkdir -p "$work/files/Photos" "$work/out"
           printf '%%PDF-1.4\n' > "$work/files/invoice march.pdf"
           cp internal/media/testdata/base.jpg "$work/files/Photos/beach trip.jpg"
+          before=$(ls -la "$LOCALAPPDATA/laserdotplus" 2>/dev/null || true)
           export LASERDOT_SELFTEST="$(cygpath -w "$work/out")" LASERDOT_SELFTEST_FOLDER="$(cygpath -w "$work/files")" LASERDOT_DB="$(cygpath -w "$work/data/index.db")"
           timeout 180 ./out/app/LaserdotPlus.exe || echo "the window exited with $?"
           cat "$work/out/report.json"
           for f in "$work"/out/*.png; do echo "=== SCREENSHOT $(basename "$f")"; base64 -w0 "$f"; echo; done
           python windows/check-selftest.py "$work/out/report.json"
-          if [ -d "$LOCALAPPDATA/laserdotplus" ]; then echo "the self-test wrote to this PC's own data folder"; exit 1; fi
+          after=$(ls -la "$LOCALAPPDATA/laserdotplus" 2>/dev/null || true)
+          if [ "$before" != "$after" ]; then echo "the self-test wrote to this PC's own data folder"; exit 1; fi
 
   app:
     needs: tested

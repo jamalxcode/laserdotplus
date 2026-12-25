@@ -116,6 +116,19 @@ talks to it over the same socket and protocol. The same rules, with what Windows
 6. **Reading never gets in the way:** people's files are opened with full sharing, so a rename or delete in
    Explorer never fails while the engine reads one.
 
+7. **Indexing your folder:** the first time, the user folder is indexed, without `AppData` (programs' data and
+   caches, as `~/Library` is left out on a Mac).
+8. **Pictures** are decoded by the app itself, in memory, for the details panel: Windows' thumbnail cache would keep
+   a copy of them on the PC (the same rule as Quick Look thumbnails on a Mac).
+
+**The window (first version):** one window. Left: All Places, This PC and each connected drive (its space used,
+"Indexed"/"Indexing…"; a writable drive is indexed by itself when plugged in). Middle: the search box, the kind
+buttons with their counts (ticked when chosen, "Clear filters"), the sort, and the files as a list (name, size,
+modified, where). Right: the chosen file's details (a picture's preview, its dates, the engine's sections, its path)
+with Open and Show in File Explorer. Below: the count and size of the results, and the chosen file's path. Enter
+opens, Delete moves to the Recycle Bin (it says so, and how to get them back); right-click has the same. Dates are
+day/month/year with a 24-hour time, as on the Mac.
+
 Not yet on Windows: file IDs (hard links are counted as copies, and a renamed file is read again instead of being
-recognised); folder watching uses polling until `ReadDirectoryChangesW` is added; the window itself; the installer
-and the download.
+recognised); folder watching uses polling until `ReadDirectoryChangesW` is added; the Mac window's other parts
+(grid of pictures, copies, junk, filmstrip, range sliders…); the installer and the download.
