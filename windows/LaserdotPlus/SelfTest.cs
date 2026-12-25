@@ -146,6 +146,9 @@ sealed class SelfTest
 
             await CleanUp(folder);
 
+            report["picture_error"] = Pictures.LastError ?? "";
+            report["pictures_started"] = Pictures.Started;
+            report["pictures_decoded"] = Pictures.Decoded;
             report["drives"] = (await Task.Run(engine.Drives)).Count;
             // Tools ▸ Check for Updates… is there (the helper is bundled), and
             // this copy knows its version (the update compares it).

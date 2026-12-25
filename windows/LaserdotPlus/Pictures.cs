@@ -31,6 +31,10 @@ static class Pictures
 
     static string Key(string path, ulong size, long modified, int width, double at) => $"{path}\n{size}\n{modified}\n{width}\n{at}";
 
+    /// The last load's failure, its kind only (no file names): the self-test reports it.
+    internal static string? LastError;
+    internal static int Started, Decoded;
+
     public static SoftwareBitmap? Cached(string path, ulong size, long modified, int width, double at = -1)
     {
         lock (gate)
@@ -48,6 +52,7 @@ static class Pictures
     public static async Task<SoftwareBitmap?> Load(string path, string kind, ulong size, long modified, int width, CancellationToken cancel, double at = -1)
     {
         if (Cached(path, size, modified, width, at) is { } hit) return hit;
+        Interlocked.Increment(ref Started);
         try
         {
             await slots.WaitAsync(cancel);
@@ -57,10 +62,11 @@ static class Pictures
         {
             if (cancel.IsCancellationRequested) return null;
             var bmp = await Task.Run(() => Decode(path, kind, size, width, at), cancel);
+            if (bmp != null) Interlocked.Increment(ref Decoded);
             if (bmp != null) Put(Key(path, size, modified, width, at), bmp);
             return bmp;
         }
-        catch (Exception) { return null; }
+        catch (Exception e) { LastError = $"{e.GetType().Name} 0x{e.HResult:X8}"; return null; }
         finally { slots.Release(); }
     }
 
