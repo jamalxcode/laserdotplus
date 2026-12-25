@@ -94,3 +94,28 @@ side panel shows the space each clean-up could free here. Click, ⌘-click, ⇧-
 3. **Clean-up:** junk finder, names that say nothing + suggested names from the file's details, smarter duplicates
    (whole folders, the same film in several qualities, photo bursts, songs), the clean-up tray (dry run, one
    confirmation, one Undo).
+
+## Windows (being built)
+
+A Windows version, offered as its own download beside the Mac one (the owner: "i want laserdot+ windows version,
+done seperately as a different download on repo readme"). The same engine; a native Windows window (C#, WinUI 3)
+talks to it over the same socket and protocol. The same rules, with what Windows changes:
+
+1. **No network:** a Windows program cannot take network access away from itself. The installer adds two Windows
+   Firewall rules (`LaserdotPlus-engine-no-network`, in and out) that block `laserdotd.exe`; the engine checks at
+   start that a connection out is refused and will not run otherwise. The firewall does not filter loopback
+   (127.0.0.1), so a service on the same PC is reachable; the internet and the local network are not. The engine
+   still has no network code (`internal/netcheck`).
+2. **Where things are kept:** this PC's index in `%LOCALAPPDATA%\laserdotplus` (never synced to another computer);
+   a drive's on the drive in `.laserdot`, with its paths written with "/" so a drive indexed on a Mac reads on
+   Windows and back.
+3. **Drives:** the drive letters other than the system drive and network drives, named by their label, told apart
+   by their volume serial number and GUID.
+4. **Never deletes:** the Recycle Bin, without a dialog.
+5. **Logs:** Windows paths (`C:\…`, `\\server\…`) are hidden in the crash log like Mac paths.
+6. **Reading never gets in the way:** people's files are opened with full sharing, so a rename or delete in
+   Explorer never fails while the engine reads one.
+
+Not yet on Windows: file IDs (hard links are counted as copies, and a renamed file is read again instead of being
+recognised); folder watching uses polling until `ReadDirectoryChangesW` is added; the window itself; the installer
+and the download.

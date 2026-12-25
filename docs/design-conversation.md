@@ -707,3 +707,15 @@ After 0.1.47 the owner was told that choosing a kind (Images) left it only as a 
 stays in the row as a ticked button (click it again to take it off) and a drop-down keeps its ticks. The self-test
 checks it (`kind_ticked`). Released as 0.1.48.
 
+## 67. A Windows version
+
+The owner: "i want laserdot+ windows version, done seperately as a different download on repo readme, give me 10
+ways of doing that". Ten ways were offered (native WinUI 3, Avalonia, Wails, Fyne, Tauri, Qt, Flutter, Electron, a
+terminal version first, Swift on Windows); the native Windows app (C#, WinUI 3) on the same Go engine was
+recommended, Electron and Swift on Windows advised against. The owner moved to a Windows PC ("i will move to a
+windows PC now, what do i need to do ?"), set it up, then said "start the windows engine work here". The engine now
+builds and passes its tests on Windows. Decided on the way: the network block is two Windows Firewall rules added by
+the installer, which the engine checks at start (a Windows program cannot block itself); drive indexes keep "/" in
+their paths so drives move between a Mac and a PC; the crash log hides Windows paths; files are read with full
+sharing so Explorer can rename them meanwhile.
+

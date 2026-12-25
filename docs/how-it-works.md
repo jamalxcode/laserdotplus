@@ -4,6 +4,15 @@
   else and is the only writer of each index. This Mac's index: `~/Library/Application Support/laserdotplus/index.db`
   (the home folder is indexed on first use). A drive's index: `/Volumes/<drive>/.laserdot/` (read-only drives: on
   this Mac until the drive leaves).
+- **Windows engine (branch `windows`, not released):** `GOOS=windows` builds and the whole engine suite passes on
+  GitHub's Windows machines (CI job `windows`, not blocking yet). Windows files: `scan/drives_windows.go` (drive
+  letters, label, serial, GUID; `ListVolumes("")`), `scan/statfs_windows.go`, `scan/stat_windows.go` (creation
+  time, OneDrive placeholders; no file IDs), `scan/trash_windows.go` (SHFileOperationW, Recycle Bin),
+  `index/mmap_windows.go` (the snapshot is read, not mapped: Windows cannot replace a mapped file),
+  `daemon/takeover_windows.go` (LockFileEx), `daemon/background_windows.go` (background priority),
+  `sandbox/sandbox_windows.go` + `probe_windows.go` (firewall rules; a TCP connection to 192.0.2.1 must be refused),
+  `media/open_windows.go` (`OpenRead`: full sharing). Drive indexes store "/" (`Db.stored` uses `filepath.ToSlash`;
+  `likeUnder`); names with `\` or `:` are refused on Windows. `crash.Redact` hides Windows paths.
 - **Privacy in the engine:** duplicate fingerprints are kept only for this Mac's files (a drive's are computed per
   scan, in memory); files opened on a drive are not recorded; the crash log and the engine's messages have paths
   replaced by `<path>`; the app keeps the engine's messages in memory only.
