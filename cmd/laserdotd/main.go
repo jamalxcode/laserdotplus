@@ -23,7 +23,7 @@ import (
 	"github.com/jamalxcode/laserdotplus/internal/watch"
 )
 
-const usage = "laserdotd [--db PATH] [--socket PATH] [--poll SECONDS] [--no-watch] [--volumes DIR] [--volumes-any] [--volume-interval SECONDS] [--no-sandbox]"
+const usage = "laserdotd [--db PATH] [--socket PATH] [--poll SECONDS] [--no-watch] [--volumes DIR] [--volumes-any] [--volume-interval SECONDS] [--no-sandbox] [--check-network]"
 
 func main() {
 	if err := run(); err != nil {
@@ -33,7 +33,7 @@ func main() {
 }
 
 func run() error {
-	db, socket, noSandbox, noWatch := core.DefaultDBPath(), "", false, false
+	db, socket, noSandbox, noWatch, checkNetwork := core.DefaultDBPath(), "", false, false, false
 	wopts := watch.DefaultOptions()
 	vols := core.DefaultVolumeConfig()
 	volumeEvery := 3 * time.Second
@@ -80,6 +80,8 @@ func run() error {
 			noWatch = true
 		case "--no-sandbox": // for debugging only; the app never passes it
 			noSandbox = true
+		case "--check-network": // says whether the OS blocks the network, then exits (the installer's test)
+			checkNetwork = true
 		case "--version":
 			fmt.Println("laserdotd", daemon.Version)
 			return nil
@@ -113,6 +115,10 @@ func run() error {
 			return err
 		}
 		fmt.Fprintf(os.Stderr, "laserdotd: network access denied by the OS (%s)\n", e)
+		if checkNetwork {
+			fmt.Println("network blocked:", e)
+			return nil
+		}
 	}
 
 	// 2. One daemon per socket.

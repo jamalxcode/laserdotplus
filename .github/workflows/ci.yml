@@ -187,6 +187,52 @@ jobs:
           python windows/check-selftest.py "$work/out/report.json"
           after=$(ls -la "$LOCALAPPDATA/laserdotplus" 2>/dev/null || true)
           if [ "$before" != "$after" ]; then echo "the self-test wrote to this PC's own data folder"; exit 1; fi
+      # The installer (windows/installer): WiX 5 as a .NET tool in the job's
+      # temp folder (nothing installed on the PC). The real package is kept as
+      # an artifact; a test package (its own name, upgrade code and rule
+      # names) is installed silently, checked and removed, so a test never
+      # touches a real installation.
+      - name: build the installer
+        run: |
+          v=$(awk '/^## [0-9]+\.[0-9]+\.[0-9]+/ {print $2; exit}' CHANGELOG.md)
+          echo "WIN_VERSION=$v" >> "$GITHUB_ENV"
+          rm -rf "$RUNNER_TEMP/wix"
+          dotnet tool install --tool-path "$RUNNER_TEMP/wix" wix --version 5.0.2
+          W="$RUNNER_TEMP/wix/wix.exe"
+          "$W" extension add -g WixToolset.Util.wixext/5.0.2
+          app="$(cygpath -w "$PWD/out/app")"
+          "$W" build windows/installer/LaserdotPlus.wxs -ext WixToolset.Util.wixext -arch x64 -d Version="$v" -d AppDir="$app" -o "out/LaserdotPlus-$v-windows-x64.msi"
+          "$W" build windows/installer/LaserdotPlus.wxs -ext WixToolset.Util.wixext -arch x64 -d Version="$v" -d AppDir="$app" -d Test -o "$RUNNER_TEMP/installer-test.msi"
+          ls -la out/*.msi
+      - name: the installer installs, blocks the engine's network, and uninstalls cleanly
+        shell: powershell
+        run: |
+          $ErrorActionPreference = "Stop"
+          $msi = "$env:RUNNER_TEMP\installer-test.msi"
+          $dir = "$env:RUNNER_TEMP\installer-test-app\"
+          $rule = "LaserdotPlus-installer-test"
+          function Rules { (netsh advfirewall firewall show rule name=$rule verbose) -join "`n" }
+          $p = Start-Process msiexec.exe -ArgumentList "/i `"$msi`" /qn /norestart /l*v `"$env:RUNNER_TEMP\install.log`" INSTALLFOLDER=`"$dir`"" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { Get-Content "$env:RUNNER_TEMP\install.log" -Tail 80; throw "install failed: $($p.ExitCode)" }
+          foreach ($f in "LaserdotPlus.exe", "laserdotd.exe", "resources.pri") { if (!(Test-Path "$dir$f")) { throw "not installed: $f" } }
+          if (!(Test-Path "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\Laserdot+ installer test.lnk")) { throw "no Start menu entry" }
+          $r = Rules
+          if (($r | Select-String -AllMatches "Direction:").Matches.Count -ne 2) { Write-Output $r; throw "the two firewall rules are missing" }
+          if ($r -notmatch [regex]::Escape("${dir}laserdotd.exe")) { Write-Output $r; throw "the rules name another program" }
+          $out = & "${dir}laserdotd.exe" --check-network --db "$env:RUNNER_TEMP\installer-test-data\index.db" 2>&1
+          Write-Output $out
+          if ($LASTEXITCODE -ne 0 -or ($out -join "`n") -notmatch "network blocked") { throw "the installed engine is not blocked from the network" }
+          $p = Start-Process msiexec.exe -ArgumentList "/x `"$msi`" /qn /norestart /l*v `"$env:RUNNER_TEMP\uninstall.log`"" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { Get-Content "$env:RUNNER_TEMP\uninstall.log" -Tail 80; throw "uninstall failed: $($p.ExitCode)" }
+          if (Test-Path "${dir}laserdotd.exe") { throw "uninstall left the app" }
+          if ((Rules) -match "Direction:") { throw "uninstall left the firewall rules" }
+          Remove-Item -Recurse -Force "$env:RUNNER_TEMP\installer-test-data" -ErrorAction SilentlyContinue
+          Write-Output "installer: installed, network blocked, uninstalled"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: laserdotplus-windows
+          path: out/LaserdotPlus-*-windows-x64.msi
+          retention-days: 14
 
   app:
     needs: tested

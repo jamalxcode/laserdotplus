@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The Windows installer (WiX 5): Laserdot+ for everyone on this PC, in
+  Program Files, with a Start menu entry, and the two Windows Firewall rules
+  that keep laserdotd.exe off the network (in and out). The engine checks
+  them at start and refuses to run without them (a Windows program cannot
+  block itself). Uninstalling removes the app and the rules; the index in
+  %LOCALAPPDATA%\laserdotplus and the drives' own indexes stay.
+
+  Built by CI (windows job):
+    wix build LaserdotPlus.wxs -ext WixToolset.Util.wixext -arch x64
+      -d Version=x.y.z -d AppDir=<published app folder, laserdotd.exe in it>
+  -d Test builds a separate test package (its own name, upgrade code and
+  firewall rule names) that CI installs and removes, so a test never touches
+  a real installation.
+-->
+<?ifdef Test ?>
+  <?define ProductName = "Laserdot+ installer test" ?>
+  <?define UpgradeCode = "6E1B7C52-7A1D-4F7E-9C0B-2D5D3F0A9B11" ?>
+  <?define RuleName = "LaserdotPlus-installer-test" ?>
+  <?define FolderName = "LaserdotPlus installer test" ?>
+<?else?>
+  <?define ProductName = "Laserdot+" ?>
+  <?define UpgradeCode = "0B3C9E4A-58F1-4C2E-A6D7-91E2B4C7F305" ?>
+  <?define RuleName = "LaserdotPlus-engine-no-network" ?>
+  <?define FolderName = "LaserdotPlus" ?>
+<?endif?>
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs" xmlns:util="http://wixtoolset.org/schemas/v4/wxs/util">
+  <Package Name="$(var.ProductName)" Manufacturer="jamal xcode" Version="$(var.Version)"
+           UpgradeCode="$(var.UpgradeCode)" Scope="perMachine" Compressed="yes">
+    <MajorUpgrade DowngradeErrorMessage="A newer version of Laserdot+ is already installed." />
+    <MediaTemplate EmbedCab="yes" />
+    <Property Id="ARPNOMODIFY" Value="1" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/jamalxcode/laserdotplus" />
+
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="INSTALLFOLDER" Name="$(var.FolderName)">
+        <Files Include="$(var.AppDir)\**" />
+      </Directory>
+    </StandardDirectory>
+
+    <StandardDirectory Id="ProgramMenuFolder">
+      <Component Id="StartMenuEntry">
+        <Shortcut Id="AppShortcut" Name="$(var.ProductName)" Description="See what your files are, clear out junk and duplicates"
+                  Target="[INSTALLFOLDER]LaserdotPlus.exe" WorkingDirectory="INSTALLFOLDER" />
+        <RegistryValue Root="HKLM" Key="Software\LaserdotPlus\$(var.FolderName)" Name="StartMenu" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+    </StandardDirectory>
+
+    <!-- The firewall rules, as internal/sandbox.FirewallRules adds them: one
+         block rule per direction for laserdotd.exe. Old ones (a repair) are
+         removed first. -->
+    <SetProperty Id="FirewallClear" Sequence="execute" Before="FirewallClear"
+                 Value="&quot;[System64Folder]netsh.exe&quot; advfirewall firewall delete rule name=$(var.RuleName)" />
+    <SetProperty Id="FirewallOut" Sequence="execute" Before="FirewallOut"
+                 Value="&quot;[System64Folder]netsh.exe&quot; advfirewall firewall add rule name=$(var.RuleName) dir=out action=block program=&quot;[INSTALLFOLDER]laserdotd.exe&quot; enable=yes profile=any" />
+    <SetProperty Id="FirewallIn" Sequence="execute" Before="FirewallIn"
+                 Value="&quot;[System64Folder]netsh.exe&quot; advfirewall firewall add rule name=$(var.RuleName) dir=in action=block program=&quot;[INSTALLFOLDER]laserdotd.exe&quot; enable=yes profile=any" />
+    <SetProperty Id="FirewallRemove" Sequence="execute" Before="FirewallRemove"
+                 Value="&quot;[System64Folder]netsh.exe&quot; advfirewall firewall delete rule name=$(var.RuleName)" />
+
+    <CustomAction Id="FirewallClear" BinaryRef="Wix4UtilCA_X64" DllEntry="WixQuietExec" Execute="deferred" Impersonate="no" Return="ignore" />
+    <CustomAction Id="FirewallOut" BinaryRef="Wix4UtilCA_X64" DllEntry="WixQuietExec" Execute="deferred" Impersonate="no" Return="check" />
+    <CustomAction Id="FirewallIn" BinaryRef="Wix4UtilCA_X64" DllEntry="WixQuietExec" Execute="deferred" Impersonate="no" Return="check" />
+    <CustomAction Id="FirewallRemove" BinaryRef="Wix4UtilCA_X64" DllEntry="WixQuietExec" Execute="deferred" Impersonate="no" Return="ignore" />
+
+    <InstallExecuteSequence>
+      <Custom Action="FirewallClear" After="InstallFiles" Condition="NOT (REMOVE~=&quot;ALL&quot;)" />
+      <Custom Action="FirewallOut" After="FirewallClear" Condition="NOT (REMOVE~=&quot;ALL&quot;)" />
+      <Custom Action="FirewallIn" After="FirewallOut" Condition="NOT (REMOVE~=&quot;ALL&quot;)" />
+      <Custom Action="FirewallRemove" Before="RemoveFiles" Condition="REMOVE~=&quot;ALL&quot;" />
+    </InstallExecuteSequence>
+  </Package>
+</Wix>
