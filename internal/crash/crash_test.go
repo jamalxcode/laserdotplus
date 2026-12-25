@@ -27,9 +27,15 @@ func TestBugsAreCaughtRecordedAndLoopsComeBack(t *testing.T) {
 	done := make(chan struct{})
 	Go("a background task", func() { defer close(done); panic("background") })
 	<-done
-	time.Sleep(20 * time.Millisecond)
-	b, _ := os.ReadFile(log)
-	text := string(b)
+	// The background task is recorded after its fn returns: wait for it
+	// (a busy PC with a virus scanner can take longer than a few ms).
+	var text string
+	for end := time.Now().Add(2 * time.Second); time.Now().Before(end); time.Sleep(10 * time.Millisecond) {
+		b, _ := os.ReadFile(log)
+		if text = string(b); strings.Contains(text, "a background task") {
+			break
+		}
+	}
 	for _, want := range []string{"a request", "the watcher", "a background task", "nil map"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("log lacks %q:\n%s", want, text)
