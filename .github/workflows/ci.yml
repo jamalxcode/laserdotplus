@@ -140,7 +140,15 @@ jobs:
           netsh advfirewall firewall add rule name=LaserdotPlus-ci-no-network dir=out action=block program="$(cygpath -w "$PWD/laserdotd.exe")" enable=yes
           LASERDOTD="$PWD/laserdotd.exe" dotnet test windows/LaserdotKit.Tests
       - name: build the window
-        run: dotnet publish windows/LaserdotPlus -c Release -o out/app
+        run: |
+          dotnet publish windows/LaserdotPlus -c Release -o out/app
+          find windows/LaserdotPlus out/app -name "*.pri" | xargs -r ls -la
+          # The window's resources (WinUI's styles merged in): an unpackaged app
+          # reads resources.pri beside its .exe.
+          if [ ! -f out/app/resources.pri ]; then
+            pri=$(find windows/LaserdotPlus/bin/Release -name "LaserdotPlus.pri" -o -name "resources.pri" | head -1)
+            [ -n "$pri" ] && cp "$pri" out/app/resources.pri && echo "copied $pri"
+          fi
       - name: self-test (the real window)
         run: |
           cp laserdotd.exe out/app/
