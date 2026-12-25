@@ -2,6 +2,19 @@
 
 What's new in each version, in plain words. A new `## x.y.z` section is released when CI passes on main.
 
+## 0.1.52
+
+- **Windows: updates itself, like the Mac.** Tools ▸ Check for Updates… tells you when a newer version is out
+  (Laserdot+ looks once a day; Tools ▸ Look for updates changes that). **Install and Relaunch** downloads it from
+  GitHub, checks it is Laserdot+, Windows asks for permission once, and the new version opens. This version you
+  install by hand; the next ones it installs itself.
+- **Drives (Mac and Windows): an index on a drive keeps no extra files.** Laserdot+'s index on a drive no longer uses
+  a memory-mapped side file, which can stall a slow SD card (on Windows the whole card stopped answering), and
+  nothing is left behind when a drive is pulled out.
+- **Windows: pictures show again** on PCs where Windows changed how it hands files over. On Windows Insider builds
+  whose own video and PDF readers are broken, videos and PDFs keep their icons.
+- **Windows: the icon from 0.1.51** (its Windows installer didn't come out then).
+
 ## 0.1.51
 
 - **Windows: the Mac app's icon** — in the taskbar, Alt+Tab, the title bar, the Start menu and Settings ▸ Apps.
