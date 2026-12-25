@@ -56,6 +56,68 @@ func TestWindowsDriveDiagnostic(t *testing.T) {
 		})
 		t.Log(line)
 	}
+	// The removable letters again, every way of asking, all at once, each
+	// for up to 60 s: which questions answer, and how long they take.
+	for i := 0; i < 26; i++ {
+		root := string(rune('A'+i)) + `:\`
+		r, _ := windows.UTF16PtrFromString(root)
+		if mask&(1<<i) == 0 || windows.GetDriveType(r) != windows.DRIVE_REMOVABLE {
+			continue
+		}
+		dev, _ := windows.UTF16PtrFromString(`\\.\` + root[:2])
+		star, _ := windows.UTF16PtrFromString(root + "*")
+		ways := map[string]func() error{
+			"stat": func() error { _, err := os.Stat(root); return err },
+			"GetVolumeInformation": func() error {
+				var fs [windows.MAX_PATH + 1]uint16
+				return windows.GetVolumeInformation(r, nil, 0, nil, nil, nil, &fs[0], uint32(len(fs)))
+			},
+			"GetDiskFreeSpaceEx": func() error { var a, b, c uint64; return windows.GetDiskFreeSpaceEx(r, &a, &b, &c) },
+			"FindFirstFile": func() error {
+				var d windows.Win32finddata
+				h, err := windows.FindFirstFile(star, &d)
+				if err == nil {
+					windows.FindClose(h)
+				}
+				return err
+			},
+			"media-check": func() error {
+				h, err := windows.CreateFile(dev, 0, windows.FILE_SHARE_READ|windows.FILE_SHARE_WRITE, nil, windows.OPEN_EXISTING, 0, 0)
+				if err != nil {
+					return err
+				}
+				defer windows.CloseHandle(h)
+				var n uint32
+				return windows.DeviceIoControl(h, 0x2D0800 /* IOCTL_STORAGE_CHECK_VERIFY2 */, nil, 0, nil, 0, &n, nil)
+			},
+		}
+		type res struct {
+			way string
+			err error
+			d   time.Duration
+		}
+		out := make(chan res, len(ways))
+		for way, f := range ways {
+			go func() { s := time.Now(); err := f(); out <- res{way, err, time.Since(s)} }()
+		}
+		deadline := time.After(60 * time.Second)
+		got := map[string]bool{}
+	wait:
+		for range ways {
+			select {
+			case x := <-out:
+				got[x.way] = true
+				t.Logf("%s %s: err=%v after %v", root, x.way, x.err, x.d.Round(time.Millisecond))
+			case <-deadline:
+				break wait
+			}
+		}
+		for way := range ways {
+			if !got[way] {
+				t.Logf("%s %s: NO ANSWER in 60 s", root, way)
+			}
+		}
+	}
 	roots, ok := driveRoots()
 	t.Logf("driveRoots=%v ok=%v", roots, ok)
 	start := time.Now()
