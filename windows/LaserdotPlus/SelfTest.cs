@@ -22,6 +22,18 @@ sealed class SelfTest
         Directory.CreateDirectory(outDir);
     }
 
+    int outside;
+
+    /// The results' names — only those inside the test folder. A result from
+    /// anywhere else is counted, never named (the report is printed in CI).
+    List<string> Names(string folder)
+    {
+        var root = Path.GetFullPath(folder).TrimEnd('\\') + "\\";
+        var inside = w.Hits.Where(h => h.Path.StartsWith(root, StringComparison.OrdinalIgnoreCase)).ToList();
+        outside += w.Hits.Count - inside.Count;
+        return inside.Select(h => h.Name).ToList();
+    }
+
     Task Searched()
     {
         var done = new TaskCompletionSource();
@@ -44,28 +56,29 @@ sealed class SelfTest
             await Searched();
             await Task.Delay(800);
             report["all_count"] = w.Hits.Count;
-            report["all_names"] = w.Hits.Select(h => h.Name).ToList();
+            report["all_names"] = Names(folder);
             await Shot("all");
 
             w.LibraryForTest.Text = "invoice";
             await Searched();
-            report["search_invoice"] = w.Hits.Select(h => h.Name).ToList();
+            report["search_invoice"] = Names(folder);
 
             w.LibraryForTest.Text = "";
             w.LibraryForTest.ToggleKind("kind:image");
             await Searched();
             await Task.Delay(500);
-            report["images"] = w.Hits.Select(h => h.Name).ToList();
+            report["images"] = Names(folder);
             w.SelectFirst();
             await Task.Delay(1500);
             await Shot("images");
             report["drives"] = (await Task.Run(engine.Drives)).Count;
+            report["outside"] = outside;
             report["ok"] = true;
         }
         catch (Exception e)
         {
             report["ok"] = false;
-            report["error"] = e.GetType().Name + ": " + e.Message;
+            report["error"] = e.GetType().Name + ": " + LaserdotKit.Redact.Paths(e.Message);
         }
         File.WriteAllText(Path.Combine(outDir, "report.json"), JsonSerializer.Serialize(report, new JsonSerializerOptions { WriteIndented = true }));
         w.Close();

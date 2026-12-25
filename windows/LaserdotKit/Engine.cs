@@ -15,10 +15,14 @@ public sealed class Engine : IDisposable
 
     public string DbPath { get; }
     public string SocketPath { get; }
+    /// Where drives are looked for; null = the drive letters. The self-test
+    /// gives an empty folder, so it never sees (or indexes) a real drive.
+    public string? VolumesDir { get; }
 
-    public Engine(string dbPath, string? socketPath = null)
+    public Engine(string dbPath, string? socketPath = null, string? volumesDir = null)
     {
         DbPath = dbPath;
+        VolumesDir = volumesDir;
         SocketPath = socketPath ?? Path.Combine(Path.GetDirectoryName(dbPath)!, "laserdotd.sock");
     }
 
@@ -65,6 +69,11 @@ public sealed class Engine : IDisposable
         psi.ArgumentList.Add(DbPath);
         psi.ArgumentList.Add("--socket");
         psi.ArgumentList.Add(SocketPath);
+        if (VolumesDir != null)
+        {
+            psi.ArgumentList.Add("--volumes");
+            psi.ArgumentList.Add(VolumesDir);
+        }
         process = Process.Start(psi) ?? throw new EngineException("laserdotd did not start");
         process.ErrorDataReceived += (_, e) => Note(e.Data);
         process.OutputDataReceived += (_, e) => Note(e.Data);

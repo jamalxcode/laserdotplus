@@ -55,9 +55,18 @@ public sealed partial class MainWindow : Window
         SystemBackdrop = new MicaBackdrop();
         AppWindow.Resize(new Windows.Graphics.SizeInt32(1360, 860));
         var testDir = Environment.GetEnvironmentVariable("LASERDOT_SELFTEST");
-        var db = Environment.GetEnvironmentVariable("LASERDOT_DB") ?? Engine.DefaultDbPath();
-        engine = new Engine(db);
-        if (!string.IsNullOrEmpty(testDir)) selfTest = new SelfTest(this, testDir);
+        var db = Environment.GetEnvironmentVariable("LASERDOT_DB");
+        string? volumes = null;
+        if (!string.IsNullOrEmpty(testDir))
+        {
+            // The self-test only runs on its own index and its own (empty)
+            // drives folder: it must never read this PC's files or drives.
+            volumes = Environment.GetEnvironmentVariable("LASERDOT_VOLUMES");
+            if (string.IsNullOrEmpty(db) || string.IsNullOrEmpty(volumes))
+                throw new InvalidOperationException("the self-test needs LASERDOT_DB and LASERDOT_VOLUMES");
+            selfTest = new SelfTest(this, testDir);
+        }
+        engine = new Engine(string.IsNullOrEmpty(db) ? Engine.DefaultDbPath() : db, volumesDir: volumes);
         Build();
         poll = DispatcherQueue.CreateTimer();
         poll.Interval = TimeSpan.FromSeconds(3);

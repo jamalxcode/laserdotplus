@@ -13,7 +13,9 @@ public sealed class EngineTests : IDisposable
         Directory.CreateDirectory(Path.Combine(dir, "files", "Photos"));
         File.WriteAllText(Path.Combine(dir, "files", "invoice march.pdf"), "%PDF-1.4");
         File.WriteAllText(Path.Combine(dir, "files", "Photos", "beach trip.jpg"), "not really a picture");
-        engine = new Engine(Path.Combine(dir, "data", "index.db"));
+        // An empty drives folder: the test never sees this computer's drives.
+        Directory.CreateDirectory(Path.Combine(dir, "volumes"));
+        engine = new Engine(Path.Combine(dir, "data", "index.db"), volumesDir: Path.Combine(dir, "volumes"));
     }
 
     [Fact]
@@ -32,7 +34,7 @@ public sealed class EngineTests : IDisposable
         Assert.Equal(new[] { "beach trip.jpg", "invoice march.pdf" }, all.Hits.Select(h => h.Name).ToArray());
         var d = engine.Details(all.Hits[1].Path);
         Assert.Equal("invoice march.pdf", d.Name);
-        Assert.NotNull(engine.Drives());
+        Assert.Empty(engine.Drives());
         var kinds = engine.Refine("-kind:folder").First(g => g.Id == "kind");
         Assert.Contains(kinds.Options, o => o.Token == "kind:image" && o.Count == 1);
     }
