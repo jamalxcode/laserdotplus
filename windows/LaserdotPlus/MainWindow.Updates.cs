@@ -208,8 +208,11 @@ public sealed partial class MainWindow
             var outText = p.StandardOutput.ReadToEndAsync();
             _ = p.StandardError.ReadToEndAsync();
             if (!p.WaitForExit(60_000)) { try { p.Kill(); } catch (InvalidOperationException) { } return null; }
-            var v = outText.Result.Trim();
-            return p.ExitCode == 0 && v.Length > 0 ? v : null;
+            var lines = outText.Result.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            if (p.ExitCode != 0 || lines.Length == 0) return null;
+            // A newer version without a Windows installer yet: this copy is
+            // the latest one there is for Windows.
+            return lines.Contains("no-installer") ? CurrentVersion : lines[0];
         }
         catch (Exception e) when (e is IOException or System.ComponentModel.Win32Exception) { return null; }
     }

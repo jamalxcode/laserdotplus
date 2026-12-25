@@ -5,7 +5,8 @@
 //
 //   laserdotplus-update-check
 //       asks which release is the latest (one HEAD request) and prints its
-//       version ("0.1.51").
+//       version ("0.1.51"), and "no-installer" on a second line when that
+//       release has no Windows installer (yet).
 //   laserdotplus-update-check --install 0.1.51 --app "C:\Program Files\LaserdotPlus" --pid 123
 //       (run from a copy in the temporary folder) downloads that release's
 //       installer from GitHub, checks it is Laserdot+ at that version and prints
@@ -67,6 +68,14 @@ string? Latest(HttpClient c)
     if (loc == null) return null;
     var tag = loc.TrimEnd('/').Split('/').Last();
     return tag.StartsWith('v') && Regex.IsMatch(tag[1..], @"^[0-9]+\.[0-9]+\.[0-9]+$") ? tag[1..] : null;
+}
+
+bool HasInstaller(HttpClient c, string version)
+{
+    using var req = new HttpRequestMessage(HttpMethod.Head, $"{Repo}/releases/download/v{version}/LaserdotPlus-{version}-Setup.msi");
+    using var resp = c.Send(req);
+    var code = (int)resp.StatusCode;
+    return code is >= 200 and < 400;
 }
 
 void Download(HttpClient c, string url, string to)
@@ -178,6 +187,9 @@ try
     var latest = Latest(c);
     if (latest == null) return Fail("no answer from GitHub: no release found");
     Console.WriteLine(latest);
+    // A release can come out before its Windows installer (or without it):
+    // then there is nothing to install yet.
+    if (!HasInstaller(c, latest)) Console.WriteLine("no-installer");
     return 0;
 }
 catch (Exception e) when (e is HttpRequestException or TaskCanceledException)

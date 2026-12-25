@@ -180,10 +180,10 @@ jobs:
       # then its installer downloaded and checked — nothing installed.
       - name: the update helper finds and checks the latest release
         run: |
-          latest=$(out/app/laserdotplus-update-check.exe)
-          echo "latest: $latest"
-          echo "$latest" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+$'
-          out/app/laserdotplus-update-check.exe --install "$latest" --check-only | tee "$RUNNER_TEMP/update.txt"
+          out/app/laserdotplus-update-check.exe | tee "$RUNNER_TEMP/latest.txt"
+          head -1 "$RUNNER_TEMP/latest.txt" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+'
+          # 0.1.50 has a Windows installer; 0.1.51 came out without one.
+          out/app/laserdotplus-update-check.exe --install 0.1.50 --check-only | tee "$RUNNER_TEMP/update.txt"
           grep -qx ready "$RUNNER_TEMP/update.txt"
           # A wrong version is refused (no such release).
           if out/app/laserdotplus-update-check.exe --install 0.0.1 --check-only; then echo "0.0.1 was accepted"; exit 1; fi
