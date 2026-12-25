@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The engine client and the shared logic of the Windows app (no UI): it
+       builds and is tested on any system, against a real laserdotd. -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <RootNamespace>LaserdotKit</RootNamespace>
+  </PropertyGroup>
+</Project>

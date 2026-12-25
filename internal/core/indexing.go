@@ -57,6 +57,15 @@ func (ld *Laserdot) ScanOptions() scan.Options {
 			lib = c
 		}
 		opts.OnlyChildren = map[string][]string{lib: {"Mobile Documents"}}
+		// Windows: AppData is the same kind of folder (programs' data and
+		// caches): nothing in it is indexed.
+		if runtime.GOOS == "windows" {
+			appData := filepath.Join(home, "AppData")
+			if c, err := canonical(appData); err == nil {
+				appData = c
+			}
+			opts.OnlyChildren[appData] = []string{}
+		}
 	}
 	return opts
 }

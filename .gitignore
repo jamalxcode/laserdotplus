@@ -4,3 +4,8 @@ app/.build/
 __pycache__/
 *.dmg
 .DS_Store
+
+# Windows app (dotnet)
+windows/**/bin/
+windows/**/obj/
+out/
