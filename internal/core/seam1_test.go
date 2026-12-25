@@ -80,12 +80,13 @@ func newFixture(t *testing.T) *fixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { ld.Close() })
+	f := &fixture{db: db, ld: ld}
+	t.Cleanup(func() { f.ld.Close() }) // the one open at the end (a test may reopen it)
 	if _, err := ld.Index(root); err != nil {
 		t.Fatal(err)
 	}
-	root, _ = filepath.EvalSymlinks(root)
-	return &fixture{root: root, db: db, ld: ld}
+	f.root, _ = filepath.EvalSymlinks(root)
+	return f
 }
 
 func (f *fixture) search(t *testing.T, q string) *SearchResults {

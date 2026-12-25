@@ -28,8 +28,8 @@ func TestNumbered(t *testing.T) {
 }
 
 func TestTrashesIntoTheFreedesktopTrash(t *testing.T) {
-	if runtime.GOOS == "darwin" {
-		t.Skip("macOS uses the Finder's Trash")
+	if runtime.GOOS == "darwin" || runtime.GOOS == "windows" {
+		t.Skip("macOS uses the Finder's Trash, Windows the Recycle Bin")
 	}
 	home, _ := filepath.EvalSymlinks(t.TempDir())
 	t.Setenv("XDG_DATA_HOME", home)

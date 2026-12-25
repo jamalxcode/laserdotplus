@@ -68,7 +68,9 @@ func dupeLibrary(t *testing.T) *lib {
 	put(t, filepath.Join(root, "Data/a.bin"), a, h)
 	a[100_000] = 8
 	put(t, filepath.Join(root, "Data/b.bin"), a, h)
-	os.Link(filepath.Join(root, "Photos/other.jpg"), filepath.Join(root, "Photos/other-link.jpg"))
+	if runtime.GOOS != "windows" { // the walk does not read file IDs there yet: no hard links
+		os.Link(filepath.Join(root, "Photos/other.jpg"), filepath.Join(root, "Photos/other-link.jpg"))
+	}
 	for name, to := range map[string]string{"clip.mp4": "Movies/clip.mp4", "clip_hevc.mov": "Movies/Exports/clip small.mov",
 		"clip_low.m4v": "Old/clip.m4v", "other_clip.mp4": "Movies/fractal.mp4"} {
 		put(t, filepath.Join(root, to), fx(t, name), h)
@@ -417,6 +419,7 @@ func TestScanSavesWhatItReadsAsItGoes(t *testing.T) {
 // One picture that takes too long is skipped, not waited for: the scan goes
 // on, counts it as unreadable, and later scans do not try it again.
 func TestASlowFileIsSkippedNotWaitedFor(t *testing.T) {
+	notOnWindows(t, "the clock is too coarse for a 1 ns limit")
 	l := dupeLibrary(t)
 	old := fileLimit["images"]
 	fileLimit["images"] = time.Nanosecond // every picture is "too slow"

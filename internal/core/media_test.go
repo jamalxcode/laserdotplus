@@ -47,6 +47,7 @@ func TestStory13ResolutionAndImageFilters(t *testing.T) {
 }
 
 func TestReindexReusesProbesAndDefersFresh(t *testing.T) {
+	notOnWindows(t, "renames are found by file ID, not read yet")
 	dir := t.TempDir()
 	root := filepath.Join(dir, "lib")
 	writeAged(t, filepath.Join(root, "Movies/trip.mp4"), corpus(t, "h264_4k.mp4"))

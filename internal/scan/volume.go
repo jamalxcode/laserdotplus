@@ -112,7 +112,8 @@ func sameContainer(a, b string) bool {
 	return strings.HasPrefix(a, "/dev/disk") && disk(a) == disk(b)
 }
 
-// ListVolumes lists the volumes mounted in dir (/Volumes on macOS), sorted
+// ListVolumes lists the volumes mounted in dir (/Volumes on macOS; "" on
+// Windows: the drive letters), sorted
 // by mount path. With mountsOnly, a folder counts only if it is a mount
 // point (its device differs from dir's); tests pass false to use plain
 // folders as stand-in drives. Symlinks (/Volumes/Macintosh HD → /) are
@@ -127,7 +128,7 @@ func ListVolumes(dir string, mountsOnly bool) []Volume {
 			only[filepath.Clean(m)] = true
 		}
 	}
-	if mountsOnly {
+	if dir == "" {
 		if roots, ok := driveRoots(); ok { // Windows: the drive letters
 			var out []Volume
 			for _, r := range roots {

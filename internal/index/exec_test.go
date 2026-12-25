@@ -2,6 +2,7 @@ package index
 
 import (
 	"errors"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
@@ -12,7 +13,7 @@ import (
 // tree builds a store from "path|size|modified" lines under root /r.
 func tree(t *testing.T, lines ...string) *Store {
 	t.Helper()
-	raw := []RawEntry{{Parent: -1, Name: "/r", IsDir: true}}
+	raw := []RawEntry{{Parent: -1, Name: filepath.FromSlash("/r"), IsDir: true}}
 	idx := map[string]int{"": 0}
 	for _, l := range lines {
 		var path string
@@ -62,7 +63,7 @@ func search(t *testing.T, s *Store, q string, page Page) []string {
 	}
 	var out []string
 	for _, r := range s.Rank(hits, c, page, 0) {
-		out = append(out, strings.TrimPrefix(s.Path(r.ID), "/r/"))
+		out = append(out, strings.TrimPrefix(filepath.ToSlash(s.Path(r.ID)), "/r/"))
 	}
 	return out
 }
@@ -116,11 +117,11 @@ func TestClausesAndNegation(t *testing.T) {
 func TestFileFilters(t *testing.T) {
 	s := fixture(t)
 	for q, want := range map[string][]string{
-		"kind:video":            {"Movies/clip.mp4", "Movies/film.mkv"},
-		"ext:mkv":               {"Movies/film.mkv"},
-		"fsize:>1gb":            {"Movies/film.mkv"},
-		"in:/r/docs pdf -march": {"docs/receipt.pdf", "docs/reinvoiced.pdf"},
-		"kind:folder":           {".cache", "docs", "Movies"},
+		"kind:video": {"Movies/clip.mp4", "Movies/film.mkv"},
+		"ext:mkv":    {"Movies/film.mkv"},
+		"fsize:>1gb": {"Movies/film.mkv"},
+		"in:" + filepath.FromSlash("/r/docs") + " pdf -march": {"docs/receipt.pdf", "docs/reinvoiced.pdf"},
+		"kind:folder": {".cache", "docs", "Movies"},
 	} {
 		if got := search(t, s, q, Page{Sort: ByName, Limit: 50}); !reflect.DeepEqual(got, want) {
 			t.Errorf("%s: %q, want %q", q, got, want)
@@ -159,7 +160,7 @@ func TestLargeSortUsesPresortedOrder(t *testing.T) {
 		lines = append(lines, "d/f"+strings.Repeat("x", i%7)+itoa(i)+"|"+itoa(i))
 	}
 	s := tree(t, lines...)
-	got := search(t, s, "in:/r/d", Page{Sort: BySize, Limit: 3})
+	got := search(t, s, "in:"+filepath.FromSlash("/r/d"), Page{Sort: BySize, Limit: 3})
 	if !reflect.DeepEqual(got, []string{"d/fxx24999", "d/fx24998", "d/f24997"}) {
 		t.Errorf("%q", got)
 	}
@@ -178,11 +179,11 @@ func itoa(i int) string {
 
 func TestResolveAndWithin(t *testing.T) {
 	s := fixture(t)
-	id, ok := s.Resolve("/r/docs/receipt.pdf")
+	id, ok := s.Resolve(filepath.FromSlash("/r/docs/receipt.pdf"))
 	if !ok || s.Name(id) != "receipt.pdf" {
 		t.Fatal("resolve")
 	}
-	d, _ := s.Resolve("/r/docs")
+	d, _ := s.Resolve(filepath.FromSlash("/r/docs"))
 	if s.Within(d).GetCardinality() != 4 {
 		t.Error("within")
 	}

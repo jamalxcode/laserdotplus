@@ -159,6 +159,7 @@ func TestJunkWalksOneAtATime(t *testing.T) {
 
 // What a walk can't read is counted: its list may be incomplete, and says so.
 func TestAnUnreadableFolderIsCounted(t *testing.T) {
+	notOnWindows(t, "chmod does not take read access away")
 	if os.Geteuid() == 0 {
 		t.Skip("root reads every folder")
 	}

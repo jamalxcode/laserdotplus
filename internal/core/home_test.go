@@ -10,6 +10,7 @@ import (
 // Indexing the home folder skips ~/Library (app data and caches) except
 // iCloud Drive, so the default scope stays the user's own files.
 func TestHomeSkipsLibraryButKeepsICloudDrive(t *testing.T) {
+	notOnWindows(t, "no ~/Library")
 	dir, _ := filepath.EvalSymlinks(t.TempDir()) // macOS: /var → /private/var
 	home := filepath.Join(dir, "home")
 	t.Setenv("HOME", home)
@@ -89,6 +90,7 @@ func TestStorage(t *testing.T) {
 // Storage measures them from the disk so they count at their real size, and
 // counts them as apps, not files (the owner saw /Applications at 25 KB).
 func TestStorageCountsAppsAtTheirRealSize(t *testing.T) {
+	notOnWindows(t, "no .app packages")
 	dir, _ := filepath.EvalSymlinks(t.TempDir())
 	apps := filepath.Join(dir, "Applications")
 	write(t, apps, "Big.app/Contents/MacOS/Big", strings.Repeat("x", 70000))

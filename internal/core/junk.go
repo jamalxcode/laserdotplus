@@ -275,7 +275,7 @@ func (ld *Laserdot) JunkIndexed(root string) []JunkItem {
 				continue
 			}
 			p := s.Path(id)
-			if within(p, homeLibrary) || strings.Contains(p, "/.laserdot/") {
+			if within(p, homeLibrary) || strings.Contains(p, string(os.PathSeparator)+".laserdot"+string(os.PathSeparator)) {
 				continue
 			}
 			name := s.Name(id)

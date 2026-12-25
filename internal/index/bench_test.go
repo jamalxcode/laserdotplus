@@ -16,7 +16,7 @@ func synthetic(n int) []RawEntry {
 	words := []string{"invoice", "report", "holiday", "march", "final", "draft", "IMG", "scan", "budget", "notes",
 		"فاتورة", "تقرير", "café", "résumé", "project", "backup", "movie", "track", "photo", "2024"}
 	exts := []string{"pdf", "txt", "jpg", "png", "mkv", "mp4", "flac", "docx", "go", "rs", "zip", "heic"}
-	raw := []RawEntry{{Parent: -1, Name: "/bench", IsDir: true}}
+	raw := []RawEntry{{Parent: -1, Name: filepath.FromSlash("/bench"), IsDir: true}}
 	dirs := []int{0}
 	for len(raw) < n {
 		if len(raw)%50 == 0 {

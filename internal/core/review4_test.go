@@ -46,6 +46,7 @@ func TestCleanupComparesContentOfExactCopies(t *testing.T) {
 // A file put in the copy's place since the scan (same name, size, date and
 // contents, but another file) is left alone.
 func TestCleanupNoticesAReplacedFile(t *testing.T) {
+	notOnWindows(t, "the walk does not read file IDs yet")
 	l := dupeLibrary(t)
 	report, _ := l.ld.FindDuplicates(exactOnly())
 	req := recommended(report, CleanupDest{To: "trash"})

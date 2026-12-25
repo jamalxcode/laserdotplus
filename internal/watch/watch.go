@@ -16,6 +16,7 @@
 package watch
 
 import (
+	"os"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -309,10 +310,10 @@ func isUnder(p, r string) bool {
 	switch {
 	case p == r:
 		return true
-	case r == "/":
-		return strings.HasPrefix(p, "/")
+	case strings.HasSuffix(r, string(os.PathSeparator)): // "/" or "D:\"
+		return strings.HasPrefix(p, r)
 	default:
-		return len(p) > len(r) && p[len(r)] == '/' && strings.HasPrefix(p, r)
+		return len(p) > len(r) && p[len(r)] == os.PathSeparator && strings.HasPrefix(p, r)
 	}
 }
 

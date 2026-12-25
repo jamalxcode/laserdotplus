@@ -77,6 +77,7 @@ func pageAll() index.Page {
 // Entries an older version indexed under ~/Library (caches, app data) are
 // taken out; iCloud Drive stays.
 func TestPruneLibraryRemovesCachesKeepsICloud(t *testing.T) {
+	notOnWindows(t, "no ~/Library")
 	dir, _ := filepath.EvalSymlinks(t.TempDir())
 	home := filepath.Join(dir, "home")
 	write(t, home, "Documents/report.pdf", "x")

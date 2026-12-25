@@ -26,7 +26,7 @@ func rel(t *testing.T, root string, entries []Entry) []string {
 	var out []string
 	for _, e := range entries {
 		r, _ := filepath.Rel(root, e.Path)
-		out = append(out, r)
+		out = append(out, filepath.ToSlash(r))
 	}
 	return out
 }

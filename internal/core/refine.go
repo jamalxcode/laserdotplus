@@ -518,7 +518,7 @@ func resultFolders(s *index.Store, hits *roaring.Bitmap, limit int) []uint32 {
 // folderToken: a folder's path as the in: filter takes it (~ for home).
 func folderToken(p string) string {
 	if home, err := os.UserHomeDir(); err == nil && home != "" {
-		if rest, ok := strings.CutPrefix(p, home); ok && (rest == "" || strings.HasPrefix(rest, "/")) {
+		if rest, ok := strings.CutPrefix(p, home); ok && (rest == "" || strings.HasPrefix(rest, string(os.PathSeparator))) {
 			return "~" + rest
 		}
 	}

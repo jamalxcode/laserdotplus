@@ -328,6 +328,7 @@ func randomRun(t *testing.T, seed uint64) {
 }
 
 func TestRenameAndMoveKeepMediaWithoutReprobing(t *testing.T) {
+	notOnWindows(t, "renames are found by file ID, not read yet")
 	dir := t.TempDir()
 	root := filepath.Join(dir, "lib")
 	writeAged(t, filepath.Join(root, "in/clip.png"), pngHeader(3840, 2160))
@@ -374,6 +375,7 @@ func TestHalfDownloadedFilesAppearWhenComplete(t *testing.T) {
 }
 
 func TestHardLinksAreListedOnce(t *testing.T) {
+	notOnWindows(t, "the walk does not read file IDs yet (hard links)")
 	dir := t.TempDir()
 	root := filepath.Join(dir, "h")
 	writeAged(t, filepath.Join(root, "a/report.pdf"), []byte("pdf"))

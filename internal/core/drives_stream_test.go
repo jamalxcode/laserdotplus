@@ -160,17 +160,17 @@ func TestAReturningDriveIsCaughtUpByItsFolderTimes(t *testing.T) {
 // the queue (and the folders on the way to it).
 func TestSearchDemandRaisesFolders(t *testing.T) {
 	var d demand
-	d.add([]string{"/Volumes/Big/Projects/2024"})
+	d.add([]string{filepath.FromSlash("/Volumes/Big/Projects/2024")})
 	switch {
-	case d.priority("/Volumes/Big/Projects/2024/raw") <= d.priority("/Volumes/Big/Projects"):
+	case d.priority(filepath.FromSlash("/Volumes/Big/Projects/2024/raw")) <= d.priority(filepath.FromSlash("/Volumes/Big/Projects")):
 		t.Error("inside the searched folder comes first")
-	case d.priority("/Volumes/Big/Projects") <= d.priority("/Volumes/Big/Other"):
+	case d.priority(filepath.FromSlash("/Volumes/Big/Projects")) <= d.priority(filepath.FromSlash("/Volumes/Big/Other")):
 		t.Error("the way to it comes next")
-	case d.priority("/Volumes/Big/Other") != 0:
+	case d.priority(filepath.FromSlash("/Volumes/Big/Other")) != 0:
 		t.Error("the rest unchanged")
 	}
 	v := d.currentVersion()
-	d.add([]string{"/Volumes/Big/Other"})
+	d.add([]string{filepath.FromSlash("/Volumes/Big/Other")})
 	if d.currentVersion() == v {
 		t.Error("a new search reorders the queue")
 	}

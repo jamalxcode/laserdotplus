@@ -32,6 +32,7 @@ func TestFindJunk(t *testing.T) {
 	got := map[string]string{}
 	for _, j := range FindJunk(root, nil) {
 		rel, _ := filepath.Rel(root, j.Path)
+		rel = filepath.ToSlash(rel)
 		got[rel] = j.Why
 	}
 	want := map[string]string{
@@ -107,6 +108,7 @@ func TestJunkFromTheIndex(t *testing.T) {
 	got := map[string]string{}
 	for _, j := range ld.JunkIndexed(root) {
 		rel, _ := filepath.Rel(root, j.Path)
+		rel = filepath.ToSlash(rel)
 		got[rel] = j.Why
 	}
 	if got["Docs/empty.txt"] != "empty_file" || got["Old/Nested"] != "empty_folder" || got["Docs/real.txt"] != "" || got["Docs"] != "" {
@@ -132,6 +134,7 @@ func TestJunkNotedWhileIndexing(t *testing.T) {
 	got := map[string]string{}
 	for _, j := range ld.JunkIndexed(root) {
 		rel, _ := filepath.Rel(root, j.Path)
+		rel = filepath.ToSlash(rel)
 		got[rel] = j.Why
 	}
 	if got["Photos/.DS_Store"] != "system" || got["Downloads/film.mkv.part"] != "partial" {

@@ -20,7 +20,7 @@ import (
 
 // shortDir: socket paths are limited to ~104 bytes on macOS.
 func shortDir(t *testing.T) string {
-	d, err := os.MkdirTemp("/tmp", "ldd")
+	d, err := os.MkdirTemp(shortBase(), "ldd")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -338,4 +338,12 @@ func TestTouchedFolderIsListedAgain(t *testing.T) {
 	if err := c.Call(&ipc.Request{Op: ipc.OpTouched}, &stats); err == nil {
 		t.Error("touched needs a folder")
 	}
+}
+
+// shortBase: /tmp, or the system's temporary folder where there is none.
+func shortBase() string {
+	if runtime.GOOS == "windows" {
+		return os.TempDir()
+	}
+	return "/tmp"
 }

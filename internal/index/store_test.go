@@ -1,6 +1,7 @@
 package index
 
 import (
+	"path/filepath"
 	"reflect"
 	"slices"
 	"testing"
@@ -12,6 +13,9 @@ import (
 )
 
 func re(parent int, name string, dir bool) RawEntry {
+	if parent < 0 {
+		name = filepath.FromSlash(name) // a root: "/r" is "\\r" on Windows
+	}
 	return RawEntry{Parent: parent, Name: name, IsDir: dir}
 }
 
@@ -34,7 +38,7 @@ func namesOf(s *Store, bm *roaring.Bitmap) []string {
 
 func mustResolve(t *testing.T, s *Store, p string) uint32 {
 	t.Helper()
-	id, ok := s.Resolve(p)
+	id, ok := s.Resolve(filepath.FromSlash(p))
 	if !ok {
 		t.Fatalf("%s not found", p)
 	}
@@ -48,10 +52,10 @@ func TestPreorderResolveAndWithin(t *testing.T) {
 		t.Error(got)
 	}
 	b1 := mustResolve(t, s, "/root/b/b1.txt")
-	if s.Path(b1) != "/root/b/b1.txt" || s.FoldedPath(b1) != "/root/b/b1.txt" {
+	if filepath.ToSlash(s.Path(b1)) != "/root/b/b1.txt" || filepath.ToSlash(s.FoldedPath(b1)) != "/root/b/b1.txt" {
 		t.Error(s.Path(b1))
 	}
-	if _, ok := s.Resolve("/root/zzz"); ok {
+	if _, ok := s.Resolve(filepath.FromSlash("/root/zzz")); ok {
 		t.Error("zzz")
 	}
 	if _, ok := s.Resolve("/elsewhere"); ok {
@@ -66,7 +70,7 @@ func TestAppendKillMove(t *testing.T) {
 	if got := namesOf(s, s.Within(a)); !reflect.DeepEqual(got, []string{"a1.txt", "a2.txt", "a3.txt"}) {
 		t.Error(got)
 	}
-	if id, _ := s.Resolve("/root/a/a3.txt"); id != nw {
+	if id, _ := s.Resolve(filepath.FromSlash("/root/a/a3.txt")); id != nw {
 		t.Error("resolve appended")
 	}
 	s.Kill(mustResolve(t, s, "/root/a/a1.txt"))
@@ -74,7 +78,7 @@ func TestAppendKillMove(t *testing.T) {
 		t.Error(got)
 	}
 	s.RenameMove(a, b, "moved")
-	if s.Path(nw) != "/root/b/moved/a3.txt" {
+	if filepath.ToSlash(s.Path(nw)) != "/root/b/moved/a3.txt" {
 		t.Error(s.Path(nw))
 	}
 	if got := namesOf(s, s.Within(b)); !reflect.DeepEqual(got, []string{"a2.txt", "a3.txt", "b1.txt", "moved"}) {
@@ -83,7 +87,7 @@ func TestAppendKillMove(t *testing.T) {
 	if n := s.Within(mustResolve(t, s, "/root")).GetCardinality(); n != 5 {
 		t.Error(n)
 	}
-	if _, ok := s.Resolve("/root/a"); ok {
+	if _, ok := s.Resolve(filepath.FromSlash("/root/a")); ok {
 		t.Error("old path")
 	}
 	mustResolve(t, s, "/root/b/moved/a2.txt")
@@ -209,7 +213,7 @@ func TestLargeSortMergesAppended(t *testing.T) {
 	s := Build(raw)
 	s.Append(0, RawEntry{Name: "big", Size: 1 << 40})
 	s.Append(0, RawEntry{Name: "mid", Size: 20_999})
-	pq, _ := query.ParseAt("in:/r", 0)
+	pq, _ := query.ParseAt("in:"+filepath.FromSlash("/r"), 0)
 	c, _ := query.Compile(pq, false)
 	hits, _ := s.Execute(c)
 	var got []string

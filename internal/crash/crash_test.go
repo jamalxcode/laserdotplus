@@ -46,4 +46,10 @@ func TestRedactRemovesPaths(t *testing.T) {
 	if strings.Contains(got, "secret") || strings.Contains(got, "Movies") || strings.Contains(got, "plex") && strings.Contains(got, "Films") {
 		t.Errorf("%q", got)
 	}
+	// Windows paths (drive letters, network shares) are files' names too.
+	for _, in := range []string{`open C:\Users\sam\Pictures\secret.jpg: denied`, `read D:/Films/secret.mkv`, `at \\nas\share\secret.mov.`} {
+		if got := Redact(in); strings.Contains(got, "secret") {
+			t.Errorf("%q", got)
+		}
+	}
 }

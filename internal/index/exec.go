@@ -373,7 +373,7 @@ func (s *Store) filter(f *query.CFilter, cand *roaring.Bitmap) (*roaring.Bitmap,
 // symlinks resolved when the path exists).
 func (s *Store) resolveDir(raw string) (uint32, bool) {
 	expanded := raw
-	if rest, ok := strings.CutPrefix(raw, "~"); ok && (rest == "" || strings.HasPrefix(rest, "/")) {
+	if rest, ok := strings.CutPrefix(raw, "~"); ok && (rest == "" || strings.HasPrefix(rest, "/") || strings.HasPrefix(rest, string(os.PathSeparator))) {
 		home, _ := os.UserHomeDir()
 		expanded = home + rest
 	}

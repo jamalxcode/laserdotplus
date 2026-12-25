@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"time"
@@ -402,7 +403,9 @@ func (d *Db) stored(p string) string {
 	if rel == "." {
 		return "."
 	}
-	return "./" + rel
+	// Stored with "/" on every system, so a drive indexed on a Mac reads
+	// on Windows and back.
+	return "./" + filepath.ToSlash(rel)
 }
 
 // unstored turns a stored path back into an absolute one. On a drive,
@@ -429,7 +432,7 @@ func (d *Db) unstored(s string) (string, bool) {
 
 // validName: a drive index entry name must be a plain file name.
 func validName(n string) bool {
-	return n != "" && n != "." && n != ".." && !strings.ContainsAny(n, "/\x00")
+	return n != "" && n != "." && n != ".." && !strings.ContainsAny(n, badNameChars)
 }
 
 // sideFile lists the indexed folders outside the database.
@@ -556,7 +559,7 @@ func insertRow(stmt *sql.Stmt, id, root int64, parent any, name string, e *scan.
 // id and the base row id for its entries.
 func (d *Db) BeginRoot(root string) (rootID, base int64, err error) {
 	rs := d.stored(root)
-	like := strings.TrimSuffix(rs, "/") + "/%"
+	like := likeUnder(rs)
 	tx, err := d.conn.Begin()
 	if err != nil {
 		return 0, 0, err
@@ -936,7 +939,7 @@ func (d *Db) PriorProbes(root string) (map[string]PriorProbe, error) {
 	rs := d.stored(root)
 	rows, err := d.conn.Query(`SELECT e.id, e.parent, e.name, e.is_dir, e.size, e.mtime, e.probe, e.media
 		FROM entries e JOIN roots r ON r.id = e.root WHERE r.path = ?1 OR r.path LIKE ?2 ORDER BY e.id`,
-		rs, strings.TrimSuffix(rs, "/")+"/%")
+		rs, likeUnder(rs))
 	if err != nil {
 		return nil, err
 	}
@@ -1310,4 +1313,24 @@ func (d *Db) Media(id int64) (*media.Record, error) {
 		return nil, nil
 	}
 	return r, nil
+}
+
+// badNameChars may not be in a drive entry's name: a path separator (on
+// Windows also "\\" and the ":" of a drive letter or stream) or NUL.
+var badNameChars = func() string {
+	if runtime.GOOS == "windows" {
+		return "/\\:\x00"
+	}
+	return "/\x00"
+}()
+
+// likeUnder is the LIKE pattern for the stored paths below rs: a drive's
+// paths use "/", this computer's its own separator. "%" and "_" in rs
+// match themselves loosely, as before.
+func likeUnder(rs string) string {
+	sep := string(os.PathSeparator)
+	if strings.HasPrefix(rs, ".") {
+		sep = "/"
+	}
+	return strings.TrimSuffix(rs, sep) + sep + "%"
 }

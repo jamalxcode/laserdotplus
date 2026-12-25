@@ -28,6 +28,10 @@ func SetLog(path string) {
 	mu.Lock()
 	logPath = path
 	mu.Unlock()
+	if path == "" {
+		_ = debug.SetCrashOutput(nil, debug.CrashOptions{}) // lets the old log go (Windows keeps an open file)
+		return
+	}
 	if f, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600); err == nil {
 		_ = debug.SetCrashOutput(f, debug.CrashOptions{})
 		f.Close() // SetCrashOutput keeps its own copy of the file
@@ -62,7 +66,8 @@ func Record(what string, v any, stack []byte) {
 // trim keeps the newest half when the log has grown past MaxLog.
 // pathLike: anything that looks like a file path (Laserdot+ never writes a
 // file's name outside its own disk: the log keeps the bug, not the file).
-var pathLike = regexp.MustCompile(`(~|/)[^\s"'(),]*[^\s"'(),.:;]`)
+// Windows paths too: C:\Users\…, \\server\share\…, and D:/… .
+var pathLike = regexp.MustCompile(`(~|/|[A-Za-z]:[\\/]|\\\\)[^\s"'(),]*[^\s"'(),.:;]`)
 
 // Redact replaces file paths in a message with "<path>".
 func Redact(s string) string { return pathLike.ReplaceAllString(s, "<path>") }
