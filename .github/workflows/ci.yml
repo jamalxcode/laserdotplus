@@ -108,6 +108,12 @@ jobs:
       - run: go vet ./...
       - run: go test ./... -count=1
         shell: bash
+      - name: the network block (firewall rules), shown in full
+        run: go test ./internal/sandbox -run Windows -v -count=1
+        shell: bash
+      - name: build laserdotd.exe
+        run: go build -trimpath -o laserdotd.exe ./cmd/laserdotd
+        shell: bash
 
   app:
     needs: tested
