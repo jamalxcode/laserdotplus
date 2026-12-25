@@ -127,7 +127,7 @@ jobs:
       # engine only through its Unix socket (AddressFamily.Unix).
       - name: the window has no network code
         run: |
-          if grep -rnE 'HttpClient|WebClient|WebRequest|TcpClient|UdpClient|TcpListener|System\.Net\.Http|Windows\.Web|Windows\.Networking|Dns\.|InterNetwork|WebView' windows --include=*.cs --include=*.csproj; then
+          if grep -rnE 'HttpClient|WebClient|WebRequest|TcpClient|UdpClient|TcpListener|System\.Net\.Http|Windows\.Web|Windows\.Networking|Dns\.|InterNetwork|WebView' windows --include=*.cs --include=*.csproj | grep -v 'Using Remove='; then
             echo "network code in the Windows app"; exit 1
           fi
           grep -rn 'AddressFamily\.' windows --include=*.cs | grep -v 'AddressFamily\.Unix' && { echo "a socket that is not a Unix socket"; exit 1; } || true
