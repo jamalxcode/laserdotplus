@@ -2,6 +2,14 @@
 
 What's new in each version, in plain words. A new `## x.y.z` section is released when CI passes on main.
 
+## 0.1.50
+
+- **Windows: a drive that stops answering no longer hides every drive.** An SD card whose reader got stuck kept the
+  whole list of drives from loading. Now each drive is given two seconds; one that doesn't answer is shown as
+  "Not answering · take it out and put it back in" (click it for what to do), and the others show as usual.
+- **Windows: gentler on slow drives.** Drives are checked for changes less often when reading them takes long, so a
+  big SD card is not read without a break.
+
 ## 0.1.49
 
 **Laserdot+ for Windows** (Windows 10 or 11, 64-bit): the same engine and the same window as on the Mac.
