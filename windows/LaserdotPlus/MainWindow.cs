@@ -328,6 +328,7 @@ public sealed partial class MainWindow : Window
             }
             Search();
             if (roots.Count == 0) _ = IndexHome();
+            StartUpdateChecks();
         }
         catch (EngineException e)
         {

@@ -147,6 +147,10 @@ sealed class SelfTest
             await CleanUp(folder);
 
             report["drives"] = (await Task.Run(engine.Drives)).Count;
+            // Tools ▸ Check for Updates… is there (the helper is bundled), and
+            // this copy knows its version (the update compares it).
+            report["updates_menu"] = w.OffersUpdates;
+            report["version"] = MainWindow.CurrentVersion;
             report["outside"] = outside;
             report["ok"] = true;
         }

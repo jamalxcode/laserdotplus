@@ -75,7 +75,9 @@ version is out; **Install and Relaunch** updates Laserdot+ in place.
 and run it (Windows may warn that the publisher is unknown: More info → Run anyway; the installer is not signed). It
 installs Laserdot+ for everyone on the PC with a Start menu entry, and adds two Windows Firewall rules that block its
 engine from the network; the engine checks them and will not start without them. Uninstall it from Settings ▸ Apps;
-that removes the rules too. The Windows version has no self-update yet: install a newer one over it.
+that removes the rules too. **Tools ▸ Check for Updates…** tells you when a newer version is out (Laserdot+ looks
+once a day; Tools ▸ Look for updates changes that); **Install and Relaunch** downloads it from GitHub, Windows asks
+for permission once, and the new version opens.
 
 ## Build
 

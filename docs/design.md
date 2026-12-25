@@ -148,7 +148,7 @@ back from the Recycle Bin, or the last names back.
 
 Not yet on Windows: file IDs (hard links are counted as copies, and a renamed file is read again instead of being
 recognised); folder watching uses polling until `ReadDirectoryChangesW` is added; review mode, the tray, saved views, drive
-checksums and range sliders; self-update (install a newer version over it).
+checksums and range sliders.
 
 **Installing on Windows:** an MSI (`windows/installer/LaserdotPlus.wxs`, WiX 5), not signed: for everyone on the PC,
 in Program Files, with a Start menu entry. It adds the two firewall rules that block `laserdotd.exe` (in and out), so
@@ -156,3 +156,12 @@ the engine's network block holds; uninstalling removes the app and the rules, an
 indexes. Installing the same or a newer version replaces the old one. CI builds it on the owner's PC and installs a
 separate test copy (its own name and rule names), checks the files, the Start menu entry, the rules and
 `laserdotd --check-network`, and uninstalls it. A release adds that tested installer as `LaserdotPlus-Setup.msi`.
+
+**Updates on Windows** (the owner: "build the windows updater like the mac one"): as on the Mac. Tools ▸ Check for
+Updates… and Look for updates (as soon as they are out, once a day — the default —, once a week, only when asked).
+The bundled `laserdotplus-update-check.exe` (`windows/UpdateCheck`) is the only Windows code that uses the network:
+one HEAD request to github.com for the latest version; on Install and Relaunch the app runs a copy of it from the
+temporary folder, which downloads that release's `LaserdotPlus-x.y.z-Setup.msi` from GitHub (redirects to GitHub's
+hosts only), checks its upgrade code and version, says "ready"; the app closes, the helper runs the installer
+(Windows asks for permission once; the installer replaces the old version) and opens Laserdot+ again. It sends
+nothing about the user or their files.

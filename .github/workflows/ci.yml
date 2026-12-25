@@ -135,9 +135,11 @@ jobs:
         run: go build -trimpath -o laserdotd.exe ./cmd/laserdotd
       # The Windows window (windows/): no network code at all — it reaches the
       # engine only through its Unix socket (AddressFamily.Unix).
+      # The update helper (windows/UpdateCheck) is the one exception: it
+      # speaks to GitHub only (spec: the owner's update exception).
       - name: the window has no network code
         run: |
-          if grep -rnE 'HttpClient|WebClient|WebRequest|TcpClient|UdpClient|TcpListener|System\.Net\.Http|Windows\.Web|Windows\.Networking|Dns\.|InterNetwork|WebView' windows --include=*.cs --include=*.csproj | grep -v 'Using Remove='; then
+          if grep -rnE 'HttpClient|WebClient|WebRequest|TcpClient|UdpClient|TcpListener|System\.Net\.Http|Windows\.Web|Windows\.Networking|Dns\.|InterNetwork|WebView' windows --include=*.cs --exclude-dir=UpdateCheck --include=*.csproj | grep -v 'Using Remove='; then
             echo "network code in the Windows app"; exit 1
           fi
           grep -rn 'AddressFamily\.' windows --include=*.cs | grep -v 'AddressFamily\.Unix' && { echo "a socket that is not a Unix socket"; exit 1; } || true
@@ -159,7 +161,13 @@ jobs:
           LASERDOTD="$PWD/laserdotd.exe" dotnet test windows/LaserdotKit.Tests
       - name: build the window
         run: |
-          dotnet publish windows/LaserdotPlus -c Release -o out/app
+          v=$(awk '/^## [0-9]+\.[0-9]+\.[0-9]+/ {print $2; exit}' CHANGELOG.md)
+          dotnet publish windows/LaserdotPlus -c Release -o out/app -p:Version="$v"
+          # The update helper: one file beside the app (the app runs a copy).
+          dotnet publish windows/UpdateCheck -c Release -o out/app
+          rm -f out/app/laserdotplus-update-check.pdb
+          got=$(powershell -NoProfile -Command "(Get-Item out/app/LaserdotPlus.exe).VersionInfo.FileVersion")
+          case "$got" in "$v".*) echo "LaserdotPlus.exe is $got";; *) echo "LaserdotPlus.exe is $got, not $v"; exit 1;; esac
           find windows/LaserdotPlus out/app -name "*.pri" | xargs -r ls -la
           # The window's resources (WinUI's styles merged in): an unpackaged app
           # reads resources.pri beside its .exe.
@@ -167,6 +175,18 @@ jobs:
             pri=$(find windows/LaserdotPlus/bin/Release windows/LaserdotPlus/obj/Release \( -name "LaserdotPlus.pri" -o -name "resources.pri" \) | head -1)
             [ -n "$pri" ] && cp "$pri" out/app/resources.pri && echo "copied $pri"
           fi
+      # The helper against GitHub (the owner's PC has the network; the
+      # engine's firewall rules block laserdotd only): the latest version,
+      # then its installer downloaded and checked — nothing installed.
+      - name: the update helper finds and checks the latest release
+        run: |
+          latest=$(out/app/laserdotplus-update-check.exe)
+          echo "latest: $latest"
+          echo "$latest" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+$'
+          out/app/laserdotplus-update-check.exe --install "$latest" --check-only | tee "$RUNNER_TEMP/update.txt"
+          grep -qx ready "$RUNNER_TEMP/update.txt"
+          # A wrong version is refused (no such release).
+          if out/app/laserdotplus-update-check.exe --install 0.0.1 --check-only; then echo "0.0.1 was accepted"; exit 1; fi
       - name: self-test (the real window)
         run: |
           cp laserdotd.exe out/app/

@@ -180,6 +180,7 @@ public sealed partial class MainWindow
         index.Click += (_, _) => _ = IndexFolder();
         m.Items.Add(index);
         AddTools(m);
+        AddUpdates(m);
         return new DropDownButton { Content = new FontIcon { Glyph = "\uE90F", FontSize = 16 }, Flyout = m };
     }
 

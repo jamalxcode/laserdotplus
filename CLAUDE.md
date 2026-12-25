@@ -34,7 +34,10 @@ the reference: when changing the engine, read its docs (`docs/history/lessons-le
    (`app/Sources/UpdateCheck`) asks github.com which Laserdot+ release is the latest (one HEAD request, ephemeral
    session, no cookies or cache), and on Install and Relaunch downloads that release's DMG from GitHub (redirects only
    to `*.githubusercontent.com`), checks it and swaps it in for the running copy (old one to the Trash). It sends
-   nothing about the user or their files. It runs on Check for Updates… or once a day (on by default). Do not widen
+   nothing about the user or their files. It runs on Check for Updates… or once a day (on by default). On Windows
+   the same helper is `windows/UpdateCheck` (the owner: "build the windows updater like the mac one"): it downloads
+   the release's MSI, checks its upgrade code and version, and runs it once Laserdot+ has quit (Windows asks for
+   permission), then reopens Laserdot+; CI fails on network code anywhere else in `windows/`. Do not widen
    this further. A photo's "Map ↗" link (owner's request, 0.1.42) only hands a Google Maps address to the web browser
    when clicked; the app makes no request.
    No telemetry.

@@ -39,6 +39,8 @@ for t in ("bigOld", "odd", "unclear"):
     need((r.get("listed_" + t) if r.get("listed_" + t) is not None else -1) >= 0, "the %s tab answers" % t)
 need(r.get("outside") == 0, "nothing outside the test folder was shown")
 need(r.get("drives") == 0, "no real drive is seen")
+need(r.get("updates_menu") is True, "Tools offers Check for Updates (the update helper is bundled)")
+need(r.get("version", "0") != "0" and not str(r.get("version")).startswith("1.0.0"), "the app knows its version")
 for s in ("list", "nothing", "grid", "details", "photo", "common", "folder", "cleanup", "junk"):
     need(r.get("shot_" + s) is True, "screenshot " + s)
 for b in bad:

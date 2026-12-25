@@ -7,7 +7,14 @@ namespace LaserdotPlus;
 /// both apps say the same thing.
 static partial class Strings
 {
-    public static string? Get(string key) => table.TryGetValue(key, out var v) ? Windows(v) : null;
+    public static string? Get(string key) =>
+        windowsOnly.TryGetValue(key, out var w) ? w : table.TryGetValue(key, out var v) ? Windows(v) : null;
+
+    /// Where Windows does it differently (not only in other words).
+    static readonly Dictionary<string, string> windowsOnly = new()
+    {
+        ["updates.available.help"] = "You have %@. Install it now: Laserdot+ downloads it from GitHub, Windows asks for permission once, and the new version replaces this one and opens.",
+    };
 
     /// The Mac's words, as Windows says them.
     static readonly (string Mac, string Pc)[] words =
