@@ -144,6 +144,8 @@ sealed class SelfTest
             await w.SelectAll();
             report["selected_all"] = w.SelectedCount;
 
+            await CleanUp(folder);
+
             report["drives"] = (await Task.Run(engine.Drives)).Count;
             report["outside"] = outside;
             report["ok"] = true;
@@ -157,12 +159,68 @@ sealed class SelfTest
         w.Close();
     }
 
-    async Task Shot(string name)
+    /// Clean Up: a copy, junk and a broken video are made in the test folder,
+    /// found, and the copy goes to the Recycle Bin and comes back (Ctrl+Z).
+    async Task CleanUp(string folder)
+    {
+        var clean = Path.Combine(folder, "Clean");
+        Directory.CreateDirectory(clean);
+        var original = Path.Combine(folder, "Photos", "beach trip.jpg");
+        var copy = Path.Combine(clean, "beach copy.jpg");
+        File.Copy(original, copy, true);
+        File.WriteAllBytes(Path.Combine(clean, "Thumbs.db"), new byte[64]);
+        File.WriteAllBytes(Path.Combine(clean, "empty.txt"), Array.Empty<byte>());
+        File.WriteAllBytes(Path.Combine(clean, "broken.mp4"), new byte[2000]);
+        await Task.Run(() => w.EngineForTest.Index(folder));
+        await Task.Delay(1500);
+
+        var cw = w.OpenCleanUp();
+        cw.SelfTesting = true;
+        cw.SetPresetForTest("everything");
+        await cw.FindDuplicates();
+        report["dupe_groups"] = cw.DupeGroups;
+        Inside(cw.ListedNames("duplicates"));
+        await Settle();
+        await Shot("cleanup", cw.RootElement);
+        await cw.TrashCopiesForTest();
+        var left = new[] { original, copy }.Count(File.Exists);
+        report["dupes_moved"] = cw.LastMoved;
+        report["dupes_left"] = left;
+        await w.UndoLast();
+        await Task.Delay(1000);
+        report["undo_restored"] = File.Exists(original) && File.Exists(copy);
+
+        cw.Show("junk");
+        await cw.FindJunk();
+        report["junk"] = cw.Listed("junk");
+        Inside(cw.ListedNames("junk"));
+        await Settle();
+        await Shot("junk", cw.RootElement);
+        cw.Show("broken");
+        await cw.FindBroken();
+        report["broken"] = cw.Listed("broken");
+        Inside(cw.ListedNames("broken"));
+        foreach (var tab in new[] { "bigOld", "odd", "unclear" })
+        {
+            cw.Show(tab);
+            await (tab switch { "bigOld" => cw.FindBigOld(), "odd" => cw.FindOdd(), _ => cw.FindUnclear() });
+            report["listed_" + tab] = cw.Listed(tab);
+        }
+        cw.Close();
+    }
+
+    /// Paths a Clean Up list showed: any outside the test folder is counted.
+    void Inside(IEnumerable<string> paths) =>
+        outside += paths.Count(p => !p.StartsWith(root, StringComparison.OrdinalIgnoreCase));
+
+    Task Shot(string name) => Shot(name, w.RootElement);
+
+    async Task Shot(string name, UIElement element)
     {
         try
         {
             var r = new RenderTargetBitmap();
-            await r.RenderAsync(w.RootElement);
+            await r.RenderAsync(element);
             var pixels = await r.GetPixelsAsync();
             using var file = File.Create(Path.Combine(outDir, name + ".png"));
             using var stream = file.AsRandomAccessStream();

@@ -31,9 +31,15 @@ need(r.get("similar_menu") is True, "Find Similar is offered for a file")
 need(r.get("map") is True, "a photo with a place shows Map")
 need((r.get("common") if r.get("common") is not None else -1) >= 0, "several files chosen show what they share (%s)" % r.get("common"))
 need(r.get("folder") is True, "a folder shows what it holds")
+need((r.get("dupe_groups") or 0) >= 1, "Clean Up finds the copied picture (%s groups)" % r.get("dupe_groups"))
+need(r.get("dupes_moved") == 1 and r.get("dupes_left") == 1, "one copy went to the Recycle Bin, one stayed (%s moved, %s left)" % (r.get("dupes_moved"), r.get("dupes_left")))
+need(r.get("undo_restored") is True, "Ctrl+Z puts the copy back from the Recycle Bin")
+need((r.get("junk") or 0) >= 1, "Clean Up finds the junk (%s)" % r.get("junk"))
+for t in ("bigOld", "odd", "unclear"):
+    need((r.get("listed_" + t) if r.get("listed_" + t) is not None else -1) >= 0, "the %s tab answers" % t)
 need(r.get("outside") == 0, "nothing outside the test folder was shown")
 need(r.get("drives") == 0, "no real drive is seen")
-for s in ("list", "nothing", "grid", "details", "photo", "common", "folder"):
+for s in ("list", "nothing", "grid", "details", "photo", "common", "folder", "cleanup", "junk"):
     need(r.get("shot_" + s) is True, "screenshot " + s)
 for b in bad:
     print("FAIL:", b)
