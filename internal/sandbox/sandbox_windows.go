@@ -13,7 +13,7 @@ func denyNetwork(string) (Enforcement, error) {
 }
 
 // FirewallRuleName names the installer's rules (one per direction).
-const FirewallRuleName = "Laserdot+ engine (no network)"
+const FirewallRuleName = "LaserdotPlus-engine-no-network"
 
 // FirewallRules are the netsh commands the installer runs (as
 // administrator) to block exe from the network, in and out.
