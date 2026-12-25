@@ -525,6 +525,5 @@ public sealed partial class MainWindow : Window
     public UIElement RootElement => root;
     public Engine EngineForTest => engine;
     public Library LibraryForTest => lib;
-    public FileViews ViewsForTest => views;
     public void SetViewForTest(string v) => SetView(v, save: false);
 }
