@@ -106,11 +106,13 @@ jobs:
     runs-on: ${{ fromJSON((github.event_name == 'push' && vars.WIN_RUNNER != '' && '["self-hosted","Windows","laserdot-windows"]') || '"windows-latest"') }}
     timeout-minutes: 30
     continue-on-error: true
-    # Git's bash by its full path: on a PC, "bash" can be Windows' WSL stub.
     defaults:
       run:
-        shell: '"C:\Program Files\Git\bin\bash.exe" --noprofile --norc -e -o pipefail {0}'
+        shell: bash
     steps:
+      # Git's bash first: on a PC, "bash" can be Windows' WSL stub.
+      - run: Add-Content -Path $env:GITHUB_PATH -Value "C:\Program Files\Git\bin"
+        shell: powershell
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with:
