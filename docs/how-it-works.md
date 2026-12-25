@@ -31,7 +31,11 @@
   seven Clean Up tabs on the kit's `FindDuplicates`/`DupeProgress`/`CleanupPreview`, `Junk`/`JunkFound`, `Search`,
   `Broken`, `OddOnesOut`, `Details` + `NameSense`, `Compare`; moves go through `MainWindow.MoveToRecycleBin` (500 at a
   time, Ctrl+Z restores). The self-test makes a copy, junk and a broken video in its test folder, finds them, moves
-  the copy to the Recycle Bin and puts it back.
+  the copy to the Recycle Bin and puts it back. The installer is `windows/installer/LaserdotPlus.wxs` (WiX 5, run as a .NET tool in
+  the job's temp folder): the published app folder, a Start menu entry, and `netsh` block rules named
+  `LaserdotPlus-engine-no-network` as `internal/sandbox.FirewallRules` adds them. `-d Test` builds the test copy CI
+  installs and removes (`laserdotd --check-network` prints "network blocked" and exits, or fails). `release.yml`'s
+  `windows` job adds the MSI from this commit's passing windows job to the release, after either way of releasing.
   The `windows` job runs on the owner's Windows PC (runner `winpc`, label `laserdot-windows`) when the repository
   variable `WIN_RUNNER` has any value; otherwise on GitHub's `windows-latest`. On that PC the self-test must never
   see the owner's files: it refuses to start without its own index (`LASERDOT_DB`) and an empty drives folder

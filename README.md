@@ -6,6 +6,9 @@ plugged in. See what a file is when its name doesn't say, clear out junk, and re
 **[⬇ Download Laserdot+ (latest version)](https://github.com/jamalxcode/laserdotplus/releases/latest/download/LaserdotPlus.dmg)**
 — macOS 14 or later, Intel or Apple silicon · [what's new and all versions](https://github.com/jamalxcode/laserdotplus/releases)
 
+**[⬇ Download Laserdot+ for Windows](https://github.com/jamalxcode/laserdotplus/releases/latest/download/LaserdotPlus-Setup.msi)**
+— Windows 10 or 11, 64-bit (Intel/AMD) · in releases from the next version on
+
 - **One window, three parts:** drives on the left, the files in the middle, everything about the chosen file on the
   right. The left side shows This Mac and each connected drive with how full it is ("583 GB of 994 GB used"), a green
   "Indexed" dot or how long indexing has left, a red bar and a link to the biggest folders when a drive is over 90%
@@ -67,6 +70,12 @@ Built on the engine of [Laserdot](https://github.com/jamalxcode/laserdot-go). Se
 (always the latest version), open it, and drag Laserdot+ to Applications. The first time,
 right-click Laserdot+ → Open (the app is not notarized). **Laserdot+ ▸ Check for Updates…** tells you when a newer
 version is out; **Install and Relaunch** updates Laserdot+ in place.
+
+**Windows:** [download the installer](https://github.com/jamalxcode/laserdotplus/releases/latest/download/LaserdotPlus-Setup.msi)
+and run it (Windows may warn that the publisher is unknown: More info → Run anyway; the installer is not signed). It
+installs Laserdot+ for everyone on the PC with a Start menu entry, and adds two Windows Firewall rules that block its
+engine from the network; the engine checks them and will not start without them. Uninstall it from Settings ▸ Apps;
+that removes the rules too. The Windows version has no self-update yet: install a newer one over it.
 
 ## Build
 

@@ -148,4 +148,11 @@ back from the Recycle Bin, or the last names back.
 
 Not yet on Windows: file IDs (hard links are counted as copies, and a renamed file is read again instead of being
 recognised); folder watching uses polling until `ReadDirectoryChangesW` is added; review mode, the tray, saved views, drive
-checksums and range sliders; the installer and the download.
+checksums and range sliders; self-update (install a newer version over it).
+
+**Installing on Windows:** an MSI (`windows/installer/LaserdotPlus.wxs`, WiX 5), not signed: for everyone on the PC,
+in Program Files, with a Start menu entry. It adds the two firewall rules that block `laserdotd.exe` (in and out), so
+the engine's network block holds; uninstalling removes the app and the rules, and leaves the index and the drives'
+indexes. Installing the same or a newer version replaces the old one. CI builds it on the owner's PC and installs a
+separate test copy (its own name and rule names), checks the files, the Start menu entry, the rules and
+`laserdotd --check-network`, and uninstalls it. A release adds that tested installer as `LaserdotPlus-Setup.msi`.

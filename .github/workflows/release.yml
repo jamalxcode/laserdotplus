@@ -82,3 +82,38 @@ jobs:
           cp dl/LaserdotPlus.dmg LaserdotPlus.dmg
           gh release create "v$v" "LaserdotPlus-$v.dmg" LaserdotPlus.dmg --target "${{ needs.decide.outputs.sha }}" --title "Laserdot+ $v" --notes-file notes.md \
             || gh release upload "v$v" "LaserdotPlus-$v.dmg" LaserdotPlus.dmg --clobber
+  # The Windows installer: the MSI the windows job built and tested (installed,
+  # network blocked, uninstalled) for this exact commit, added to the release
+  # under its version and as LaserdotPlus-Setup.msi (the README links to
+  # releases/latest/download/LaserdotPlus-Setup.msi). Runs after either way of
+  # releasing (this workflow or ship-local.sh); a release without a tested
+  # installer stays Mac-only and says nothing.
+  windows:
+    needs: [decide, release]
+    if: always() && needs.decide.result == 'success' && needs.decide.outputs.version != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - name: Add the tested Windows installer to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          v=${{ needs.decide.outputs.version }}; sha=${{ needs.decide.outputs.sha }}; repo=${{ github.repository }}
+          if ! gh release view "v$v" -R "$repo" >/dev/null 2>&1; then echo "no release v$v"; exit 0; fi
+          # Only the release made from this very commit: a later commit on main
+          # must never add its build to an older version's release.
+          tag=$(gh api "repos/$repo/commits/v$v" --jq .sha 2>/dev/null || true)
+          if [ "$tag" != "$sha" ]; then echo "v$v was released from ${tag:0:7}, not ${sha:0:7}: nothing to add"; exit 0; fi
+          if gh release view "v$v" -R "$repo" --json assets -q '.assets[].name' | grep -qx LaserdotPlus-Setup.msi; then echo "already there"; exit 0; fi
+          for id in $(gh api "repos/$repo/actions/workflows/ci.yml/runs?head_sha=$sha&per_page=20" --jq '.workflow_runs[].id'); do
+            ok=$(gh api "repos/$repo/actions/runs/$id/jobs" --jq '[.jobs[] | select(.name == "windows" and .conclusion == "success")] | length')
+            [ "$ok" = 1 ] || continue
+            if gh run download "$id" -R "$repo" -n laserdotplus-windows -D dl 2>/dev/null && ls dl/*.msi >/dev/null 2>&1; then echo "from CI run $id"; break; fi
+          done
+          msi=$(ls dl/*.msi 2>/dev/null | head -1)
+          if [ -z "$msi" ]; then echo "::warning::no tested Windows installer for $sha: v$v stays Mac-only"; exit 0; fi
+          cp "$msi" "LaserdotPlus-$v-Setup.msi"; cp "$msi" LaserdotPlus-Setup.msi
+          gh release upload "v$v" "LaserdotPlus-$v-Setup.msi" LaserdotPlus-Setup.msi -R "$repo" --clobber
