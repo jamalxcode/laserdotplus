@@ -6,7 +6,7 @@ namespace LaserdotKit;
 /// The app's engine: starts laserdotd (bundled beside the app), waits for its
 /// socket, and serializes calls on one connection. Long jobs (indexing) get
 /// a connection of their own so searches keep answering.
-public sealed class Engine : IDisposable
+public sealed partial class Engine : IDisposable
 {
     readonly object gate = new();
     EngineClient? client;
@@ -104,7 +104,7 @@ public sealed class Engine : IDisposable
         }
     }
 
-    T Call<T>(Request r)
+    internal T Call<T>(Request r)
     {
         lock (gate)
         {
