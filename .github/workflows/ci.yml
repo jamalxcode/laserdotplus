@@ -212,32 +212,49 @@ jobs:
           $dir = "$env:RUNNER_TEMP\installer-test-app\"
           $rule = "LaserdotPlus-installer-test"
           function Rules { (netsh advfirewall firewall show rule name=$rule verbose) -join "`n" }
-          $p = Start-Process msiexec.exe -ArgumentList "/i `"$msi`" /qn /norestart /l*v `"$env:RUNNER_TEMP\install.log`" INSTALLFOLDER=`"$dir`"" -Wait -PassThru
-          if ($p.ExitCode -ne 0) { Get-Content "$env:RUNNER_TEMP\install.log" -Tail 80; throw "install failed: $($p.ExitCode)" }
-          foreach ($f in "LaserdotPlus.exe", "laserdotd.exe", "resources.pri") { if (!(Test-Path "$dir$f")) { throw "not installed: $f" } }
-          if (!(Test-Path "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\Laserdot+ installer test.lnk")) { throw "no Start menu entry" }
-          $r = Rules
-          if (($r | Select-String -AllMatches "Direction:").Matches.Count -ne 2) { Write-Output $r; throw "the two firewall rules are missing" }
-          if ($r -notmatch [regex]::Escape("${dir}laserdotd.exe")) { Write-Output $r; throw "the rules name another program" }
-          # Windows PowerShell turns a program's stderr into an error under "Stop".
-          $ErrorActionPreference = "Continue"
-          $out = & "${dir}laserdotd.exe" --check-network --db "$env:RUNNER_TEMP\installer-test-data\index.db" 2>&1 | ForEach-Object { "$_" }
-          $code = $LASTEXITCODE
-          $ErrorActionPreference = "Stop"
-          Write-Output $out
-          if ($code -ne 0 -or ($out -join "`n") -notmatch "network blocked") { throw "the installed engine is not blocked from the network" }
-          $p = Start-Process msiexec.exe -ArgumentList "/x `"$msi`" /qn /norestart /l*v `"$env:RUNNER_TEMP\uninstall.log`"" -Wait -PassThru
-          if ($p.ExitCode -ne 0) { Get-Content "$env:RUNNER_TEMP\uninstall.log" -Tail 80; throw "uninstall failed: $($p.ExitCode)" }
-          for ($i = 0; $i -lt 20 -and (Test-Path "${dir}laserdotd.exe"); $i++) { Start-Sleep -Milliseconds 500 }
-          if (Test-Path "${dir}laserdotd.exe") {
-            Get-ChildItem -Recurse $dir | Select-Object -First 20 | ForEach-Object { $_.FullName }
-            Get-Process laserdotd -ErrorAction SilentlyContinue | ForEach-Object { "running: $($_.Id) $($_.Path)" }
-            Select-String -Path "$env:RUNNER_TEMP\uninstall.log" -Pattern "laserdotd|RemoveFiles|in use|Disallowing|Product:|INSTALLFOLDER" | Select-Object -First 40 | ForEach-Object { $_.Line }
-            throw "uninstall left the app"
+          # Every copy of the test package still installed (a run stopped
+          # half-way) is removed first, and this one always is at the end.
+          function RemoveTestCopies {
+            $mi = New-Object -ComObject WindowsInstaller.Installer
+            $codes = $mi.GetType().InvokeMember("RelatedProducts", "GetProperty", $null, $mi, @("{6E1B7C52-7A1D-4F7E-9C0B-2D5D3F0A9B11}"))
+            foreach ($pc in @($codes)) {
+              Write-Output "removing an earlier test copy $pc"
+              Start-Process msiexec.exe -ArgumentList "/x $pc /qn /norestart" -Wait | Out-Null
+            }
+            netsh advfirewall firewall delete rule name=$rule | Out-Null
+            $global:LASTEXITCODE = 0   # "no such rule" must not fail the step
           }
-          if ((Rules) -match "Direction:") { throw "uninstall left the firewall rules" }
-          Remove-Item -Recurse -Force "$env:RUNNER_TEMP\installer-test-data" -ErrorAction SilentlyContinue
-          Write-Output "installer: installed, network blocked, uninstalled"
+          RemoveTestCopies
+          try {
+            $p = Start-Process msiexec.exe -ArgumentList "/i `"$msi`" /qn /norestart /l*v `"$env:RUNNER_TEMP\install.log`" INSTALLFOLDER=`"$dir`"" -Wait -PassThru
+            if ($p.ExitCode -ne 0) { Get-Content "$env:RUNNER_TEMP\install.log" -Tail 80; throw "install failed: $($p.ExitCode)" }
+            foreach ($f in "LaserdotPlus.exe", "laserdotd.exe", "resources.pri") { if (!(Test-Path "$dir$f")) { throw "not installed: $f" } }
+            if (!(Test-Path "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\Laserdot+ installer test.lnk")) { throw "no Start menu entry" }
+            $r = Rules
+            if (($r | Select-String -AllMatches "Direction:").Matches.Count -ne 2) { Write-Output $r; throw "the two firewall rules are missing" }
+            if ($r -notmatch [regex]::Escape("${dir}laserdotd.exe")) { Write-Output $r; throw "the rules name another program" }
+            # Windows PowerShell turns a program's stderr into an error under "Stop".
+            $ErrorActionPreference = "Continue"
+            $out = & "${dir}laserdotd.exe" --check-network --db "$env:RUNNER_TEMP\installer-test-data\index.db" 2>&1 | ForEach-Object { "$_" }
+            $code = $LASTEXITCODE
+            $ErrorActionPreference = "Stop"
+            Write-Output $out
+            if ($code -ne 0 -or ($out -join "`n") -notmatch "network blocked") { throw "the installed engine is not blocked from the network" }
+            $p = Start-Process msiexec.exe -ArgumentList "/x `"$msi`" /qn /norestart /l*v `"$env:RUNNER_TEMP\uninstall.log`"" -Wait -PassThru
+            if ($p.ExitCode -ne 0) { Get-Content "$env:RUNNER_TEMP\uninstall.log" -Tail 80; throw "uninstall failed: $($p.ExitCode)" }
+            for ($i = 0; $i -lt 20 -and (Test-Path "${dir}laserdotd.exe"); $i++) { Start-Sleep -Milliseconds 500 }
+            if (Test-Path "${dir}laserdotd.exe") {
+              Get-ChildItem -Recurse $dir | Select-Object -First 20 | ForEach-Object { $_.FullName }
+              Get-Process laserdotd -ErrorAction SilentlyContinue | ForEach-Object { "running: $($_.Id) $($_.Path)" }
+              Select-String -Path "$env:RUNNER_TEMP\uninstall.log" -Pattern "laserdotd|RemoveFiles|in use|Disallowing|Product:|INSTALLFOLDER" | Select-Object -First 40 | ForEach-Object { $_.Line }
+              throw "uninstall left the app"
+            }
+            if ((Rules) -match "Direction:") { throw "uninstall left the firewall rules" }
+            Remove-Item -Recurse -Force "$env:RUNNER_TEMP\installer-test-data" -ErrorAction SilentlyContinue
+            Write-Output "installer: installed, network blocked, uninstalled"
+          } finally {
+            RemoveTestCopies
+          }
       - uses: actions/upload-artifact@v4
         with:
           name: laserdotplus-windows
