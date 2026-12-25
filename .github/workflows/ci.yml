@@ -106,6 +106,10 @@ jobs:
     runs-on: ${{ fromJSON((github.event_name == 'push' && vars.WIN_RUNNER != '' && '["self-hosted","Windows","laserdot-windows"]') || '"windows-latest"') }}
     timeout-minutes: 30
     continue-on-error: true
+    # Git's bash by its full path: on a PC, "bash" can be Windows' WSL stub.
+    defaults:
+      run:
+        shell: '"C:\Program Files\Git\bin\bash.exe" --noprofile --norc -e -o pipefail {0}'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
@@ -113,17 +117,13 @@ jobs:
           go-version-file: go.mod
       - run: go vet ./...
       - run: go test ./... -count=1
-        shell: bash
       - name: the network block (firewall rules), shown in full
         run: go test ./internal/sandbox -run Windows -v -count=1
-        shell: bash
       - name: build laserdotd.exe
         run: go build -trimpath -o laserdotd.exe ./cmd/laserdotd
-        shell: bash
       # The Windows window (windows/): no network code at all — it reaches the
       # engine only through its Unix socket (AddressFamily.Unix).
       - name: the window has no network code
-        shell: bash
         run: |
           if grep -rnE 'HttpClient|WebClient|WebRequest|TcpClient|UdpClient|TcpListener|System\.Net\.Http|Windows\.Web|Windows\.Networking|Dns\.|InterNetwork|WebView' windows --include=*.cs --include=*.csproj; then
             echo "network code in the Windows app"; exit 1
@@ -133,16 +133,13 @@ jobs:
         with:
           dotnet-version: 8.0.x
       - name: the window's engine client, against the real laserdotd
-        shell: bash
         run: |
           netsh advfirewall firewall delete rule name=LaserdotPlus-ci-no-network > /dev/null || true
           netsh advfirewall firewall add rule name=LaserdotPlus-ci-no-network dir=out action=block program="$(cygpath -w "$PWD/laserdotd.exe")" enable=yes
           LASERDOTD="$PWD/laserdotd.exe" dotnet test windows/LaserdotKit.Tests
       - name: build the window
         run: dotnet publish windows/LaserdotPlus -c Release -o out/app
-        shell: bash
       - name: self-test (the real window)
-        shell: bash
         run: |
           cp laserdotd.exe out/app/
           netsh advfirewall firewall add rule name=LaserdotPlus-ci-no-network dir=out action=block program="$(cygpath -w "$PWD/out/app/laserdotd.exe")" enable=yes
